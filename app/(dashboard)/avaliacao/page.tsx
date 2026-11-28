@@ -154,6 +154,7 @@ function AvaliacaoAlunoForm() {
               .replace(/\[target_grupo:[^\]]+\]/g, '')
               .replace(/\[data_fim:[^\]]+\]/g, '')
               .replace(/\[tipo_data:[^\]]+\]/g, '')
+              .replace(/\[concluida:[^\]]+\]/g, '')
               .trim(),
           }));
         setClassMessages(filtered);

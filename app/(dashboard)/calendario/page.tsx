@@ -19,7 +19,8 @@ import {
   CheckCircle2,
   AlertTriangle,
   Pin,
-  Flame
+  Flame,
+  Check
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
@@ -41,6 +42,7 @@ interface Evento {
   creator_id?: string;
   is_exclusive?: boolean;
   target_grupo?: string;
+  concluida?: boolean;
 }
 
 export default function CalendarPage() {
@@ -54,6 +56,9 @@ export default function CalendarPage() {
   const [viewingEvent, setViewingEvent] = useState<Evento | null>(null);
   const [editingEvent, setEditingEvent] = useState<Evento | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'completed'>('all');
+  const [localCheckedMap, setLocalCheckedMap] = useState<Record<string, boolean>>({});
+  const [togglingId, setTogglingId] = useState<string | null>(null);
   
   const [studentClassGroup, setStudentClassGroup] = useState<string | null>(null);
 
@@ -106,6 +111,7 @@ export default function CalendarPage() {
       let parsedTargetGrupo = evt.target_grupo || 'AMBOS';
       let parsedDataFim = evt.data_fim ? evt.data_fim.split('T')[0] : null;
       let parsedTipoData = (evt.tipo_data as 'fixa' | 'periodo') || (parsedDataFim ? 'periodo' : 'fixa');
+      let parsedConcluida = evt.concluida === true;
 
       // Extract details from tag suffix if present
       const creatorMatch = desc.match(/\[creator:([^\]]+)\]/);
@@ -163,6 +169,12 @@ export default function CalendarPage() {
         desc = desc.replace(/\[tipo_data:[^\]]+\]/, '');
       }
 
+      const concluidaMatch = desc.match(/\[concluida:([^\]]+)\]/);
+      if (concluidaMatch) {
+        parsedConcluida = concluidaMatch[1] === 'true';
+        desc = desc.replace(/\[concluida:[^\]]+\]/g, '');
+      }
+
       desc = desc.trim();
 
       return {
@@ -175,7 +187,8 @@ export default function CalendarPage() {
         exibir_instrutor: parsedExibirInstrutor,
         exibir_aluno: parsedExibirAluno,
         exibir_monitor: parsedExibirMonitor,
-        target_grupo: parsedTargetGrupo
+        target_grupo: parsedTargetGrupo,
+        concluida: parsedConcluida
       };
     });
 
@@ -272,6 +285,124 @@ export default function CalendarPage() {
     return () => { isMounted = false; };
   }, [profile, isAdmin, parseAndFilterEventos]);
 
+  const localChecklistKey = `agenda_checklist_v1_${profile?.id || 'guest'}`;
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const saved = localStorage.getItem(localChecklistKey);
+      if (saved) {
+        setLocalCheckedMap(JSON.parse(saved));
+      } else {
+        setLocalCheckedMap({});
+      }
+    } catch {
+      setLocalCheckedMap({});
+    }
+  }, [localChecklistKey]);
+
+  const buildTagSuffix = (
+    creatorId: string,
+    isExclusiveRoutine: boolean,
+    opts: {
+      exibir_instrutor: boolean;
+      exibir_aluno: boolean;
+      exibir_monitor: boolean;
+      target_grupo: string;
+      tipo_data: 'fixa' | 'periodo';
+      data_fim?: string | null;
+      concluida: boolean;
+    }
+  ) => {
+    let suffix = `\n\n[creator:${creatorId}][exclusive:${isExclusiveRoutine}][exibir_instrutor:${opts.exibir_instrutor}][exibir_aluno:${opts.exibir_aluno}][exibir_monitor:${opts.exibir_monitor}][target_grupo:${opts.target_grupo}]`;
+    if (opts.tipo_data === 'periodo' && opts.data_fim) {
+      suffix += `[tipo_data:periodo][data_fim:${opts.data_fim}]`;
+    } else {
+      suffix += `[tipo_data:fixa]`;
+    }
+    suffix += `[concluida:${opts.concluida}]`;
+    return suffix;
+  };
+
+  const handleToggleChecklist = async (evento: Evento, e?: React.MouseEvent) => {
+    if (e) {
+      e.stopPropagation();
+    }
+    const currentChecked =
+      typeof localCheckedMap[evento.id] === 'boolean'
+        ? localCheckedMap[evento.id]
+        : Boolean(evento.concluida);
+    const nextChecked = !currentChecked;
+
+    const canPersistDb = Boolean(profile && (isAdmin || evento.creator_id === profile.id));
+
+    setEventos((prev) =>
+      prev.map((item) => (item.id === evento.id ? { ...item, concluida: nextChecked } : item))
+    );
+    setViewingEvent((prev) =>
+      prev && prev.id === evento.id ? { ...prev, concluida: nextChecked } : prev
+    );
+
+    if (canPersistDb) {
+      setTogglingId(evento.id);
+      try {
+        const ownerId = evento.creator_id || profile!.id;
+        const isExclusiveRoutine = Boolean(evento.is_exclusive);
+        const dateFimStr = evento.data_fim ? String(evento.data_fim).split('T')[0] : '';
+        const tipoData = evento.tipo_data || (dateFimStr ? 'periodo' : 'fixa');
+        const updatedDesc =
+          (evento.descricao || '') +
+          buildTagSuffix(ownerId, isExclusiveRoutine, {
+            exibir_instrutor: evento.exibir_instrutor !== false,
+            exibir_aluno: evento.exibir_aluno !== false,
+            exibir_monitor: evento.exibir_monitor !== false,
+            target_grupo: evento.target_grupo || 'AMBOS',
+            tipo_data: tipoData,
+            data_fim: dateFimStr || null,
+            concluida: nextChecked,
+          });
+
+        const { error } = await supabase
+          .from('eventos')
+          .update({ descricao: updatedDesc })
+          .eq('id', evento.id);
+
+        if (error) throw error;
+
+        setLocalCheckedMap((prev) => {
+          const next = { ...prev };
+          delete next[evento.id];
+          if (typeof window !== 'undefined') {
+            localStorage.setItem(localChecklistKey, JSON.stringify(next));
+          }
+          return next;
+        });
+
+        toast.success(nextChecked ? 'Tarefa marcada como concluída!' : 'Tarefa marcada como pendente!');
+      } catch (err) {
+        console.warn('Fallback local para status da tarefa:', err);
+        setLocalCheckedMap((prev) => {
+          const next = { ...prev, [evento.id]: nextChecked };
+          if (typeof window !== 'undefined') {
+            localStorage.setItem(localChecklistKey, JSON.stringify(next));
+          }
+          return next;
+        });
+      } finally {
+        setTogglingId(null);
+      }
+    } else {
+      setLocalCheckedMap((prev) => {
+        const next = { ...prev, [evento.id]: nextChecked };
+        if (typeof window !== 'undefined') {
+          localStorage.setItem(localChecklistKey, JSON.stringify(next));
+        }
+        return next;
+      });
+      toast.success(nextChecked ? 'Tarefa marcada como concluída!' : 'Tarefa marcada como pendente!');
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!profile) {
@@ -303,12 +434,15 @@ export default function CalendarPage() {
     // Add hidden markers at the end of the description to ensure perfect compatibility
     // with any state of the remote database schema.
     const cleanDesc = formData.descricao;
-    let tagSuffix = `\n\n[creator:${currentUserId}][exclusive:${isExclusiveRoutine}][exibir_instrutor:${formData.exibir_instrutor}][exibir_aluno:${formData.exibir_aluno}][exibir_monitor:${formData.exibir_monitor}][target_grupo:${formData.target_grupo}]`;
-    if (isPeriod && formData.data_fim) {
-      tagSuffix += `[tipo_data:periodo][data_fim:${formData.data_fim}]`;
-    } else {
-      tagSuffix += `[tipo_data:fixa]`;
-    }
+    const tagSuffix = buildTagSuffix(currentUserId, isExclusiveRoutine, {
+      exibir_instrutor: formData.exibir_instrutor,
+      exibir_aluno: formData.exibir_aluno,
+      exibir_monitor: formData.exibir_monitor,
+      target_grupo: formData.target_grupo,
+      tipo_data: formData.tipo_data,
+      data_fim: formData.data_fim,
+      concluida: Boolean(editingEvent?.concluida),
+    });
     const fullDescWithTags = cleanDesc + tagSuffix;
 
     const eventPayload: any = {
@@ -494,7 +628,12 @@ export default function CalendarPage() {
     setViewingEvent(evento);
   };
 
-  const filteredEventos = eventos.filter(e => {
+  const isEventChecked = (evento: Evento) =>
+    typeof localCheckedMap[evento.id] === 'boolean'
+      ? localCheckedMap[evento.id]
+      : Boolean(evento.concluida);
+
+  const visibleEventos = eventos.filter(e => {
     if (isAluno && e.exibir_aluno === false) {
       return false;
     }
@@ -503,6 +642,15 @@ export default function CalendarPage() {
     }
     return e.titulo.toLowerCase().includes(searchTerm.toLowerCase()) ||
           (e.descricao || '').toLowerCase().includes(searchTerm.toLowerCase());
+  });
+
+  const completedCount = visibleEventos.filter(isEventChecked).length;
+
+  const filteredEventos = visibleEventos.filter((e) => {
+    const checked = isEventChecked(e);
+    if (statusFilter === 'pending') return !checked;
+    if (statusFilter === 'completed') return checked;
+    return true;
   });
 
   const colors = [
@@ -577,13 +725,46 @@ export default function CalendarPage() {
           />
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-100">
+          <div className="flex items-center gap-3">
+            <span className="text-xs font-black uppercase tracking-wider text-slate-700">
+              Checklist de Tarefas
+            </span>
+            <span className="text-xs font-bold text-slate-500">
+              {completedCount} de {visibleEventos.length} concluídas
+            </span>
+          </div>
+
+          <div className="inline-flex items-center gap-1 bg-slate-100 p-1 rounded-lg w-fit">
+            {[
+              { id: 'all', label: 'Todas' },
+              { id: 'pending', label: 'Pendentes' },
+              { id: 'completed', label: 'Concluídas' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setStatusFilter(tab.id as 'all' | 'pending' | 'completed')}
+                className={cn(
+                  'px-2.5 py-1 rounded-md text-xs font-bold transition-colors cursor-pointer',
+                  statusFilter === tab.id
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-500 hover:text-slate-800'
+                )}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex flex-col divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden bg-white">
           {loading ? (
-            Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="h-40 bg-slate-50 rounded-xl animate-pulse border border-slate-100" />
+            Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="h-16 bg-slate-50 animate-pulse" />
             ))
           ) : filteredEventos.length === 0 ? (
-            <div className="col-span-full py-20 text-center text-slate-400 italic">
+            <div className="py-16 text-center text-slate-400 italic text-sm">
               {t.calendar.noEvents}
             </div>
           ) : (
@@ -591,16 +772,16 @@ export default function CalendarPage() {
               const eventDate = new Date(evento.data);
               const eventEndDate = evento.data_fim ? new Date(evento.data_fim) : null;
               const isPeriod = evento.tipo_data === 'periodo' && !!evento.data_fim;
-              
+              const checked = isEventChecked(evento);
+
               const today = new Date();
-              today.setHours(0,0,0,0);
-              
-              // Calculation for periods vs fixed date
+              today.setHours(0, 0, 0, 0);
+
               const startDateZero = new Date(evento.data);
-              startDateZero.setHours(0,0,0,0);
-              
+              startDateZero.setHours(0, 0, 0, 0);
+
               const endDateZero = eventEndDate ? new Date(evento.data_fim!) : null;
-              if (endDateZero) endDateZero.setHours(23,59,59,999);
+              if (endDateZero) endDateZero.setHours(23, 59, 59, 999);
 
               const isCurrentlyActive = isPeriod && endDateZero && today >= startDateZero && today <= endDateZero;
               const diffTime = eventDate.getTime() - today.getTime();
@@ -608,189 +789,144 @@ export default function CalendarPage() {
               const isUpcoming = diffDays >= 0 && diffDays <= 7;
               const isToday = diffDays === 0;
 
+              const dateLabel = isPeriod && eventEndDate
+                ? `${eventDate.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })} até ${eventEndDate.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })}`
+                : eventDate.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
+
               return (
-                <motion.div 
+                <div
                   key={evento.id}
-                  initial={{ opacity: 0, scale: 0.95 }}
-                  animate={{ opacity: 1, scale: 1 }}
                   onClick={() => openViewModal(evento)}
-                  className="group relative bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-all active:scale-[0.98] cursor-pointer flex flex-col"
+                  className={cn(
+                    'group flex items-center justify-between gap-3 sm:gap-4 px-3.5 sm:px-5 py-3.5 transition-colors cursor-pointer',
+                    checked ? 'bg-slate-50/80 hover:bg-slate-100/80' : 'bg-white hover:bg-blue-50/40'
+                  )}
                 >
-                  <div className={cn("h-2", evento.cor)} />
-                  <div className="p-5 flex-1 flex flex-col">
-                    <div className="flex items-start justify-between mb-3">
-                      <div className="flex items-center gap-2.5">
-                        <div className={cn("p-2.5 rounded-xl text-white shadow-sm", evento.cor)}>
-                          {isPeriod ? <CalendarRange size={16} /> : <CalendarIcon size={16} />}
-                        </div>
-                        <div className="flex flex-col">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-                              {isPeriod ? (
-                                <span className="text-indigo-600 font-extrabold flex items-center gap-1">
-                                  <CalendarRange size={10} /> Período
-                                </span>
-                              ) : (
-                                eventDate.toLocaleDateString('pt-BR', { weekday: 'long' })
-                              )}
-                            </span>
-                          </div>
-                          <span className="text-sm font-bold text-slate-800">
-                            {isPeriod && eventEndDate ? (
-                              `${eventDate.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })} a ${eventEndDate.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })}`
-                            ) : (
-                              eventDate.toLocaleDateString('pt-BR', { day: '2-digit', month: 'long' })
-                            )}
-                          </span>
-                        </div>
-                      </div>
-                      {(isAdmin || (profile && evento.creator_id === profile.id)) && (
-                        <div className="flex items-center gap-1">
-                          {eventToDelete === evento.id ? (
-                            <div className="flex items-center gap-1 bg-rose-50 p-1 rounded-lg border border-rose-100">
-                              <button 
-                                type="button"
-                                onClick={() => handleDelete(evento.id)}
-                                className="p-1 px-2 text-[10px] font-bold text-rose-600 hover:bg-rose-100 rounded"
-                              >
-                                {t.common.confirm || 'Sim'}
-                              </button>
-                              <button 
-                                type="button"
-                                onClick={() => setEventToDelete(null)}
-                                className="p-1 px-2 text-[10px] font-bold text-slate-500 hover:bg-slate-100 rounded"
-                              >
-                                {t.common.cancel || 'Não'}
-                              </button>
-                            </div>
-                          ) : (
-                            <>
-                              <button 
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  openEditModal(evento);
-                                }}
-                                className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                                title={t.common.edit}
-                              >
-                                <Edit2 size={14} />
-                              </button>
-                              <button 
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setEventToDelete(evento.id);
-                                }}
-                                className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                                title={t.common.delete}
-                              >
-                                <Trash2 size={14} />
-                              </button>
-                            </>
+                  {/* Lado esquerdo: faixa de cor + título e data */}
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div className={cn('w-1.5 h-10 rounded-full shrink-0', checked ? 'bg-emerald-500' : evento.cor)} />
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h4
+                          className={cn(
+                            'text-sm sm:text-base font-bold truncate transition-colors',
+                            checked ? 'line-through text-slate-400' : 'text-slate-800 group-hover:text-blue-700'
                           )}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-1.5 mb-1.5">
-                      {isPeriod ? (
-                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 text-indigo-700 text-[9px] font-bold uppercase tracking-wider leading-none">
-                          🗓️ Período do Aviso
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-600 text-[9px] font-bold uppercase tracking-wider leading-none">
-                          📌 Data Fixa
-                        </span>
-                      )}
-                    </div>
-
-                    <h4 className="text-lg font-bold text-slate-800 mb-2 truncate">{evento.titulo}</h4>
-                    
-                    {/* Indicadores de Público-Alvo para o Administrador */}
-                    <div className="flex flex-wrap gap-1.5 mb-2.5">
-                      {isAdmin && (
-                        <>
-                          {evento.is_exclusive ? (
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-600 text-[9px] font-bold uppercase tracking-wider leading-none">
-                              👤 Privada (Autor)
-                            </span>
-                          ) : !evento.exibir_aluno && !evento.exibir_instrutor && !evento.exibir_monitor ? (
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-700 text-[9px] font-bold uppercase tracking-wider leading-none">
-                              🔒 Privada
-                            </span>
-                          ) : (
-                            <>
-                              {evento.exibir_instrutor !== false && (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-purple-50 border border-purple-100 text-purple-600 text-[9px] font-bold uppercase tracking-wider leading-none">
-                                  💼 Instrutores
-                                </span>
-                              )}
-                              {evento.exibir_aluno !== false && (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-blue-50 border border-blue-100 text-blue-600 text-[9px] font-bold uppercase tracking-wider leading-none">
-                                  🎓 Alunos
-                                </span>
-                              )}
-                              {evento.exibir_monitor !== false && (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-teal-50 border border-teal-100 text-teal-700 text-[9px] font-bold uppercase tracking-wider leading-none">
-                                  🛡️ Monitores
-                                </span>
-                              )}
-                            </>
-                          )}
-                        </>
-                      )}
-                      {evento.target_grupo && (
-                        <span className={cn(
-                          "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider leading-none border",
-                          evento.target_grupo === 'GAT' ? "bg-teal-50 border-teal-150 text-teal-700" :
-                          evento.target_grupo === 'MAN' ? "bg-indigo-50 border-indigo-150 text-indigo-700" :
-                          "bg-slate-50 border-slate-200 text-slate-500"
-                        )}>
-                          🏢 Grupo: {evento.target_grupo === 'AMBOS' ? 'Ambos (GAT/MAN)' : evento.target_grupo}
-                        </span>
-                      )}
-                    </div>
-
-                    {evento.uniforme_dia && (
-                      <div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-blue-50 border border-blue-100 text-blue-700 text-[10px] font-black w-fit mb-2.5 uppercase tracking-wide">
-                        🥋 Uniforme: {evento.uniforme_dia}
-                      </div>
-                    )}
-                    <p className="text-sm text-slate-600 line-clamp-2 mb-4 h-10">{evento.descricao || t.common.noneFound}</p>
-
-                    <div className="flex items-center justify-between mt-auto pt-4 border-t border-slate-50">
-                      <div className="flex items-center gap-2 text-slate-400">
-                        <Clock size={14} />
-                        <span className="text-[10px] font-bold uppercase tracking-tight">
-                          {eventDate.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
-                        </span>
-                      </div>
-                      
-                      {isPeriod ? (
-                        isCurrentlyActive ? (
-                          <div className="flex items-center gap-1.5 px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide bg-emerald-100 text-emerald-800 animate-pulse">
+                        >
+                          {evento.titulo}
+                        </h4>
+                        {!checked && isPeriod && isCurrentlyActive && (
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase bg-emerald-100 text-emerald-800 shrink-0">
                             <Flame size={10} />
-                            {t.calendar.activePeriod || 'Em Período Ativo'}
-                          </div>
-                        ) : isUpcoming ? (
-                          <div className="flex items-center gap-1.5 px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide bg-indigo-100 text-indigo-700">
+                            Ativo
+                          </span>
+                        )}
+                        {!checked && !isPeriod && isUpcoming && (
+                          <span
+                            className={cn(
+                              'inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase shrink-0',
+                              isToday ? 'bg-amber-100 text-amber-700' : 'bg-blue-50 text-blue-700'
+                            )}
+                          >
                             <Bell size={10} />
-                            {isToday ? t.calendar.startsToday : t.calendar.daysRemaining.replace('{count}', diffDays.toString())}
-                          </div>
-                        ) : null
-                      ) : isUpcoming ? (
-                        <div className={cn(
-                          "flex items-center gap-1.5 px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide",
-                          isToday ? "bg-amber-100 text-amber-700 animate-pulse" : "bg-emerald-100 text-emerald-700"
-                        )}>
-                          <Bell size={10} />
-                          {isToday ? t.calendar.startsToday : t.calendar.daysRemaining.replace('{count}', diffDays.toString())}
-                        </div>
-                      ) : null}
+                            {isToday ? 'Hoje' : `${diffDays}d`}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2 mt-0.5 text-xs text-slate-500">
+                        {isPeriod ? (
+                          <CalendarRange size={13} className="shrink-0 text-indigo-500" />
+                        ) : (
+                          <CalendarIcon size={13} className="shrink-0 text-slate-400" />
+                        )}
+                        <span className={cn('font-medium truncate', checked && 'text-slate-400')}>
+                          {dateLabel}
+                        </span>
+                      </div>
                     </div>
                   </div>
-                </motion.div>
+
+                  {/* Lado direito: ações (se permitidas) + caixinha de checklist */}
+                  <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+                    {(isAdmin || (profile && evento.creator_id === profile.id)) && (
+                      <div className="flex items-center gap-1">
+                        {eventToDelete === evento.id ? (
+                          <div
+                            onClick={(e) => e.stopPropagation()}
+                            className="flex items-center gap-1 bg-rose-50 p-1 rounded-lg border border-rose-100"
+                          >
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDelete(evento.id);
+                              }}
+                              className="p-1 px-2 text-[10px] font-bold text-rose-600 hover:bg-rose-100 rounded cursor-pointer"
+                            >
+                              {t.common.confirm || 'Sim'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setEventToDelete(null);
+                              }}
+                              className="p-1 px-2 text-[10px] font-bold text-slate-500 hover:bg-slate-100 rounded cursor-pointer"
+                            >
+                              {t.common.cancel || 'Não'}
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openEditModal(evento);
+                              }}
+                              className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
+                              title={t.common.edit}
+                            >
+                              <Edit2 size={15} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setEventToDelete(evento.id);
+                              }}
+                              className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                              title={t.common.delete}
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Caixinha do checklist no lado direito */}
+                    <button
+                      type="button"
+                      role="checkbox"
+                      aria-checked={checked}
+                      aria-label={checked ? `Desmarcar ${evento.titulo}` : `Marcar ${evento.titulo} como concluída`}
+                      title={checked ? 'Desmarcar tarefa' : 'Marcar como concluída'}
+                      disabled={togglingId === evento.id}
+                      onClick={(e) => handleToggleChecklist(evento, e)}
+                      className={cn(
+                        'w-7 h-7 sm:w-8 sm:h-8 rounded-lg border-2 flex items-center justify-center transition-all cursor-pointer active:scale-95 shrink-0',
+                        checked
+                          ? 'bg-emerald-600 border-emerald-600 text-white shadow-sm'
+                          : 'bg-white border-slate-300 hover:border-blue-600 text-transparent'
+                      )}
+                    >
+                      <Check size={16} strokeWidth={3} className={checked ? 'opacity-100' : 'opacity-0'} />
+                    </button>
+                  </div>
+                </div>
               );
             })
           )}
@@ -981,21 +1117,36 @@ export default function CalendarPage() {
                   </div>
                 </div>
 
-                <div className="mt-10 flex gap-3">
+                <div className="mt-8 flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleChecklist(viewingEvent)}
+                    className={cn(
+                      "px-4 py-3 rounded-xl text-sm font-bold transition-colors flex items-center gap-2 border cursor-pointer",
+                      isEventChecked(viewingEvent)
+                        ? "bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100"
+                        : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+                    )}
+                  >
+                    <CheckCircle2 size={16} />
+                    {isEventChecked(viewingEvent) ? 'Concluída' : 'Marcar como Concluída'}
+                  </button>
                   <button 
+                    type="button"
                     onClick={() => setViewingEvent(null)}
-                    className="flex-1 py-3 bg-slate-100 text-slate-700 rounded-xl text-sm font-bold hover:bg-slate-200 transition-colors"
+                    className="flex-1 py-3 bg-slate-100 text-slate-700 rounded-xl text-sm font-bold hover:bg-slate-200 transition-colors cursor-pointer"
                   >
                     {t.common.close || 'Fechar'}
                   </button>
                   {(isAdmin || (profile && viewingEvent.creator_id === profile.id)) && (
                     <button 
+                      type="button"
                       onClick={() => {
                         const evt = viewingEvent;
                         setViewingEvent(null);
                         openEditModal(evt);
                       }}
-                      className="px-6 py-3 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 transition-colors shadow-lg shadow-blue-500/20 flex items-center gap-2"
+                      className="px-6 py-3 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 transition-colors shadow-lg shadow-blue-500/20 flex items-center gap-2 cursor-pointer"
                     >
                       <Edit2 size={16} />
                       {t.common.edit}

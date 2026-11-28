@@ -234,6 +234,8 @@ export function EventMarquee({ thought }: EventMarqueeProps = {}) {
       desc = desc.replace(/\[tipo_data:[^\]]+\]/, '');
     }
 
+    desc = desc.replace(/\[concluida:[^\]]+\]/g, '').trim();
+
     return {
       ...evt,
       descricao: desc,

@@ -344,6 +344,7 @@ export function StudentWorkspace() {
               .replace(/\[target_grupo:[^\]]+\]/g, '')
               .replace(/\[data_fim:[^\]]+\]/g, '')
               .replace(/\[tipo_data:[^\]]+\]/g, '')
+              .replace(/\[concluida:[^\]]+\]/g, '')
               .trim();
 
             const startDateStr = evt.data ? String(evt.data).split('T')[0] : '';

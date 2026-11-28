@@ -4,7 +4,7 @@ import { motion } from 'motion/react';
 import { cn } from '@/lib/utils';
 import Image from 'next/image';
 import schoolLogo from '@/src/assets/images/school_logo_1778971528475.png';
-const INTERNAL_SEAL_LOGO = '/assets/aistudio/Gemini_Generated_Image_ja9nk9ja9nk9ja9n_eb0b9a97.jpeg';
+const INTERNAL_SEAL_LOGO = '/assets/aistudio/Gemini_Generated_Image_2820lr2820lr2820_1__3086f6e3.jpeg';
 
 interface LogoProps {
   className?: string;
@@ -73,7 +73,7 @@ export function Logo({
               quality={100}
               className={cn(
                 isInternal
-                  ? "object-cover object-center contrast-[1.06] saturate-[1.06] scale-[1.105] -translate-x-[3.3%]"
+                  ? "object-cover object-center contrast-[1.06] saturate-[1.06] scale-[1.105] -translate-x-[3.35%]"
                   : "object-contain"
               )}
               referrerPolicy="no-referrer"
