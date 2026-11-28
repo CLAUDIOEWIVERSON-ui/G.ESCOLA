@@ -39,16 +39,16 @@ import { Toaster, toast } from 'sonner';
 export default function ConfiguracoesPage() {
   const router = useRouter();
   const { t } = useI18n();
-  const { isAdmin, isAluno, profile, refreshProfile } = useUser();
+  const { isAdmin, authLoading, profile, refreshProfile } = useUser();
   const isReadOnly = !isAdmin;
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (isAluno) {
+    if (!authLoading && !isAdmin) {
       router.replace('/dashboard');
     }
-  }, [isAluno, router]);
+  }, [authLoading, isAdmin, router]);
   
   // Personal password change states
   const [newPassword, setNewPassword] = useState('');
@@ -212,6 +212,12 @@ export default function ConfiguracoesPage() {
   };
 
   useEffect(() => {
+    if (authLoading) return;
+    if (!isAdmin) {
+      setLoading(false);
+      return;
+    }
+
     const fetchConfig = async () => {
       try {
         const { data, error } = await supabase
@@ -235,7 +241,7 @@ export default function ConfiguracoesPage() {
       }
     };
     fetchConfig();
-  }, []);
+  }, [authLoading, isAdmin]);
 
   const handleSave = async () => {
     if (isReadOnly) return;
@@ -307,7 +313,7 @@ export default function ConfiguracoesPage() {
     }
   };
 
-  if (isAluno) {
+  if (authLoading || !isAdmin) {
     return null;
   }
 

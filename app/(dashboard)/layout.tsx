@@ -312,12 +312,16 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           router.push('/dashboard');
         }
 
-        if (isAcompanhanteUser && !['/dashboard', '/frequencia', '/horario', '/calendario', '/configuracoes', '/pensamento-do-dia', '/feriados'].includes(pathname || '')) {
+        if (isAcompanhanteUser && !['/dashboard', '/frequencia', '/horario', '/calendario', '/pensamento-do-dia', '/feriados'].includes(pathname || '')) {
           router.push('/dashboard');
+        }
+
+        if (!isAdmin && pathname === '/configuracoes') {
+          router.replace('/dashboard');
         }
       }
     }
-  }, [authLoading, profile, isStudentUser, isAcompanhanteUser, pathname, router]);
+  }, [authLoading, profile, isAdmin, isStudentUser, isAcompanhanteUser, pathname, router]);
 
   const handleLogout = async () => {
     await logout();
@@ -339,7 +343,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     { name: t.schedule.title, icon: Calendar, path: '/horario' },
     { name: t.calendar.title, icon: CalendarDays, path: '/calendario' },
     { name: (t.nav as any).pensamento || 'Pensamento do Dia', icon: Quote, path: '/pensamento-do-dia' },
-    { name: t.nav.settings, icon: Settings, path: '/configuracoes' },
   ] : [
     { name: t.nav.dashboard, icon: LayoutDashboard, path: '/dashboard' },
     { name: t.nav.courses, icon: BookOpen, path: '/cursos' },
@@ -354,7 +357,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     ...((isAdmin || isInstrutor || isConvidado) ? [{ name: (t.nav as any).certificates || 'Certificados', icon: Award, path: '/certificados' }] : []),
     { name: t.nav.links, icon: Link2, path: '/links' },
     { name: t.nav.manual, icon: BookMarked, path: '/manual' },
-    { name: t.nav.settings, icon: Settings, path: '/configuracoes' },
+    ...(isAdmin ? [{ name: t.nav.settings, icon: Settings, path: '/configuracoes' }] : []),
   ];
 
   // Ordenação personalizada:
@@ -1056,9 +1059,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             return ['/boletim', '/avaliacao', '/horario', '/bloco-de-notas'].includes(item.path);
           }
           if (isAcompanhanteUser) {
-            return ['/dashboard', '/frequencia', '/horario', '/calendario', '/configuracoes'].includes(item.path);
+            return ['/dashboard', '/frequencia', '/horario', '/calendario'].includes(item.path);
           }
-          return ['/dashboard', '/cursos', '/turmas', '/frequencia', '/horario', '/calendario', '/configuracoes'].includes(item.path);
+          return ['/dashboard', '/cursos', '/turmas', '/frequencia', '/horario', '/calendario', ...(isAdmin ? ['/configuracoes'] : [])].includes(item.path);
         }).map((item, idx) => {
           const isActive = pathname === item.path;
           const isSettings = item.path === '/configuracoes';

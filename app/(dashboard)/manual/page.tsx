@@ -474,7 +474,7 @@ export default function ManualGuiaPage() {
       icon: Settings,
       color: 'indigo',
       badge: isPt ? 'Parâmetros & Identidade' : 'Parameters & Identity',
-      targetRoles: ['admin', 'convidado'],
+      targetRoles: ['admin'],
       description: isPt 
         ? 'Personalização da identidade institucional (nome da escola, brasão oficial), parâmetros de notas de corte, pesos de avaliação e idioma de exibição.'
         : 'Customization of institutional branding (school name, official crest), passing score parameters, grading formula weights, and system language.',
@@ -503,6 +503,10 @@ export default function ManualGuiaPage() {
   // Filter modules based on search and role
   const filteredModules = useMemo(() => {
     return modulesList.filter(mod => {
+      if (mod.id === 'configuracoes' && userRole !== 'admin') {
+        return false;
+      }
+
       const matchesSearch = searchTerm === '' || 
         mod.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
         mod.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -513,7 +517,7 @@ export default function ManualGuiaPage() {
 
       return matchesSearch && matchesRole;
     });
-  }, [modulesList, searchTerm, selectedRoleFilter]);
+  }, [modulesList, searchTerm, selectedRoleFilter, userRole]);
 
   // Frequently Asked Questions
   const faqs = useMemo(() => [
