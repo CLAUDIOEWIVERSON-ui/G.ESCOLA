@@ -171,7 +171,6 @@ export default function CalendarPage() {
   const [orgaoFilter, setOrgaoFilter] = useState<string>('all');
   const [localCheckedMap, setLocalCheckedMap] = useState<Record<string, boolean>>({});
   const [togglingId, setTogglingId] = useState<string | null>(null);
-  const [togglingMarqueeId, setTogglingMarqueeId] = useState<string | null>(null);
   const [isMarqueeModalOpen, setIsMarqueeModalOpen] = useState(false);
   const [marqueeSearch, setMarqueeSearch] = useState('');
   const [marqueeSelectionMap, setMarqueeSelectionMap] = useState<Record<string, boolean>>({});
@@ -722,73 +721,6 @@ export default function CalendarPage() {
   const notifyMarqueeUpdate = () => {
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('agenda-marquee-updated'));
-    }
-  };
-
-  const handleToggleMarqueeAdmin = async (evento: Evento, e?: React.MouseEvent) => {
-    if (e) e.stopPropagation();
-    if (!profile || !isAdmin) return;
-
-    const currentInMarquee = evento.exibir_barra_admin !== false;
-    const nextInMarquee = !currentInMarquee;
-    const currentYear = new Date().getFullYear();
-
-    setTogglingMarqueeId(evento.id);
-    setEventos((prev) =>
-      prev.map((item) =>
-        item.id === evento.id ? { ...item, exibir_barra_admin: nextInMarquee } : item
-      )
-    );
-    setViewingEvent((prev) =>
-      prev && prev.id === evento.id ? { ...prev, exibir_barra_admin: nextInMarquee } : prev
-    );
-
-    try {
-      const ownerId = evento.creator_id || profile.id;
-      const isExclusiveRoutine = Boolean(evento.is_exclusive);
-      const dateFimStr = evento.data_fim ? String(evento.data_fim).split('T')[0] : '';
-      const tipoData = evento.tipo_data || (dateFimStr ? 'periodo' : 'fixa');
-      const updatedDesc =
-        (evento.descricao || '') +
-        buildTagSuffix(ownerId, isExclusiveRoutine, {
-          exibir_instrutor: evento.exibir_instrutor !== false,
-          exibir_aluno: evento.exibir_aluno !== false,
-          exibir_monitor: evento.exibir_monitor !== false,
-          exibir_barra_admin: nextInMarquee,
-          target_grupo: evento.target_grupo || 'AMBOS',
-          tipo_data: tipoData,
-          data_fim: dateFimStr || null,
-          concluida: Boolean(evento.concluida),
-          concluida_ano: evento.concluida ? (evento.concluida_ano || currentYear) : null,
-          concluida_ciclo: evento.concluida ? (evento.concluida_ciclo || null) : null,
-          tipo_tarefa: evento.tipo_tarefa || 'transitoria',
-          periodicidade: evento.periodicidade || 'nenhuma',
-          orgao_emissor: evento.orgao_emissor || '',
-        });
-
-      const { error } = await supabase
-        .from('eventos')
-        .update({ descricao: updatedDesc })
-        .eq('id', evento.id);
-
-      if (error) throw error;
-
-      notifyMarqueeUpdate();
-      toast.success(
-        nextInMarquee
-          ? 'Evento ativado na barra animada do administrador!'
-          : 'Evento removido da barra animada do administrador.'
-      );
-    } catch (err: any) {
-      console.error('Erro ao atualizar barra animada do admin:', err);
-      setEventos((prev) =>
-        prev.map((item) =>
-          item.id === evento.id ? { ...item, exibir_barra_admin: currentInMarquee } : item
-        )
-      );
-      toast.error('Não foi possível atualizar a barra animada.');
-    } finally {
-      setTogglingMarqueeId(null);
     }
   };
 
@@ -1564,31 +1496,8 @@ export default function CalendarPage() {
                     </div>
                   </div>
 
-                  {/* Lado direito: barra do admin + ações (se permitidas) + caixinha de checklist */}
+                  {/* Lado direito: ações (se permitidas) + caixinha de checklist */}
                   <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-                    {isAdmin && (!evento.is_exclusive || (profile?.id && evento.creator_id === profile.id)) && (
-                      <button
-                        type="button"
-                        disabled={togglingMarqueeId === evento.id}
-                        onClick={(e) => handleToggleMarqueeAdmin(evento, e)}
-                        title={
-                          evento.exibir_barra_admin !== false
-                            ? 'Exibindo na barra animada do administrador (clique para remover)'
-                            : 'Fora da barra animada do administrador (clique para incluir)'
-                        }
-                        className={cn(
-                          'inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wide border transition-colors cursor-pointer shrink-0',
-                          evento.exibir_barra_admin !== false
-                            ? 'bg-slate-900 text-blue-300 border-slate-800 hover:bg-slate-800'
-                            : 'bg-slate-100 text-slate-400 border-slate-200 hover:bg-slate-200 hover:text-slate-600'
-                        )}
-                      >
-                        <Tv size={11} />
-                        <span className="hidden sm:inline">
-                          {evento.exibir_barra_admin !== false ? 'Na Barra' : 'Fora da Barra'}
-                        </span>
-                      </button>
-                    )}
                     {(isAdmin || (profile && evento.creator_id === profile.id)) && (
                       <div className="flex items-center gap-1">
                         {eventToDelete === evento.id ? (
