@@ -25,9 +25,7 @@ import {
   CalendarClock,
   Sun,
   Layers,
-  Building2,
-  Printer,
-  FileText
+  Building2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
@@ -169,7 +167,6 @@ export default function CalendarPage() {
   const [classificationFilter, setClassificationFilter] = useState<'all' | 'permanente' | 'transitoria'>('all');
   const [periodicityFilter, setPeriodicityFilter] = useState<'all' | Exclude<PeriodicidadeEvento, 'nenhuma'>>('all');
   const [orgaoFilter, setOrgaoFilter] = useState<string>('all');
-  const [printTargetEvent, setPrintTargetEvent] = useState<Evento | null>(null);
   const [localCheckedMap, setLocalCheckedMap] = useState<Record<string, boolean>>({});
   const [togglingId, setTogglingId] = useState<string | null>(null);
   
@@ -947,22 +944,6 @@ export default function CalendarPage() {
       ? localCheckedMap[evento.id]
       : Boolean(evento.concluida);
 
-  const handleEmitirDocumento = (targetEvent: Evento | null = null) => {
-    setPrintTargetEvent(targetEvent);
-    if (typeof window !== 'undefined') {
-      setTimeout(() => {
-        window.print();
-      }, 100);
-    }
-  };
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const onAfterPrint = () => setPrintTargetEvent(null);
-    window.addEventListener('afterprint', onAfterPrint);
-    return () => window.removeEventListener('afterprint', onAfterPrint);
-  }, []);
-
   const visibleEventos = eventos.filter(e => {
     if (isAluno && e.exibir_aluno === false) {
       return false;
@@ -1045,22 +1026,13 @@ export default function CalendarPage() {
   ];
 
   return (
-    <>
-    <div className="space-y-6 print:hidden">
+    <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h2 className="text-xl font-bold text-blue-600 drop-shadow-[0_0_10px_rgba(37,99,235,0.5)] uppercase tracking-tight">{t.calendar.title}</h2>
           <p className="text-sm text-slate-500">{t.calendar.subtitle}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => handleEmitirDocumento(null)}
-            className="flex items-center justify-center gap-2 px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-lg text-sm font-extrabold transition-colors shadow-sm cursor-pointer"
-          >
-            <Printer size={16} />
-            <span>Emitir Documento</span>
-          </button>
           <Link
             href="/feriados"
             className="flex items-center justify-center gap-2 px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 rounded-lg text-sm font-semibold transition-colors border border-slate-200 shadow-sm"
@@ -1604,7 +1576,7 @@ export default function CalendarPage() {
                         </div>
                         <div className="flex flex-col">
                           <span className="text-[10px] font-black text-amber-800 uppercase tracking-widest leading-none mb-1">
-                            Órgão Emissor em Destaque
+                            Órgão que Emite o Documento
                           </span>
                           <span className="text-sm font-black text-slate-900 uppercase leading-tight">
                             {viewingEvent.orgao_emissor}
@@ -1728,14 +1700,6 @@ export default function CalendarPage() {
                     <CheckCircle2 size={16} />
                     {isEventChecked(viewingEvent) ? 'Concluída' : 'Marcar como Concluída'}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => handleEmitirDocumento(viewingEvent)}
-                    className="px-4 py-3 bg-amber-500 text-slate-950 rounded-xl text-sm font-extrabold hover:bg-amber-600 transition-colors shadow-sm flex items-center gap-2 cursor-pointer"
-                  >
-                    <Printer size={16} />
-                    Emitir Documento
-                  </button>
                   <button 
                     type="button"
                     onClick={() => setViewingEvent(null)}
@@ -1809,18 +1773,23 @@ export default function CalendarPage() {
                     />
                   </div>
 
-                  {/* Emitir Documento — Órgão Emissor */}
+                  {/* Órgão Emissor do Documento */}
                   <div className="space-y-2.5 p-4 bg-amber-50/70 border border-amber-300 rounded-2xl">
                     <div className="flex items-center justify-between gap-2">
-                      <label className="text-xs font-black text-amber-950 uppercase tracking-wider flex items-center gap-1.5">
-                        <Building2 size={14} className="text-amber-700" />
-                        Emitir Documento • Órgão Emissor
-                      </label>
+                      <div>
+                        <label className="text-xs font-black text-amber-950 uppercase tracking-wider flex items-center gap-1.5">
+                          <Building2 size={14} className="text-amber-700" />
+                          Órgão Emissor do Documento
+                        </label>
+                        <p className="text-[11px] text-amber-800 mt-0.5">
+                          Indique qual órgão emite o documento referente a esta tarefa.
+                        </p>
+                      </div>
                       {formData.orgao_emissor && (
                         <button
                           type="button"
                           onClick={() => setFormData(prev => ({ ...prev, orgao_emissor: '' }))}
-                          className="text-[10px] font-bold text-amber-800 hover:text-amber-950 underline cursor-pointer"
+                          className="text-[10px] font-bold text-amber-800 hover:text-amber-950 underline cursor-pointer shrink-0"
                         >
                           Limpar
                         </button>
@@ -1828,7 +1797,7 @@ export default function CalendarPage() {
                     </div>
                     <input
                       type="text"
-                      placeholder="Ex: MAN, GAT, Comando, Secretaria, DPC, CIAGA..."
+                      placeholder="Informe o órgão que emite o documento (Ex: MAN, GAT, Comando, Secretaria...)"
                       value={formData.orgao_emissor}
                       onChange={(e) => setFormData(prev => ({ ...prev, orgao_emissor: e.target.value }))}
                       className="w-full px-4 py-2 border border-amber-300 bg-white rounded-lg text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-amber-500/20 outline-none placeholder:text-slate-400"
@@ -2174,113 +2143,5 @@ export default function CalendarPage() {
         )}
       </AnimatePresence>
     </div>
-
-    {/* Área de Impressão: Emitir Documento da Agenda Administrativa */}
-    <div className="hidden print:block p-6 text-slate-900 bg-white">
-      <div className="border-b-2 border-slate-900 pb-4 mb-6 flex items-start justify-between">
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-widest text-slate-500">
-            Agenda Administrativa — Emissão Oficial de Documento
-          </p>
-          <h1 className="text-2xl font-black uppercase tracking-tight text-slate-900 mt-1">
-            {printTargetEvent ? printTargetEvent.titulo : 'Checklist de Tarefas e Documentos'}
-          </h1>
-          <p className="text-xs text-slate-600 mt-1">
-            Emitido em {new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' })}
-          </p>
-        </div>
-        {printTargetEvent?.orgao_emissor && (
-          <div className="border-2 border-slate-900 bg-amber-100 px-4 py-2 rounded-lg text-right">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-700 block">
-              Órgão Emissor
-            </span>
-            <span className="text-sm font-black uppercase text-slate-950">
-              {printTargetEvent.orgao_emissor}
-            </span>
-          </div>
-        )}
-      </div>
-
-      {printTargetEvent ? (
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-4 border border-slate-300 rounded-lg p-4 bg-slate-50">
-            <div>
-              <span className="text-[10px] font-bold uppercase text-slate-500 block">Data / Período</span>
-              <span className="text-sm font-bold text-slate-900">
-                {(() => {
-                  const { startDate: effStart, endDate: effEnd } = getEffectiveEventDates(printTargetEvent);
-                  return printTargetEvent.tipo_data === 'periodo' && effEnd
-                    ? `${effStart.toLocaleDateString('pt-BR')} até ${effEnd.toLocaleDateString('pt-BR')}`
-                    : effStart.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
-                })()}
-              </span>
-            </div>
-            <div>
-              <span className="text-[10px] font-bold uppercase text-slate-500 block">Classificação / Periodicidade</span>
-              <span className="text-sm font-bold text-slate-900">
-                {printTargetEvent.tipo_tarefa === 'permanente' ? 'Permanente' : 'Transitória'}
-                {printTargetEvent.periodicidade && printTargetEvent.periodicidade !== 'nenhuma'
-                  ? ` • ${PERIODICIDADE_CONFIG[printTargetEvent.periodicidade].label}`
-                  : ''}
-              </span>
-            </div>
-          </div>
-          {printTargetEvent.uniforme_dia && (
-            <div className="border border-slate-300 rounded-lg p-3">
-              <span className="text-[10px] font-bold uppercase text-slate-500 block">Uniforme do Dia</span>
-              <span className="text-sm font-bold text-slate-900 uppercase">{printTargetEvent.uniforme_dia}</span>
-            </div>
-          )}
-          <div className="border border-slate-300 rounded-lg p-4 min-h-[160px]">
-            <span className="text-[10px] font-bold uppercase text-slate-500 block mb-2">Descrição / Detalhes</span>
-            <p className="text-sm text-slate-800 whitespace-pre-wrap leading-relaxed">
-              {printTargetEvent.descricao || 'Sem descrição adicional.'}
-            </p>
-          </div>
-          <div className="pt-8 flex items-center justify-between text-xs text-slate-600">
-            <span>Status: {isEventChecked(printTargetEvent) ? 'CONCLUÍDA' : 'PENDENTE'}</span>
-            <span className="flex items-center gap-1.5 font-semibold">
-              <FileText size={13} />
-              Documento gerado pelo Sistema de Gestão Escolar
-            </span>
-          </div>
-        </div>
-      ) : (
-        <div className="space-y-2">
-          {filteredEventos.map((evt, idx) => {
-            const { startDate: effStart, endDate: effEnd } = getEffectiveEventDates(evt);
-            const checked = isEventChecked(evt);
-            const dateStr = evt.tipo_data === 'periodo' && effEnd
-              ? `${effStart.toLocaleDateString('pt-BR')} - ${effEnd.toLocaleDateString('pt-BR')}`
-              : effStart.toLocaleDateString('pt-BR');
-            return (
-              <div key={evt.id} className="flex items-start justify-between gap-4 border border-slate-300 rounded-lg p-3">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-xs font-black text-slate-500">#{idx + 1}</span>
-                    <span className="text-sm font-bold text-slate-900">{evt.titulo}</span>
-                    {evt.orgao_emissor && (
-                      <span className="px-2 py-0.5 rounded border border-slate-900 bg-amber-100 text-[10px] font-black uppercase text-slate-950">
-                        Órgão Emissor: {evt.orgao_emissor}
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-xs text-slate-600">
-                    Data: {dateStr} • {evt.tipo_tarefa === 'permanente' ? 'Permanente' : 'Transitória'}
-                    {evt.periodicidade && evt.periodicidade !== 'nenhuma'
-                      ? ` (${PERIODICIDADE_CONFIG[evt.periodicidade].label})`
-                      : ''}
-                  </div>
-                </div>
-                <div className="text-xs font-black uppercase px-2.5 py-1 border border-slate-900 rounded shrink-0">
-                  {checked ? 'CONCLUÍDA' : 'PENDENTE'}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
-    </>
   );
 }
