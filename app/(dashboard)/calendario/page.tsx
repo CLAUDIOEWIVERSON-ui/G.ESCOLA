@@ -1416,8 +1416,8 @@ export default function CalendarPage() {
                     className={cn(
                       'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer',
                       isSelected
-                        ? 'bg-amber-500 text-slate-950 border-amber-600 shadow-xs font-black'
-                        : 'bg-amber-50/70 text-amber-900 border-amber-200 hover:bg-amber-100'
+                        ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                     )}
                   >
                     <Building2 size={13} />
@@ -1494,14 +1494,15 @@ export default function CalendarPage() {
                         {evento.orgao_emissor && (
                           <span
                             className={cn(
-                              'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-black uppercase tracking-wide shrink-0 border shadow-xs',
+                              'inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wide shrink-0 border',
                               checked
-                                ? 'bg-amber-100 text-amber-800 border-amber-300'
-                                : 'bg-amber-400 text-slate-950 border-amber-500 ring-2 ring-amber-400/25'
+                                ? 'bg-slate-50 text-slate-400 border-slate-200'
+                                : 'bg-slate-100 text-slate-800 border-slate-300'
                             )}
                           >
-                            <Building2 size={12} className="shrink-0" />
-                            <span>Órgão Emissor: {evento.orgao_emissor}</span>
+                            <Building2 size={11} className="shrink-0 text-slate-500" />
+                            <span className={checked ? 'text-slate-400' : 'text-slate-500'}>Órg.:</span>
+                            <span>{evento.orgao_emissor}</span>
                           </span>
                         )}
                         <span
@@ -1781,15 +1782,15 @@ export default function CalendarPage() {
                       <label className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] block mb-2">
                         Órgão Emissor do Documento
                       </label>
-                      <div className="flex items-center gap-3 py-3.5 px-4 bg-amber-400/20 border-2 border-amber-400 rounded-xl shadow-xs">
-                        <div className="w-9 h-9 rounded-lg bg-amber-400 text-slate-950 flex items-center justify-center shrink-0">
-                          <Building2 size={18} />
+                      <div className="flex items-center gap-3 py-3 px-4 bg-slate-50 border border-slate-200 rounded-xl">
+                        <div className="w-8 h-8 rounded-lg bg-slate-200 text-slate-700 flex items-center justify-center shrink-0">
+                          <Building2 size={16} />
                         </div>
-                        <div className="flex flex-col">
-                          <span className="text-[10px] font-black text-amber-800 uppercase tracking-widest leading-none mb-1">
-                            Órgão que Emite o Documento
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                            Órg.:
                           </span>
-                          <span className="text-sm font-black text-slate-900 uppercase leading-tight">
+                          <span className="text-sm font-black text-slate-900 uppercase">
                             {viewingEvent.orgao_emissor}
                           </span>
                         </div>
@@ -1995,14 +1996,14 @@ export default function CalendarPage() {
                   </div>
 
                   {/* Órgão Emissor do Documento */}
-                  <div className="space-y-2.5 p-4 bg-amber-50/70 border border-amber-300 rounded-2xl">
+                  <div className="space-y-2.5 p-4 bg-slate-50 border border-slate-200/80 rounded-2xl">
                     <div className="flex items-center justify-between gap-2">
                       <div>
-                        <label className="text-xs font-black text-amber-950 uppercase tracking-wider flex items-center gap-1.5">
-                          <Building2 size={14} className="text-amber-700" />
+                        <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                          <Building2 size={14} className="text-slate-600" />
                           Órgão Emissor do Documento
                         </label>
-                        <p className="text-[11px] text-amber-800 mt-0.5">
+                        <p className="text-[11px] text-slate-500 mt-0.5">
                           Indique qual órgão emite o documento referente a esta tarefa.
                         </p>
                       </div>
@@ -2010,7 +2011,7 @@ export default function CalendarPage() {
                         <button
                           type="button"
                           onClick={() => setFormData(prev => ({ ...prev, orgao_emissor: '' }))}
-                          className="text-[10px] font-bold text-amber-800 hover:text-amber-950 underline cursor-pointer shrink-0"
+                          className="text-[10px] font-bold text-slate-600 hover:text-slate-900 underline cursor-pointer shrink-0"
                         >
                           Limpar
                         </button>
@@ -2021,10 +2022,10 @@ export default function CalendarPage() {
                       placeholder="Informe o órgão que emite o documento (Ex: MAN, GAT, Comando, Secretaria...)"
                       value={formData.orgao_emissor}
                       onChange={(e) => setFormData(prev => ({ ...prev, orgao_emissor: e.target.value }))}
-                      className="w-full px-4 py-2 border border-amber-300 bg-white rounded-lg text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-amber-500/20 outline-none placeholder:text-slate-400"
+                      className="w-full px-4 py-2 border border-slate-200 bg-white rounded-lg text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-blue-500/20 outline-none placeholder:text-slate-400"
                     />
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[10px] font-bold text-amber-800 uppercase mr-1">Sugestões:</span>
+                      <span className="text-[10px] font-bold text-slate-500 uppercase mr-1">Sugestões:</span>
                       {['MAN', 'GAT', 'Comando', 'Secretaria', 'DPC', 'CIAGA'].map((preset) => (
                         <button
                           key={preset}
@@ -2033,8 +2034,8 @@ export default function CalendarPage() {
                           className={cn(
                             'px-2 py-0.5 rounded-md text-[10px] font-bold border transition-colors cursor-pointer',
                             formData.orgao_emissor.trim().toUpperCase() === preset.toUpperCase()
-                              ? 'bg-amber-500 text-slate-950 border-amber-600 font-black'
-                              : 'bg-white text-amber-900 border-amber-200 hover:bg-amber-100'
+                              ? 'bg-slate-900 text-white border-slate-900 font-black'
+                              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
                           )}
                         >
                           {preset}
@@ -2522,8 +2523,8 @@ export default function CalendarPage() {
                                 {evt.titulo}
                               </span>
                               {evt.orgao_emissor && (
-                                <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-bold uppercase shrink-0">
-                                  {evt.orgao_emissor}
+                                <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-[10px] font-bold uppercase shrink-0">
+                                  Órg.: {evt.orgao_emissor}
                                 </span>
                               )}
                               {isExpired && (
