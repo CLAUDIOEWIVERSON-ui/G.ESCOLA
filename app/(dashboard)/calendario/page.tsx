@@ -25,7 +25,8 @@ import {
   CalendarClock,
   Sun,
   Layers,
-  Building2
+  Building2,
+  Tv
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
@@ -139,6 +140,7 @@ interface Evento {
   exibir_aluno?: boolean;
   exibir_instrutor?: boolean;
   exibir_monitor?: boolean;
+  exibir_barra_admin?: boolean;
   uniforme_dia?: string;
   orgao_emissor?: string;
   created_at: string;
@@ -169,6 +171,11 @@ export default function CalendarPage() {
   const [orgaoFilter, setOrgaoFilter] = useState<string>('all');
   const [localCheckedMap, setLocalCheckedMap] = useState<Record<string, boolean>>({});
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [togglingMarqueeId, setTogglingMarqueeId] = useState<string | null>(null);
+  const [isMarqueeModalOpen, setIsMarqueeModalOpen] = useState(false);
+  const [marqueeSearch, setMarqueeSearch] = useState('');
+  const [marqueeSelectionMap, setMarqueeSelectionMap] = useState<Record<string, boolean>>({});
+  const [savingMarqueeBatch, setSavingMarqueeBatch] = useState(false);
   
   const [studentClassGroup, setStudentClassGroup] = useState<string | null>(null);
 
@@ -206,6 +213,7 @@ export default function CalendarPage() {
     exibir_aluno: true,
     exibir_instrutor: true,
     exibir_monitor: true,
+    exibir_barra_admin: true,
     uniforme_dia: '',
     orgao_emissor: '',
     target_grupo: 'AMBOS'
@@ -221,6 +229,7 @@ export default function CalendarPage() {
       let parsedExibirInstrutor = evt.exibir_instrutor !== false;
       let parsedExibirAluno = evt.exibir_aluno !== false;
       let parsedExibirMonitor = evt.exibir_monitor !== false;
+      let parsedExibirBarraAdmin = evt.exibir_barra_admin !== false;
       let parsedTargetGrupo = evt.target_grupo || 'AMBOS';
       let parsedDataFim = evt.data_fim ? evt.data_fim.split('T')[0] : null;
       let parsedTipoData = (evt.tipo_data as 'fixa' | 'periodo') || (parsedDataFim ? 'periodo' : 'fixa');
@@ -269,6 +278,12 @@ export default function CalendarPage() {
       if (monitorMatch) {
         parsedExibirMonitor = monitorMatch[1] === 'true';
         desc = desc.replace(/\[exibir_monitor:[^\]]+\]/, '');
+      }
+
+      const barraAdminMatch = desc.match(/\[exibir_barra_admin:([^\]]+)\]/);
+      if (barraAdminMatch) {
+        parsedExibirBarraAdmin = barraAdminMatch[1] === 'true';
+        desc = desc.replace(/\[exibir_barra_admin:[^\]]+\]/g, '');
       }
 
       const targetGrupoMatch = desc.match(/\[target_grupo:([^\]]+)\]/);
@@ -356,6 +371,7 @@ export default function CalendarPage() {
         exibir_instrutor: parsedExibirInstrutor,
         exibir_aluno: parsedExibirAluno,
         exibir_monitor: parsedExibirMonitor,
+        exibir_barra_admin: parsedExibirBarraAdmin,
         target_grupo: parsedTargetGrupo,
         concluida: parsedConcluida,
         concluida_ano: parsedConcluidaAno,
@@ -482,6 +498,7 @@ export default function CalendarPage() {
       exibir_instrutor: boolean;
       exibir_aluno: boolean;
       exibir_monitor: boolean;
+      exibir_barra_admin?: boolean;
       target_grupo: string;
       tipo_data: 'fixa' | 'periodo';
       data_fim?: string | null;
@@ -493,7 +510,7 @@ export default function CalendarPage() {
       orgao_emissor?: string;
     }
   ) => {
-    let suffix = `\n\n[creator:${creatorId}][exclusive:${isExclusiveRoutine}][exibir_instrutor:${opts.exibir_instrutor}][exibir_aluno:${opts.exibir_aluno}][exibir_monitor:${opts.exibir_monitor}][target_grupo:${opts.target_grupo}]`;
+    let suffix = `\n\n[creator:${creatorId}][exclusive:${isExclusiveRoutine}][exibir_instrutor:${opts.exibir_instrutor}][exibir_aluno:${opts.exibir_aluno}][exibir_monitor:${opts.exibir_monitor}][exibir_barra_admin:${opts.exibir_barra_admin !== false}][target_grupo:${opts.target_grupo}]`;
     if (opts.tipo_data === 'periodo' && opts.data_fim) {
       suffix += `[tipo_data:periodo][data_fim:${opts.data_fim}]`;
     } else {
@@ -649,6 +666,7 @@ export default function CalendarPage() {
             exibir_instrutor: evento.exibir_instrutor !== false,
             exibir_aluno: evento.exibir_aluno !== false,
             exibir_monitor: evento.exibir_monitor !== false,
+            exibir_barra_admin: evento.exibir_barra_admin !== false,
             target_grupo: evento.target_grupo || 'AMBOS',
             tipo_data: tipoData,
             data_fim: dateFimStr || null,
@@ -701,6 +719,160 @@ export default function CalendarPage() {
     }
   };
 
+  const notifyMarqueeUpdate = () => {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('agenda-marquee-updated'));
+    }
+  };
+
+  const handleToggleMarqueeAdmin = async (evento: Evento, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    if (!profile || !isAdmin) return;
+
+    const currentInMarquee = evento.exibir_barra_admin !== false;
+    const nextInMarquee = !currentInMarquee;
+    const currentYear = new Date().getFullYear();
+
+    setTogglingMarqueeId(evento.id);
+    setEventos((prev) =>
+      prev.map((item) =>
+        item.id === evento.id ? { ...item, exibir_barra_admin: nextInMarquee } : item
+      )
+    );
+    setViewingEvent((prev) =>
+      prev && prev.id === evento.id ? { ...prev, exibir_barra_admin: nextInMarquee } : prev
+    );
+
+    try {
+      const ownerId = evento.creator_id || profile.id;
+      const isExclusiveRoutine = Boolean(evento.is_exclusive);
+      const dateFimStr = evento.data_fim ? String(evento.data_fim).split('T')[0] : '';
+      const tipoData = evento.tipo_data || (dateFimStr ? 'periodo' : 'fixa');
+      const updatedDesc =
+        (evento.descricao || '') +
+        buildTagSuffix(ownerId, isExclusiveRoutine, {
+          exibir_instrutor: evento.exibir_instrutor !== false,
+          exibir_aluno: evento.exibir_aluno !== false,
+          exibir_monitor: evento.exibir_monitor !== false,
+          exibir_barra_admin: nextInMarquee,
+          target_grupo: evento.target_grupo || 'AMBOS',
+          tipo_data: tipoData,
+          data_fim: dateFimStr || null,
+          concluida: Boolean(evento.concluida),
+          concluida_ano: evento.concluida ? (evento.concluida_ano || currentYear) : null,
+          concluida_ciclo: evento.concluida ? (evento.concluida_ciclo || null) : null,
+          tipo_tarefa: evento.tipo_tarefa || 'transitoria',
+          periodicidade: evento.periodicidade || 'nenhuma',
+          orgao_emissor: evento.orgao_emissor || '',
+        });
+
+      const { error } = await supabase
+        .from('eventos')
+        .update({ descricao: updatedDesc })
+        .eq('id', evento.id);
+
+      if (error) throw error;
+
+      notifyMarqueeUpdate();
+      toast.success(
+        nextInMarquee
+          ? 'Evento ativado na barra animada do administrador!'
+          : 'Evento removido da barra animada do administrador.'
+      );
+    } catch (err: any) {
+      console.error('Erro ao atualizar barra animada do admin:', err);
+      setEventos((prev) =>
+        prev.map((item) =>
+          item.id === evento.id ? { ...item, exibir_barra_admin: currentInMarquee } : item
+        )
+      );
+      toast.error('Não foi possível atualizar a barra animada.');
+    } finally {
+      setTogglingMarqueeId(null);
+    }
+  };
+
+  const openMarqueeSelectorModal = () => {
+    const initialMap: Record<string, boolean> = {};
+    eventos.forEach((evt) => {
+      if (!evt.is_exclusive || (profile?.id && evt.creator_id === profile.id)) {
+        initialMap[evt.id] = evt.exibir_barra_admin !== false;
+      }
+    });
+    setMarqueeSelectionMap(initialMap);
+    setMarqueeSearch('');
+    setIsMarqueeModalOpen(true);
+  };
+
+  const handleSaveMarqueeSelection = async () => {
+    if (!profile || !isAdmin) return;
+    const changedEvents = eventos.filter((evt) => {
+      if (evt.is_exclusive && evt.creator_id !== profile.id) return false;
+      const currentVal = evt.exibir_barra_admin !== false;
+      const nextVal = Boolean(marqueeSelectionMap[evt.id]);
+      return currentVal !== nextVal;
+    });
+
+    if (changedEvents.length === 0) {
+      setIsMarqueeModalOpen(false);
+      return;
+    }
+
+    setSavingMarqueeBatch(true);
+    try {
+      const currentYear = new Date().getFullYear();
+      await Promise.all(
+        changedEvents.map(async (evt) => {
+          const nextVal = Boolean(marqueeSelectionMap[evt.id]);
+          const ownerId = evt.creator_id || profile.id;
+          const isExclusiveRoutine = Boolean(evt.is_exclusive);
+          const dateFimStr = evt.data_fim ? String(evt.data_fim).split('T')[0] : '';
+          const tipoData = evt.tipo_data || (dateFimStr ? 'periodo' : 'fixa');
+          const updatedDesc =
+            (evt.descricao || '') +
+            buildTagSuffix(ownerId, isExclusiveRoutine, {
+              exibir_instrutor: evt.exibir_instrutor !== false,
+              exibir_aluno: evt.exibir_aluno !== false,
+              exibir_monitor: evt.exibir_monitor !== false,
+              exibir_barra_admin: nextVal,
+              target_grupo: evt.target_grupo || 'AMBOS',
+              tipo_data: tipoData,
+              data_fim: dateFimStr || null,
+              concluida: Boolean(evt.concluida),
+              concluida_ano: evt.concluida ? (evt.concluida_ano || currentYear) : null,
+              concluida_ciclo: evt.concluida ? (evt.concluida_ciclo || null) : null,
+              tipo_tarefa: evt.tipo_tarefa || 'transitoria',
+              periodicidade: evt.periodicidade || 'nenhuma',
+              orgao_emissor: evt.orgao_emissor || '',
+            });
+
+          const { error } = await supabase
+            .from('eventos')
+            .update({ descricao: updatedDesc })
+            .eq('id', evt.id);
+
+          if (error) throw error;
+        })
+      );
+
+      setEventos((prev) =>
+        prev.map((evt) =>
+          Object.prototype.hasOwnProperty.call(marqueeSelectionMap, evt.id)
+            ? { ...evt, exibir_barra_admin: Boolean(marqueeSelectionMap[evt.id]) }
+            : evt
+        )
+      );
+      notifyMarqueeUpdate();
+      toast.success('Eventos da barra animada do administrador atualizados!');
+      setIsMarqueeModalOpen(false);
+    } catch (err) {
+      console.error('Erro ao salvar seleção da barra animada:', err);
+      toast.error('Erro ao atualizar eventos da barra animada.');
+    } finally {
+      setSavingMarqueeBatch(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!profile) {
@@ -736,6 +908,7 @@ export default function CalendarPage() {
       exibir_instrutor: formData.exibir_instrutor,
       exibir_aluno: formData.exibir_aluno,
       exibir_monitor: formData.exibir_monitor,
+      exibir_barra_admin: formData.exibir_barra_admin,
       target_grupo: formData.target_grupo,
       tipo_data: formData.tipo_data,
       data_fim: formData.data_fim,
@@ -869,11 +1042,13 @@ export default function CalendarPage() {
         exibir_aluno: true,
         exibir_instrutor: true,
         exibir_monitor: true,
+        exibir_barra_admin: true,
         uniforme_dia: '',
         orgao_emissor: '',
         target_grupo: 'AMBOS'
       });
       fetchEventos();
+      notifyMarqueeUpdate();
     } catch (error: any) {
       console.error('Error saving event:', error);
       toast.error(error.message || 'Erro ao salvar evento');
@@ -902,6 +1077,7 @@ export default function CalendarPage() {
       toast.success(t.calendar.eventDeleted);
       setEventToDelete(null);
       await fetchEventos();
+      notifyMarqueeUpdate();
     } catch (error: any) {
       console.error('Error deleting event:', error);
       toast.error(error.message || 'Erro ao excluir evento');
@@ -928,6 +1104,7 @@ export default function CalendarPage() {
       exibir_aluno: evento.exibir_aluno !== false,
       exibir_instrutor: evento.exibir_instrutor !== false,
       exibir_monitor: evento.exibir_monitor !== false,
+      exibir_barra_admin: evento.exibir_barra_admin !== false,
       uniforme_dia: evento.uniforme_dia || '',
       orgao_emissor: evento.orgao_emissor || '',
       target_grupo: evento.target_grupo || 'AMBOS'
@@ -1033,6 +1210,16 @@ export default function CalendarPage() {
           <p className="text-sm text-slate-500">{t.calendar.subtitle}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={openMarqueeSelectorModal}
+              className="flex items-center justify-center gap-2 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-sm font-semibold transition-colors shadow-sm cursor-pointer"
+            >
+              <Tv size={16} className="text-blue-400" />
+              <span>Barra Animada</span>
+            </button>
+          )}
           <Link
             href="/feriados"
             className="flex items-center justify-center gap-2 px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 rounded-lg text-sm font-semibold transition-colors border border-slate-200 shadow-sm"
@@ -1056,6 +1243,7 @@ export default function CalendarPage() {
                   exibir_aluno: true,
                   exibir_instrutor: true,
                   exibir_monitor: true,
+                  exibir_barra_admin: true,
                   uniforme_dia: '',
                   orgao_emissor: '',
                   target_grupo: 'AMBOS'
@@ -1375,8 +1563,31 @@ export default function CalendarPage() {
                     </div>
                   </div>
 
-                  {/* Lado direito: ações (se permitidas) + caixinha de checklist */}
+                  {/* Lado direito: barra do admin + ações (se permitidas) + caixinha de checklist */}
                   <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+                    {isAdmin && (!evento.is_exclusive || (profile?.id && evento.creator_id === profile.id)) && (
+                      <button
+                        type="button"
+                        disabled={togglingMarqueeId === evento.id}
+                        onClick={(e) => handleToggleMarqueeAdmin(evento, e)}
+                        title={
+                          evento.exibir_barra_admin !== false
+                            ? 'Exibindo na barra animada do administrador (clique para remover)'
+                            : 'Fora da barra animada do administrador (clique para incluir)'
+                        }
+                        className={cn(
+                          'inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wide border transition-colors cursor-pointer shrink-0',
+                          evento.exibir_barra_admin !== false
+                            ? 'bg-slate-900 text-blue-300 border-slate-800 hover:bg-slate-800'
+                            : 'bg-slate-100 text-slate-400 border-slate-200 hover:bg-slate-200 hover:text-slate-600'
+                        )}
+                      >
+                        <Tv size={11} />
+                        <span className="hidden sm:inline">
+                          {evento.exibir_barra_admin !== false ? 'Na Barra' : 'Fora da Barra'}
+                        </span>
+                      </button>
+                    )}
                     {(isAdmin || (profile && evento.creator_id === profile.id)) && (
                       <div className="flex items-center gap-1">
                         {eventToDelete === evento.id ? (
@@ -1634,6 +1845,16 @@ export default function CalendarPage() {
                                   Monitores
                                 </span>
                               )}
+                              <span
+                                className={cn(
+                                  "px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wide border",
+                                  viewingEvent.exibir_barra_admin !== false
+                                    ? "bg-slate-900 border-slate-800 text-blue-300"
+                                    : "bg-slate-100 border-slate-200 text-slate-400"
+                                )}
+                              >
+                                {viewingEvent.exibir_barra_admin !== false ? 'Barra do Admin: Ativa' : 'Barra do Admin: Oculta'}
+                              </span>
                             </div>
                           </div>
                         )}
@@ -2084,6 +2305,25 @@ export default function CalendarPage() {
                           </div>
                         </label>
 
+                        {/* Option: Barra Animada do Administrador */}
+                        <label className="flex items-start gap-2.5 cursor-pointer group pt-2 border-t border-slate-200/70">
+                          <input
+                            type="checkbox"
+                            checked={formData.exibir_barra_admin}
+                            onChange={(e) => setFormData(prev => ({ ...prev, exibir_barra_admin: e.target.checked }))}
+                            className="mt-0.5 w-4 h-4 text-slate-900 border-slate-300 rounded focus:ring-slate-500/20 cursor-pointer transition-all"
+                          />
+                          <div className="flex flex-col select-none">
+                            <span className="text-xs font-bold text-slate-800 group-hover:text-blue-700 transition-colors flex items-center gap-1.5">
+                              <Tv size={12} className="text-blue-600" />
+                              Passar na Barra Animada do Administrador
+                            </span>
+                            <span className="text-[10px] text-slate-400 leading-tight">
+                              Define se este evento aparece na barra animada superior exclusiva do administrador.
+                            </span>
+                          </div>
+                        </label>
+
                         {/* Informative Note if private */}
                         {!formData.exibir_aluno && !formData.exibir_instrutor && !formData.exibir_monitor && (
                           <div className="flex items-center gap-2 p-2.5 bg-amber-50 border border-amber-100 text-amber-800 rounded-xl animate-fade-in">
@@ -2138,6 +2378,199 @@ export default function CalendarPage() {
                   </button>
                 </div>
               </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Modal Selecionar Eventos da Barra Animada do Administrador */}
+      <AnimatePresence>
+        {isMarqueeModalOpen && isAdmin && (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => !savingMarqueeBatch && setIsMarqueeModalOpen(false)}
+              className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.94, y: 16 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.94, y: 16 }}
+              className="relative w-full max-w-2xl bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[88vh]"
+            >
+              <div className="p-5 bg-slate-900 text-white flex items-center justify-between gap-3 shrink-0">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center shrink-0">
+                    <Tv size={18} />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold leading-tight">
+                      Barra Animada do Administrador
+                    </h3>
+                    <p className="text-xs text-slate-300">
+                      Escolha quais eventos devem passar na sua barra animada superior.
+                    </p>
+                  </div>
+                </div>
+                <span className="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs font-bold text-blue-300 shrink-0">
+                  {Object.values(marqueeSelectionMap).filter(Boolean).length} selecionados
+                </span>
+              </div>
+
+              <div className="p-4 border-b border-slate-100 space-y-3 shrink-0 bg-slate-50">
+                <div className="relative">
+                  <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    value={marqueeSearch}
+                    onChange={(e) => setMarqueeSearch(e.target.value)}
+                    placeholder="Filtrar eventos por título ou órgão emissor..."
+                    className="w-full pl-9 pr-4 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] text-slate-500">
+                    Eventos com data atual ou futura aparecem na barra quando marcados.
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next: Record<string, boolean> = { ...marqueeSelectionMap };
+                        Object.keys(next).forEach((k) => { next[k] = true; });
+                        setMarqueeSelectionMap(next);
+                      }}
+                      className="px-2.5 py-1 rounded-md text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer"
+                    >
+                      Marcar Todos
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next: Record<string, boolean> = { ...marqueeSelectionMap };
+                        Object.keys(next).forEach((k) => { next[k] = false; });
+                        setMarqueeSelectionMap(next);
+                      }}
+                      className="px-2.5 py-1 rounded-md text-xs font-bold bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 cursor-pointer"
+                    >
+                      Desmarcar Todos
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex-1 overflow-y-auto divide-y divide-slate-100 custom-scrollbar">
+                {(() => {
+                  const eligible = eventos
+                    .filter((evt) => !evt.is_exclusive || (profile?.id && evt.creator_id === profile.id))
+                    .filter((evt) => {
+                      const q = marqueeSearch.trim().toLowerCase();
+                      if (!q) return true;
+                      return (
+                        evt.titulo.toLowerCase().includes(q) ||
+                        (evt.orgao_emissor || '').toLowerCase().includes(q)
+                      );
+                    });
+
+                  if (eligible.length === 0) {
+                    return (
+                      <div className="py-12 text-center text-sm text-slate-400 italic">
+                        Nenhum evento encontrado.
+                      </div>
+                    );
+                  }
+
+                  const todayZero = new Date();
+                  todayZero.setHours(0, 0, 0, 0);
+
+                  return eligible.map((evt) => {
+                    const isChecked = Boolean(marqueeSelectionMap[evt.id]);
+                    const endRef = new Date(evt.tipo_data === 'periodo' && evt.data_fim ? evt.data_fim : evt.data);
+                    endRef.setHours(23, 59, 59, 999);
+                    const isExpired = todayZero > endRef;
+                    const dateStr =
+                      evt.tipo_data === 'periodo' && evt.data_fim
+                        ? `${new Date(evt.data).toLocaleDateString('pt-BR')} até ${new Date(evt.data_fim).toLocaleDateString('pt-BR')}`
+                        : new Date(evt.data).toLocaleDateString('pt-BR');
+
+                    return (
+                      <label
+                        key={evt.id}
+                        className={cn(
+                          'flex items-center justify-between gap-3 px-5 py-3.5 cursor-pointer transition-colors',
+                          isChecked ? 'bg-blue-50/50 hover:bg-blue-50' : 'bg-white hover:bg-slate-50'
+                        )}
+                      >
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={(e) =>
+                              setMarqueeSelectionMap((prev) => ({
+                                ...prev,
+                                [evt.id]: e.target.checked,
+                              }))
+                            }
+                            className="w-4 h-4 text-blue-600 border-slate-300 rounded focus:ring-blue-500/20 cursor-pointer shrink-0"
+                          />
+                          <div className={cn('w-1.5 h-8 rounded-full shrink-0', evt.cor)} />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-sm font-bold text-slate-800 truncate">
+                                {evt.titulo}
+                              </span>
+                              {evt.orgao_emissor && (
+                                <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-bold uppercase shrink-0">
+                                  {evt.orgao_emissor}
+                                </span>
+                              )}
+                              {isExpired && (
+                                <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px] font-semibold shrink-0">
+                                  Data passada
+                                </span>
+                              )}
+                            </div>
+                            <span className="text-xs text-slate-500 block mt-0.5">
+                              {dateStr}
+                            </span>
+                          </div>
+                        </div>
+                        <span
+                          className={cn(
+                            'px-2 py-0.5 rounded text-[10px] font-bold uppercase shrink-0 border',
+                            isChecked
+                              ? 'bg-slate-900 text-blue-300 border-slate-800'
+                              : 'bg-slate-100 text-slate-400 border-slate-200'
+                          )}
+                        >
+                          {isChecked ? 'Na Barra' : 'Oculto'}
+                        </span>
+                      </label>
+                    );
+                  });
+                })()}
+              </div>
+
+              <div className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-3 shrink-0">
+                <button
+                  type="button"
+                  disabled={savingMarqueeBatch}
+                  onClick={() => setIsMarqueeModalOpen(false)}
+                  className="px-4 py-2 text-sm font-semibold text-slate-600 hover:text-slate-800 cursor-pointer"
+                >
+                  {t.common.cancel}
+                </button>
+                <button
+                  type="button"
+                  disabled={savingMarqueeBatch}
+                  onClick={handleSaveMarqueeSelection}
+                  className="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-sm font-bold transition-colors shadow-sm cursor-pointer disabled:opacity-60"
+                >
+                  {savingMarqueeBatch ? 'Salvando...' : 'Salvar Seleção da Barra'}
+                </button>
+              </div>
             </motion.div>
           </div>
         )}

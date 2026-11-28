@@ -431,6 +431,7 @@ export function AcompanhanteWorkspace() {
               .replace(/\[exibir_instrutor:[^\]]+\]/g, '')
               .replace(/\[exibir_aluno:[^\]]+\]/g, '')
               .replace(/\[exibir_monitor:[^\]]+\]/g, '')
+              .replace(/\[exibir_barra_admin:[^\]]+\]/g, '')
               .replace(/\[target_grupo:[^\]]+\]/g, '')
               .replace(/\[data_fim:[^\]]+\]/g, '')
               .replace(/\[tipo_data:[^\]]+\]/g, '')

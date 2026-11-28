@@ -17,6 +17,7 @@ interface Evento {
   exibir_aluno?: boolean;
   exibir_instrutor?: boolean;
   exibir_monitor?: boolean;
+  exibir_barra_admin?: boolean;
   uniforme_dia?: string;
   creator_id?: string;
   is_exclusive?: boolean;
@@ -118,7 +119,7 @@ export function EventMarquee({ thought }: EventMarqueeProps = {}) {
           .from('eventos')
           .select('id, titulo, descricao, data, data_fim, tipo_data, cor, exibir_aluno, exibir_instrutor, exibir_monitor, uniforme_dia, creator_id, is_exclusive')
           .order('data', { ascending: true })
-          .limit(25);
+          .limit(100);
         
         data = primaryData;
 
@@ -171,7 +172,14 @@ export function EventMarquee({ thought }: EventMarqueeProps = {}) {
 
     fetchEventos();
     const interval = setInterval(fetchEventos, 10 * 60 * 1000);
-    return () => clearInterval(interval);
+    const handleMarqueeUpdate = () => {
+      fetchEventos();
+    };
+    window.addEventListener('agenda-marquee-updated', handleMarqueeUpdate);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('agenda-marquee-updated', handleMarqueeUpdate);
+    };
   }, []);
 
   const filteredEventos = eventos.map(evt => {
@@ -181,6 +189,7 @@ export function EventMarquee({ thought }: EventMarqueeProps = {}) {
     let parsedExibirInstrutor = evt.exibir_instrutor !== false;
     let parsedExibirAluno = evt.exibir_aluno !== false;
     let parsedExibirMonitor = evt.exibir_monitor !== false;
+    let parsedExibirBarraAdmin = evt.exibir_barra_admin !== false;
     let parsedDataFim = (evt as any).data_fim ? (evt as any).data_fim.split('T')[0] : null;
     let parsedTipoData = ((evt as any).tipo_data as 'fixa' | 'periodo') || (parsedDataFim ? 'periodo' : 'fixa');
 
@@ -221,6 +230,12 @@ export function EventMarquee({ thought }: EventMarqueeProps = {}) {
       desc = desc.replace(/\[exibir_monitor:[^\]]+\]/, '');
     }
 
+    const barraAdminMatch = desc.match(/\[exibir_barra_admin:([^\]]+)\]/);
+    if (barraAdminMatch) {
+      parsedExibirBarraAdmin = barraAdminMatch[1] === 'true';
+      desc = desc.replace(/\[exibir_barra_admin:[^\]]+\]/g, '');
+    }
+
     const dataFimMatch = desc.match(/\[data_fim:([^\]]+)\]/);
     if (dataFimMatch) {
       parsedDataFim = dataFimMatch[1];
@@ -252,7 +267,8 @@ export function EventMarquee({ thought }: EventMarqueeProps = {}) {
       is_exclusive: parsedIsExclusive,
       exibir_instrutor: parsedExibirInstrutor,
       exibir_aluno: parsedExibirAluno,
-      exibir_monitor: parsedExibirMonitor
+      exibir_monitor: parsedExibirMonitor,
+      exibir_barra_admin: parsedExibirBarraAdmin
     };
   }).filter(evt => {
     const currentUserId = profile?.id;
@@ -279,6 +295,7 @@ export function EventMarquee({ thought }: EventMarqueeProps = {}) {
     }
     
     if (isAdmin) {
+      if (evt.exibir_barra_admin === false) return false;
       if (isOwner) return true;
       if (evt.is_exclusive) return false;
       return true; // Show general ones
