@@ -240,6 +240,7 @@ export function EventMarquee({ thought }: EventMarqueeProps = {}) {
       .replace(/\[concluida_ciclo:[^\]]+\]/g, '')
       .replace(/\[tipo_tarefa:[^\]]+\]/g, '')
       .replace(/\[periodicidade:[^\]]+\]/g, '')
+      .replace(/\[orgao_emissor:[^\]]+\]/g, '')
       .trim();
 
     return {

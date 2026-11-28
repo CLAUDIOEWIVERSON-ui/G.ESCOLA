@@ -436,6 +436,7 @@ export function AcompanhanteWorkspace() {
               .replace(/\[tipo_data:[^\]]+\]/g, '')
               .replace(/\[tipo_tarefa:[^\]]+\]/g, '')
               .replace(/\[periodicidade:[^\]]+\]/g, '')
+              .replace(/\[orgao_emissor:[^\]]+\]/g, '')
               .replace(/\[concluida:[^\]]+\]/g, '')
               .replace(/\[concluida_ano:[^\]]+\]/g, '')
               .replace(/\[concluida_ciclo:[^\]]+\]/g, '')
