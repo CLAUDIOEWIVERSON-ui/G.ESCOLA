@@ -237,7 +237,9 @@ export function EventMarquee({ thought }: EventMarqueeProps = {}) {
     desc = desc
       .replace(/\[concluida:[^\]]+\]/g, '')
       .replace(/\[concluida_ano:[^\]]+\]/g, '')
+      .replace(/\[concluida_ciclo:[^\]]+\]/g, '')
       .replace(/\[tipo_tarefa:[^\]]+\]/g, '')
+      .replace(/\[periodicidade:[^\]]+\]/g, '')
       .trim();
 
     return {

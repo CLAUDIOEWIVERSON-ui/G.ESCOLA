@@ -155,8 +155,10 @@ function AvaliacaoAlunoForm() {
               .replace(/\[data_fim:[^\]]+\]/g, '')
               .replace(/\[tipo_data:[^\]]+\]/g, '')
               .replace(/\[tipo_tarefa:[^\]]+\]/g, '')
+              .replace(/\[periodicidade:[^\]]+\]/g, '')
               .replace(/\[concluida:[^\]]+\]/g, '')
               .replace(/\[concluida_ano:[^\]]+\]/g, '')
+              .replace(/\[concluida_ciclo:[^\]]+\]/g, '')
               .trim(),
           }));
         setClassMessages(filtered);

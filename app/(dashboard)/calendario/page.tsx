@@ -22,11 +22,110 @@ import {
   Flame,
   Check,
   Repeat,
-  CalendarClock
+  CalendarClock,
+  Sun,
+  Layers
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
+
+type PeriodicidadeEvento = 'nenhuma' | 'diario' | 'bimestral' | 'trimestral' | 'semestral' | 'anual';
+
+const PERIODICIDADE_CONFIG: Record<
+  Exclude<PeriodicidadeEvento, 'nenhuma'>,
+  {
+    label: string;
+    subtitle: string;
+    repeatNote: string;
+    badgeClass: string;
+    activeFilterClass: string;
+    activeModalClass: string;
+  }
+> = {
+  diario: {
+    label: 'Diário',
+    subtitle: 'Todos os dias',
+    repeatNote: 'Repete diariamente',
+    badgeClass: 'bg-sky-50 text-sky-700 border-sky-200',
+    activeFilterClass: 'bg-sky-600 text-white border-sky-600 shadow-xs',
+    activeModalClass: 'bg-white text-sky-700 shadow-sm font-black',
+  },
+  bimestral: {
+    label: 'Bimestral',
+    subtitle: 'A cada 2 meses',
+    repeatNote: 'Repete a cada 2 meses',
+    badgeClass: 'bg-teal-50 text-teal-700 border-teal-200',
+    activeFilterClass: 'bg-teal-600 text-white border-teal-600 shadow-xs',
+    activeModalClass: 'bg-white text-teal-700 shadow-sm font-black',
+  },
+  trimestral: {
+    label: 'Trimestral',
+    subtitle: 'A cada trimestre',
+    repeatNote: 'Repete a cada trimestre',
+    badgeClass: 'bg-violet-50 text-violet-700 border-violet-200',
+    activeFilterClass: 'bg-violet-600 text-white border-violet-600 shadow-xs',
+    activeModalClass: 'bg-white text-violet-700 shadow-sm font-black',
+  },
+  semestral: {
+    label: 'Semestral',
+    subtitle: 'A cada 6 meses',
+    repeatNote: 'Repete a cada 6 meses',
+    badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    activeFilterClass: 'bg-emerald-600 text-white border-emerald-600 shadow-xs',
+    activeModalClass: 'bg-white text-emerald-700 shadow-sm font-black',
+  },
+  anual: {
+    label: 'Anual',
+    subtitle: 'Todo ano',
+    repeatNote: 'Repete todo ano',
+    badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    activeFilterClass: 'bg-indigo-600 text-white border-indigo-600 shadow-xs',
+    activeModalClass: 'bg-white text-indigo-700 shadow-sm font-black',
+  },
+};
+
+const VALID_PERIODICIDADES: PeriodicidadeEvento[] = [
+  'nenhuma',
+  'diario',
+  'bimestral',
+  'trimestral',
+  'semestral',
+  'anual',
+];
+
+function getCurrentCycleKey(
+  periodicidade: PeriodicidadeEvento | undefined,
+  tipoTarefa: 'permanente' | 'transitoria' | undefined,
+  refDate = new Date()
+): string | null {
+  const year = refDate.getFullYear();
+  const month = refDate.getMonth();
+  const eff =
+    periodicidade && periodicidade !== 'nenhuma'
+      ? periodicidade
+      : tipoTarefa === 'permanente'
+        ? 'anual'
+        : 'nenhuma';
+
+  switch (eff) {
+    case 'diario': {
+      const m = String(month + 1).padStart(2, '0');
+      const d = String(refDate.getDate()).padStart(2, '0');
+      return `${year}-${m}-${d}`;
+    }
+    case 'bimestral':
+      return `${year}-B${Math.floor(month / 2) + 1}`;
+    case 'trimestral':
+      return `${year}-T${Math.floor(month / 3) + 1}`;
+    case 'semestral':
+      return `${year}-S${month < 6 ? 1 : 2}`;
+    case 'anual':
+      return `${year}`;
+    default:
+      return null;
+  }
+}
 
 interface Evento {
   id: string;
@@ -46,7 +145,9 @@ interface Evento {
   target_grupo?: string;
   concluida?: boolean;
   concluida_ano?: number | null;
+  concluida_ciclo?: string | null;
   tipo_tarefa?: 'permanente' | 'transitoria';
+  periodicidade?: PeriodicidadeEvento;
 }
 
 export default function CalendarPage() {
@@ -62,6 +163,7 @@ export default function CalendarPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'completed'>('all');
   const [classificationFilter, setClassificationFilter] = useState<'all' | 'permanente' | 'transitoria'>('all');
+  const [periodicityFilter, setPeriodicityFilter] = useState<'all' | Exclude<PeriodicidadeEvento, 'nenhuma'>>('all');
   const [localCheckedMap, setLocalCheckedMap] = useState<Record<string, boolean>>({});
   const [togglingId, setTogglingId] = useState<string | null>(null);
   
@@ -93,6 +195,7 @@ export default function CalendarPage() {
     titulo: '',
     descricao: '',
     tipo_tarefa: 'transitoria' as 'permanente' | 'transitoria',
+    periodicidade: 'nenhuma' as PeriodicidadeEvento,
     tipo_data: 'fixa' as 'fixa' | 'periodo',
     data: new Date().toISOString().split('T')[0],
     data_fim: '',
@@ -119,8 +222,12 @@ export default function CalendarPage() {
       let parsedTipoData = (evt.tipo_data as 'fixa' | 'periodo') || (parsedDataFim ? 'periodo' : 'fixa');
       let parsedConcluida = evt.concluida === true;
       let parsedConcluidaAno: number | null = null;
+      let parsedConcluidaCiclo: string | null = null;
       let parsedTipoTarefa: 'permanente' | 'transitoria' =
         evt.tipo_tarefa === 'permanente' ? 'permanente' : 'transitoria';
+      let parsedPeriodicidade: PeriodicidadeEvento | null = VALID_PERIODICIDADES.includes(evt.periodicidade)
+        ? evt.periodicidade
+        : null;
 
       // Extract details from tag suffix if present
       const creatorMatch = desc.match(/\[creator:([^\]]+)\]/);
@@ -184,6 +291,21 @@ export default function CalendarPage() {
         desc = desc.replace(/\[tipo_tarefa:[^\]]+\]/g, '');
       }
 
+      const periodicidadeMatch = desc.match(/\[periodicidade:([^\]]+)\]/);
+      if (periodicidadeMatch) {
+        const rawPer = periodicidadeMatch[1] as PeriodicidadeEvento;
+        if (VALID_PERIODICIDADES.includes(rawPer)) {
+          parsedPeriodicidade = rawPer;
+        }
+        desc = desc.replace(/\[periodicidade:[^\]]+\]/g, '');
+      }
+
+      const concluidaCicloMatch = desc.match(/\[concluida_ciclo:([^\]]+)\]/);
+      if (concluidaCicloMatch) {
+        parsedConcluidaCiclo = concluidaCicloMatch[1];
+        desc = desc.replace(/\[concluida_ciclo:[^\]]+\]/g, '');
+      }
+
       const concluidaAnoMatch = desc.match(/\[concluida_ano:([^\]]+)\]/);
       if (concluidaAnoMatch) {
         const yr = parseInt(concluidaAnoMatch[1], 10);
@@ -197,9 +319,16 @@ export default function CalendarPage() {
         desc = desc.replace(/\[concluida:[^\]]+\]/g, '');
       }
 
-      if (parsedTipoTarefa === 'permanente' && parsedConcluida && parsedConcluidaAno !== null) {
-        const currentYr = new Date().getFullYear();
-        if (parsedConcluidaAno !== currentYr) {
+      const finalPeriodicidade: PeriodicidadeEvento =
+        parsedPeriodicidade ?? (parsedTipoTarefa === 'permanente' ? 'anual' : 'nenhuma');
+
+      const activeCycle = getCurrentCycleKey(finalPeriodicidade, parsedTipoTarefa);
+      if (activeCycle && parsedConcluida) {
+        if (parsedConcluidaCiclo) {
+          if (parsedConcluidaCiclo !== activeCycle) {
+            parsedConcluida = false;
+          }
+        } else if (parsedConcluidaAno !== null && parsedConcluidaAno !== new Date().getFullYear()) {
           parsedConcluida = false;
         }
       }
@@ -219,7 +348,9 @@ export default function CalendarPage() {
         target_grupo: parsedTargetGrupo,
         concluida: parsedConcluida,
         concluida_ano: parsedConcluidaAno,
-        tipo_tarefa: parsedTipoTarefa
+        concluida_ciclo: parsedConcluidaCiclo,
+        tipo_tarefa: parsedTipoTarefa,
+        periodicidade: finalPeriodicidade
       };
     });
 
@@ -344,7 +475,9 @@ export default function CalendarPage() {
       data_fim?: string | null;
       concluida: boolean;
       concluida_ano?: number | null;
+      concluida_ciclo?: string | null;
       tipo_tarefa?: 'permanente' | 'transitoria';
+      periodicidade?: PeriodicidadeEvento;
     }
   ) => {
     let suffix = `\n\n[creator:${creatorId}][exclusive:${isExclusiveRoutine}][exibir_instrutor:${opts.exibir_instrutor}][exibir_aluno:${opts.exibir_aluno}][exibir_monitor:${opts.exibir_monitor}][target_grupo:${opts.target_grupo}]`;
@@ -354,9 +487,13 @@ export default function CalendarPage() {
       suffix += `[tipo_data:fixa]`;
     }
     suffix += `[tipo_tarefa:${opts.tipo_tarefa === 'permanente' ? 'permanente' : 'transitoria'}]`;
+    suffix += `[periodicidade:${opts.periodicidade || 'nenhuma'}]`;
     suffix += `[concluida:${opts.concluida}]`;
     if (opts.concluida && opts.concluida_ano) {
       suffix += `[concluida_ano:${opts.concluida_ano}]`;
+    }
+    if (opts.concluida && opts.concluida_ciclo) {
+      suffix += `[concluida_ciclo:${opts.concluida_ciclo}]`;
     }
     return suffix;
   };
@@ -364,11 +501,66 @@ export default function CalendarPage() {
   const getEffectiveEventDates = (evento: Evento) => {
     const startRaw = new Date(evento.data);
     const endRaw = evento.data_fim ? new Date(evento.data_fim) : null;
+    const effPeriodicidade: PeriodicidadeEvento =
+      evento.periodicidade && evento.periodicidade !== 'nenhuma'
+        ? evento.periodicidade
+        : evento.tipo_tarefa === 'permanente'
+          ? 'anual'
+          : 'nenhuma';
 
-    if (evento.tipo_tarefa !== 'permanente') {
+    if (effPeriodicidade === 'nenhuma') {
       return { startDate: startRaw, endDate: endRaw };
     }
 
+    const todayZero = new Date();
+    todayZero.setHours(0, 0, 0, 0);
+
+    if (effPeriodicidade === 'diario') {
+      if (startRaw >= todayZero) {
+        return { startDate: startRaw, endDate: endRaw };
+      }
+      const nextStart = new Date(todayZero);
+      nextStart.setHours(startRaw.getHours(), startRaw.getMinutes(), startRaw.getSeconds(), startRaw.getMilliseconds());
+      let nextEnd: Date | null = null;
+      if (endRaw) {
+        const spanMs = Math.max(0, endRaw.getTime() - startRaw.getTime());
+        nextEnd = new Date(nextStart.getTime() + spanMs);
+      }
+      return { startDate: nextStart, endDate: nextEnd };
+    }
+
+    if (effPeriodicidade === 'bimestral' || effPeriodicidade === 'trimestral' || effPeriodicidade === 'semestral') {
+      const stepMonths = effPeriodicidade === 'bimestral' ? 2 : effPeriodicidade === 'trimestral' ? 3 : 6;
+      const addMonthsSafe = (base: Date, monthsToAdd: number) => {
+        const totalMonths = base.getMonth() + monthsToAdd;
+        const targetYear = base.getFullYear() + Math.floor(totalMonths / 12);
+        const targetMonth = ((totalMonths % 12) + 12) % 12;
+        const d = new Date(base);
+        d.setFullYear(targetYear, targetMonth, 1);
+        const maxDay = new Date(targetYear, targetMonth + 1, 0).getDate();
+        d.setDate(Math.min(base.getDate(), maxDay));
+        return d;
+      };
+
+      let step = 0;
+      let currStart = new Date(startRaw);
+      let currEnd = endRaw ? new Date(endRaw) : null;
+
+      while (step < 500) {
+        const compareEnd = new Date(currEnd || currStart);
+        compareEnd.setHours(23, 59, 59, 999);
+        if (compareEnd >= todayZero) break;
+        step += 1;
+        currStart = addMonthsSafe(startRaw, step * stepMonths);
+        if (endRaw) {
+          currEnd = addMonthsSafe(endRaw, step * stepMonths);
+        }
+      }
+
+      return { startDate: currStart, endDate: currEnd };
+    }
+
+    // Anual
     const currentYear = new Date().getFullYear();
     const projectToYear = (src: Date, targetYear: number) => {
       const d = new Date(src);
@@ -400,19 +592,30 @@ export default function CalendarPage() {
         : Boolean(evento.concluida);
     const nextChecked = !currentChecked;
     const currentYear = new Date().getFullYear();
+    const activeCycle = getCurrentCycleKey(evento.periodicidade, evento.tipo_tarefa);
 
     const canPersistDb = Boolean(profile && (isAdmin || evento.creator_id === profile.id));
 
     setEventos((prev) =>
       prev.map((item) =>
         item.id === evento.id
-          ? { ...item, concluida: nextChecked, concluida_ano: nextChecked ? currentYear : null }
+          ? {
+              ...item,
+              concluida: nextChecked,
+              concluida_ano: nextChecked ? currentYear : null,
+              concluida_ciclo: nextChecked ? activeCycle : null,
+            }
           : item
       )
     );
     setViewingEvent((prev) =>
       prev && prev.id === evento.id
-        ? { ...prev, concluida: nextChecked, concluida_ano: nextChecked ? currentYear : null }
+        ? {
+            ...prev,
+            concluida: nextChecked,
+            concluida_ano: nextChecked ? currentYear : null,
+            concluida_ciclo: nextChecked ? activeCycle : null,
+          }
         : prev
     );
 
@@ -434,7 +637,9 @@ export default function CalendarPage() {
             data_fim: dateFimStr || null,
             concluida: nextChecked,
             concluida_ano: nextChecked ? currentYear : null,
+            concluida_ciclo: nextChecked ? activeCycle : null,
             tipo_tarefa: evento.tipo_tarefa || 'transitoria',
+            periodicidade: evento.periodicidade || 'nenhuma',
           });
 
         const { error } = await supabase
@@ -518,7 +723,11 @@ export default function CalendarPage() {
       data_fim: formData.data_fim,
       concluida: Boolean(editingEvent?.concluida),
       concluida_ano: editingEvent?.concluida ? (editingEvent?.concluida_ano || new Date().getFullYear()) : null,
+      concluida_ciclo: editingEvent?.concluida
+        ? (editingEvent?.concluida_ciclo || getCurrentCycleKey(formData.periodicidade, formData.tipo_tarefa))
+        : null,
       tipo_tarefa: formData.tipo_tarefa,
+      periodicidade: formData.periodicidade,
     });
     const fullDescWithTags = cleanDesc + tagSuffix;
 
@@ -633,6 +842,7 @@ export default function CalendarPage() {
         titulo: '',
         descricao: '',
         tipo_tarefa: 'transitoria',
+        periodicidade: 'nenhuma',
         tipo_data: 'fixa',
         data: new Date().toISOString().split('T')[0],
         data_fim: '',
@@ -690,6 +900,7 @@ export default function CalendarPage() {
       titulo: evento.titulo,
       descricao: evento.descricao,
       tipo_tarefa: evento.tipo_tarefa === 'permanente' ? 'permanente' : 'transitoria',
+      periodicidade: evento.periodicidade || (evento.tipo_tarefa === 'permanente' ? 'anual' : 'nenhuma'),
       tipo_data: tipo,
       data: dateStr,
       data_fim: dateFimStr,
@@ -733,9 +944,22 @@ export default function CalendarPage() {
     return true;
   });
 
-  const completedCount = classifiedEventos.filter(isEventChecked).length;
+  const periodicityCounts = {
+    diario: classifiedEventos.filter((e) => e.periodicidade === 'diario').length,
+    bimestral: classifiedEventos.filter((e) => e.periodicidade === 'bimestral').length,
+    trimestral: classifiedEventos.filter((e) => e.periodicidade === 'trimestral').length,
+    semestral: classifiedEventos.filter((e) => e.periodicidade === 'semestral').length,
+    anual: classifiedEventos.filter((e) => e.periodicidade === 'anual').length,
+  };
 
-  const filteredEventos = classifiedEventos
+  const periodicityFilteredEventos = classifiedEventos.filter((e) => {
+    if (periodicityFilter === 'all') return true;
+    return e.periodicidade === periodicityFilter;
+  });
+
+  const completedCount = periodicityFilteredEventos.filter(isEventChecked).length;
+
+  const filteredEventos = periodicityFilteredEventos
     .filter((e) => {
       const checked = isEventChecked(e);
       if (statusFilter === 'pending') return !checked;
@@ -788,6 +1012,7 @@ export default function CalendarPage() {
                   titulo: '',
                   descricao: '',
                   tipo_tarefa: 'transitoria',
+                  periodicidade: 'nenhuma',
                   tipo_data: 'fixa',
                   data: new Date().toISOString().split('T')[0],
                   data_fim: '',
@@ -828,7 +1053,7 @@ export default function CalendarPage() {
                 Checklist de Tarefas
               </span>
               <span className="text-xs font-bold text-slate-500">
-                {completedCount} de {classifiedEventos.length} concluídas
+                {completedCount} de {periodicityFilteredEventos.length} concluídas
               </span>
             </div>
 
@@ -888,6 +1113,55 @@ export default function CalendarPage() {
               );
             })}
           </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">
+              Periodicidade:
+            </span>
+            <button
+              type="button"
+              onClick={() => setPeriodicityFilter('all')}
+              className={cn(
+                'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer',
+                periodicityFilter === 'all'
+                  ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+              )}
+            >
+              <span>Todas ({classifiedEventos.length})</span>
+            </button>
+            {(['diario', 'bimestral', 'trimestral', 'semestral', 'anual'] as const).map((perKey) => {
+              const meta = PERIODICIDADE_CONFIG[perKey];
+              const isSelected = periodicityFilter === perKey;
+              const count = periodicityCounts[perKey];
+              const Icon =
+                perKey === 'diario'
+                  ? Sun
+                  : perKey === 'anual'
+                    ? Repeat
+                    : perKey === 'bimestral' || perKey === 'trimestral'
+                      ? Layers
+                      : CalendarRange;
+              return (
+                <button
+                  key={perKey}
+                  type="button"
+                  onClick={() => setPeriodicityFilter(perKey)}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer',
+                    isSelected
+                      ? meta.activeFilterClass
+                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                  )}
+                >
+                  <Icon size={13} />
+                  <span>
+                    {perKey === 'trimestral' ? 'Trimestral' : meta.label} ({count})
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <div className="flex flex-col divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden bg-white">
@@ -904,6 +1178,10 @@ export default function CalendarPage() {
               const { startDate: eventDate, endDate: eventEndDate } = getEffectiveEventDates(evento);
               const isPeriod = evento.tipo_data === 'periodo' && !!evento.data_fim;
               const isPermanente = evento.tipo_tarefa === 'permanente';
+              const periodicidadeMeta =
+                evento.periodicidade && evento.periodicidade !== 'nenhuma'
+                  ? PERIODICIDADE_CONFIG[evento.periodicidade]
+                  : null;
               const checked = isEventChecked(evento);
 
               const today = new Date();
@@ -957,8 +1235,19 @@ export default function CalendarPage() {
                           )}
                         >
                           {isPermanente ? <Repeat size={10} /> : <CalendarClock size={10} />}
-                          {isPermanente ? 'Permanente • Anual' : 'Transitória'}
+                          {isPermanente ? 'Permanente' : 'Transitória'}
                         </span>
+                        {periodicidadeMeta && (
+                          <span
+                            className={cn(
+                              'inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase shrink-0 border',
+                              periodicidadeMeta.badgeClass
+                            )}
+                          >
+                            <Clock size={10} />
+                            {periodicidadeMeta.label}
+                          </span>
+                        )}
                         {!checked && isPeriod && isCurrentlyActive && (
                           <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase bg-emerald-100 text-emerald-800 shrink-0">
                             <Flame size={10} />
@@ -986,7 +1275,11 @@ export default function CalendarPage() {
                         )}
                         <span className={cn('font-medium truncate', checked && 'text-slate-400')}>
                           {dateLabel}
-                          {isPermanente ? ' (Repete todo ano)' : ''}
+                          {periodicidadeMeta
+                            ? ` (${periodicidadeMeta.repeatNote})`
+                            : isPermanente
+                              ? ' (Repete todo ano)'
+                              : ''}
                         </span>
                       </div>
                     </div>
@@ -1110,8 +1403,17 @@ export default function CalendarPage() {
                           : "bg-amber-50 text-amber-700 border border-amber-200"
                       )}>
                         {viewingEvent.tipo_tarefa === 'permanente' ? <Repeat size={10} /> : <CalendarClock size={10} />}
-                        {viewingEvent.tipo_tarefa === 'permanente' ? 'Permanente (Todo ano)' : 'Transitória (Aleatória)'}
+                        {viewingEvent.tipo_tarefa === 'permanente' ? 'Permanente' : 'Transitória'}
                       </span>
+                      {viewingEvent.periodicidade && viewingEvent.periodicidade !== 'nenhuma' && (
+                        <span className={cn(
+                          "px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider inline-flex items-center gap-1 border",
+                          PERIODICIDADE_CONFIG[viewingEvent.periodicidade].badgeClass
+                        )}>
+                          <Clock size={10} />
+                          {PERIODICIDADE_CONFIG[viewingEvent.periodicidade].label}
+                        </span>
+                      )}
                       <span className={cn(
                         "px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider",
                         viewingEvent.tipo_data === 'periodo' ? "bg-indigo-50 text-indigo-700 border border-indigo-100" : "bg-slate-100 text-slate-600"
@@ -1360,7 +1662,7 @@ export default function CalendarPage() {
                     />
                   </div>
 
-                  {/* Classificação da Tarefa: Permanente (Todo Ano) vs Transitória (Aleatória) */}
+                  {/* Classificação da Tarefa: Permanente vs Transitória */}
                   <div className="space-y-2 p-4 bg-slate-50 border border-slate-200/80 rounded-2xl">
                     <label className="text-xs font-bold text-slate-600 uppercase tracking-wider block">
                       Classificação da Tarefa
@@ -1368,7 +1670,13 @@ export default function CalendarPage() {
                     <div className="grid grid-cols-2 gap-2 p-1 bg-slate-200/60 rounded-xl">
                       <button
                         type="button"
-                        onClick={() => setFormData(prev => ({ ...prev, tipo_tarefa: 'permanente' }))}
+                        onClick={() =>
+                          setFormData((prev) => ({
+                            ...prev,
+                            tipo_tarefa: 'permanente',
+                            periodicidade: prev.periodicidade === 'nenhuma' ? 'anual' : prev.periodicidade,
+                          }))
+                        }
                         className={cn(
                           "flex flex-col items-center justify-center gap-0.5 py-2.5 px-2 text-xs font-bold rounded-lg transition-all cursor-pointer",
                           formData.tipo_tarefa === 'permanente'
@@ -1380,7 +1688,7 @@ export default function CalendarPage() {
                           <Repeat size={14} />
                           Permanente
                         </span>
-                        <span className="text-[10px] font-medium opacity-80">Repete todo ano</span>
+                        <span className="text-[10px] font-medium opacity-80">Repete por ciclo</span>
                       </button>
                       <button
                         type="button"
@@ -1398,6 +1706,46 @@ export default function CalendarPage() {
                         </span>
                         <span className="text-[10px] font-medium opacity-80">Ocorrência aleatória</span>
                       </button>
+                    </div>
+                  </div>
+
+                  {/* Periodicidade do Evento: Anual, Semestral, Trimestral, Bimestral, Diário */}
+                  <div className="space-y-2 p-4 bg-slate-50 border border-slate-200/80 rounded-2xl">
+                    <label className="text-xs font-bold text-slate-600 uppercase tracking-wider block">
+                      Periodicidade do Evento
+                    </label>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 p-1.5 bg-slate-200/60 rounded-xl">
+                      <button
+                        type="button"
+                        onClick={() => setFormData(prev => ({ ...prev, periodicidade: 'nenhuma' }))}
+                        className={cn(
+                          "flex flex-col items-center justify-center gap-0.5 py-2 px-2 text-xs font-bold rounded-lg transition-all cursor-pointer",
+                          formData.periodicidade === 'nenhuma'
+                            ? "bg-white text-slate-900 shadow-sm font-black"
+                            : "text-slate-500 hover:text-slate-800"
+                        )}
+                      >
+                        <span>Única / Eventual</span>
+                        <span className="text-[10px] font-medium opacity-75">Sem repetição</span>
+                      </button>
+                      {(['diario', 'bimestral', 'trimestral', 'semestral', 'anual'] as const).map((perKey) => {
+                        const meta = PERIODICIDADE_CONFIG[perKey];
+                        const isActive = formData.periodicidade === perKey;
+                        return (
+                          <button
+                            key={perKey}
+                            type="button"
+                            onClick={() => setFormData(prev => ({ ...prev, periodicidade: perKey }))}
+                            className={cn(
+                              "flex flex-col items-center justify-center gap-0.5 py-2 px-2 text-xs font-bold rounded-lg transition-all cursor-pointer",
+                              isActive ? meta.activeModalClass : "text-slate-500 hover:text-slate-800"
+                            )}
+                          >
+                            <span>{meta.label}</span>
+                            <span className="text-[10px] font-medium opacity-75">{meta.subtitle}</span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
 
