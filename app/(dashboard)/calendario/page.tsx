@@ -198,7 +198,7 @@ export default function CalendarPage() {
     }
   }, [profile?.role, profile?.turma_id]);
 
-  const userGroup = profile?.grupo_responsavel || studentClassGroup || 'AMBOS';
+  const userGroup = studentClassGroup || profile?.turma_grupo || profile?.grupo_responsavel || 'AMBOS';
 
   const [formData, setFormData] = useState({
     titulo: '',
@@ -387,7 +387,7 @@ export default function CalendarPage() {
     // 3. Instructors see events where check_instrutor is enabled (exibir_instrutor !== false).
     // 4. Students see events where check_aluno is enabled (exibir_aluno !== false).
     return parsed.filter(evt => {
-      const isOwner = currentUserId && evt.creator_id === currentUserId;
+      const isOwner = Boolean(currentUserId && evt.creator_id === currentUserId);
       const isInstrutor = profile?.role === 'instrutor';
       
       if (evt.is_exclusive) {
@@ -397,20 +397,24 @@ export default function CalendarPage() {
       if (isAdmin) {
         return true;
       } else {
-        // Role Visibilidade Check
-        if (isAluno && !isOwner) {
-          if (evt.exibir_aluno === false) return false;
-        }
-        if (isInstrutor && !isOwner) {
-          if (evt.exibir_instrutor === false) return false;
-        }
-        if (isAcompanhante && !isOwner) {
-          if (evt.exibir_monitor === false) return false;
+        if (isOwner) return true;
+
+        // Role Visibilidade Check — exibir apenas se liberado pelo administrador
+        if (isAluno && evt.exibir_aluno === false) return false;
+        if (isInstrutor && evt.exibir_instrutor === false) return false;
+        if (isAcompanhante && evt.exibir_monitor === false) return false;
+        if (
+          (isConvidado || (!isAluno && !isInstrutor && !isAcompanhante)) &&
+          evt.exibir_aluno === false &&
+          evt.exibir_instrutor === false &&
+          evt.exibir_monitor === false
+        ) {
+          return false;
         }
 
         // Group Visibilidade Check (GAT, MAN, AMBOS)
-        const eventGroup = evt.target_grupo || 'AMBOS';
-        const userGrp = userGroup || profile?.grupo_responsavel || 'AMBOS';
+        const eventGroup = (evt.target_grupo || 'AMBOS').toUpperCase();
+        const userGrp = (userGroup || profile?.grupo_responsavel || 'AMBOS').toUpperCase();
 
         if (eventGroup !== 'AMBOS' && userGrp !== 'AMBOS') {
           if (userGrp !== eventGroup) {
@@ -418,12 +422,10 @@ export default function CalendarPage() {
           }
         }
 
-        if (isOwner) return true;
-        if (!evt.is_exclusive) return true;
-        return false;
+        return true;
       }
     });
-  }, [profile, isAdmin, isAluno, isAcompanhante, userGroup]);
+  }, [profile, isAdmin, isAluno, isAcompanhante, isConvidado, userGroup]);
 
   const fetchEventos = async () => {
     try {
@@ -1060,11 +1062,25 @@ export default function CalendarPage() {
       : false;
 
   const visibleEventos = eventos.filter(e => {
-    if (isAluno && e.exibir_aluno === false) {
-      return false;
-    }
-    if (isAcompanhante && e.exibir_monitor === false) {
-      return false;
+    const isOwner = Boolean(profile?.id && e.creator_id === profile.id);
+    if (!isAdmin && !isOwner) {
+      if (isAluno && e.exibir_aluno === false) {
+        return false;
+      }
+      if (profile?.role === 'instrutor' && e.exibir_instrutor === false) {
+        return false;
+      }
+      if (isAcompanhante && e.exibir_monitor === false) {
+        return false;
+      }
+      if (
+        isConvidado &&
+        e.exibir_aluno === false &&
+        e.exibir_instrutor === false &&
+        e.exibir_monitor === false
+      ) {
+        return false;
+      }
     }
     const term = searchTerm.toLowerCase();
     return e.titulo.toLowerCase().includes(term) ||
@@ -1083,12 +1099,14 @@ export default function CalendarPage() {
   const permanentCount = visibleEventos.filter((e) => e.tipo_tarefa === 'permanente').length;
   const transitoryCount = visibleEventos.filter((e) => e.tipo_tarefa !== 'permanente').length;
 
-  const classifiedEventos = visibleEventos.filter((e) => {
-    const tipo = e.tipo_tarefa === 'permanente' ? 'permanente' : 'transitoria';
-    if (classificationFilter === 'permanente') return tipo === 'permanente';
-    if (classificationFilter === 'transitoria') return tipo === 'transitoria';
-    return true;
-  });
+  const classifiedEventos = isAdmin
+    ? visibleEventos.filter((e) => {
+        const tipo = e.tipo_tarefa === 'permanente' ? 'permanente' : 'transitoria';
+        if (classificationFilter === 'permanente') return tipo === 'permanente';
+        if (classificationFilter === 'transitoria') return tipo === 'transitoria';
+        return true;
+      })
+    : visibleEventos;
 
   const orgaoFilteredEventos = classifiedEventos.filter((e) => {
     if (orgaoFilter === 'all') return true;
@@ -1103,10 +1121,12 @@ export default function CalendarPage() {
     anual: orgaoFilteredEventos.filter((e) => e.periodicidade === 'anual').length,
   };
 
-  const periodicityFilteredEventos = orgaoFilteredEventos.filter((e) => {
-    if (periodicityFilter === 'all') return true;
-    return e.periodicidade === periodicityFilter;
-  });
+  const periodicityFilteredEventos = isAdmin
+    ? orgaoFilteredEventos.filter((e) => {
+        if (periodicityFilter === 'all') return true;
+        return e.periodicidade === periodicityFilter;
+      })
+    : orgaoFilteredEventos;
 
   const completedCount = periodicityFilteredEventos.filter(isEventChecked).length;
 
@@ -1248,88 +1268,92 @@ export default function CalendarPage() {
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">
-              Classificar por:
-            </span>
-            {[
-              { id: 'all', label: `Todas (${visibleEventos.length})`, icon: null },
-              { id: 'permanente', label: `Permanentes • Todo ano (${permanentCount})`, icon: Repeat },
-              { id: 'transitoria', label: `Transitórias • Aleatórias (${transitoryCount})`, icon: CalendarClock },
-            ].map((item) => {
-              const Icon = item.icon;
-              const isSelected = classificationFilter === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setClassificationFilter(item.id as 'all' | 'permanente' | 'transitoria')}
-                  className={cn(
-                    'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer',
-                    isSelected
-                      ? item.id === 'permanente'
-                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
-                        : item.id === 'transitoria'
-                          ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
-                          : 'bg-slate-900 text-white border-slate-900 shadow-xs'
-                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                  )}
-                >
-                  {Icon && <Icon size={13} />}
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </div>
+          {isAdmin && (
+            <>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">
+                  Classificar por:
+                </span>
+                {[
+                  { id: 'all', label: `Todas (${visibleEventos.length})`, icon: null },
+                  { id: 'permanente', label: `Permanentes • Todo ano (${permanentCount})`, icon: Repeat },
+                  { id: 'transitoria', label: `Transitórias • Aleatórias (${transitoryCount})`, icon: CalendarClock },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  const isSelected = classificationFilter === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setClassificationFilter(item.id as 'all' | 'permanente' | 'transitoria')}
+                      className={cn(
+                        'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer',
+                        isSelected
+                          ? item.id === 'permanente'
+                            ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                            : item.id === 'transitoria'
+                              ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
+                              : 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                      )}
+                    >
+                      {Icon && <Icon size={13} />}
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">
-              Periodicidade:
-            </span>
-            <button
-              type="button"
-              onClick={() => setPeriodicityFilter('all')}
-              className={cn(
-                'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer',
-                periodicityFilter === 'all'
-                  ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
-                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-              )}
-            >
-              <span>Todas ({orgaoFilteredEventos.length})</span>
-            </button>
-            {(['diario', 'bimestral', 'trimestral', 'semestral', 'anual'] as const).map((perKey) => {
-              const meta = PERIODICIDADE_CONFIG[perKey];
-              const isSelected = periodicityFilter === perKey;
-              const count = periodicityCounts[perKey];
-              const Icon =
-                perKey === 'diario'
-                  ? Sun
-                  : perKey === 'anual'
-                    ? Repeat
-                    : perKey === 'bimestral' || perKey === 'trimestral'
-                      ? Layers
-                      : CalendarRange;
-              return (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">
+                  Periodicidade:
+                </span>
                 <button
-                  key={perKey}
                   type="button"
-                  onClick={() => setPeriodicityFilter(perKey)}
+                  onClick={() => setPeriodicityFilter('all')}
                   className={cn(
                     'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer',
-                    isSelected
-                      ? meta.activeFilterClass
+                    periodicityFilter === 'all'
+                      ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
                       : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                   )}
                 >
-                  <Icon size={13} />
-                  <span>
-                    {perKey === 'trimestral' ? 'Trimestral' : meta.label} ({count})
-                  </span>
+                  <span>Todas ({orgaoFilteredEventos.length})</span>
                 </button>
-              );
-            })}
-          </div>
+                {(['diario', 'bimestral', 'trimestral', 'semestral', 'anual'] as const).map((perKey) => {
+                  const meta = PERIODICIDADE_CONFIG[perKey];
+                  const isSelected = periodicityFilter === perKey;
+                  const count = periodicityCounts[perKey];
+                  const Icon =
+                    perKey === 'diario'
+                      ? Sun
+                      : perKey === 'anual'
+                        ? Repeat
+                        : perKey === 'bimestral' || perKey === 'trimestral'
+                          ? Layers
+                          : CalendarRange;
+                  return (
+                    <button
+                      key={perKey}
+                      type="button"
+                      onClick={() => setPeriodicityFilter(perKey)}
+                      className={cn(
+                        'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer',
+                        isSelected
+                          ? meta.activeFilterClass
+                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                      )}
+                    >
+                      <Icon size={13} />
+                      <span>
+                        {perKey === 'trimestral' ? 'Trimestral' : meta.label} ({count})
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
 
           {orgaoOptions.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
@@ -1448,18 +1472,20 @@ export default function CalendarPage() {
                             <span>{evento.orgao_emissor}</span>
                           </span>
                         )}
-                        <span
-                          className={cn(
-                            'inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase shrink-0 border',
-                            isPermanente
-                              ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
-                              : 'bg-amber-50 text-amber-700 border-amber-200'
-                          )}
-                        >
-                          {isPermanente ? <Repeat size={10} /> : <CalendarClock size={10} />}
-                          {isPermanente ? 'Permanente' : 'Transitória'}
-                        </span>
-                        {periodicidadeMeta && (
+                        {isAdmin && (
+                          <span
+                            className={cn(
+                              'inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase shrink-0 border',
+                              isPermanente
+                                ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                                : 'bg-amber-50 text-amber-700 border-amber-200'
+                            )}
+                          >
+                            {isPermanente ? <Repeat size={10} /> : <CalendarClock size={10} />}
+                            {isPermanente ? 'Permanente' : 'Transitória'}
+                          </span>
+                        )}
+                        {isAdmin && periodicidadeMeta && (
                           <span
                             className={cn(
                               'inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase shrink-0 border',
@@ -1497,11 +1523,12 @@ export default function CalendarPage() {
                         )}
                         <span className={cn('font-medium truncate', checked && 'text-slate-400')}>
                           {dateLabel}
-                          {periodicidadeMeta
-                            ? ` (${periodicidadeMeta.repeatNote})`
-                            : isPermanente
-                              ? ' (Repete todo ano)'
-                              : ''}
+                          {isAdmin &&
+                            (periodicidadeMeta
+                              ? ` (${periodicidadeMeta.repeatNote})`
+                              : isPermanente
+                                ? ' (Repete todo ano)'
+                                : '')}
                         </span>
                       </div>
                     </div>
@@ -1620,16 +1647,18 @@ export default function CalendarPage() {
                   </div>
                   <div>
                     <div className="flex items-center gap-2 flex-wrap mb-1">
-                      <span className={cn(
-                        "px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider inline-flex items-center gap-1",
-                        viewingEvent.tipo_tarefa === 'permanente'
-                          ? "bg-indigo-50 text-indigo-700 border border-indigo-200"
-                          : "bg-amber-50 text-amber-700 border border-amber-200"
-                      )}>
-                        {viewingEvent.tipo_tarefa === 'permanente' ? <Repeat size={10} /> : <CalendarClock size={10} />}
-                        {viewingEvent.tipo_tarefa === 'permanente' ? 'Permanente' : 'Transitória'}
-                      </span>
-                      {viewingEvent.periodicidade && viewingEvent.periodicidade !== 'nenhuma' && (
+                      {isAdmin && (
+                        <span className={cn(
+                          "px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider inline-flex items-center gap-1",
+                          viewingEvent.tipo_tarefa === 'permanente'
+                            ? "bg-indigo-50 text-indigo-700 border border-indigo-200"
+                            : "bg-amber-50 text-amber-700 border border-amber-200"
+                        )}>
+                          {viewingEvent.tipo_tarefa === 'permanente' ? <Repeat size={10} /> : <CalendarClock size={10} />}
+                          {viewingEvent.tipo_tarefa === 'permanente' ? 'Permanente' : 'Transitória'}
+                        </span>
+                      )}
+                      {isAdmin && viewingEvent.periodicidade && viewingEvent.periodicidade !== 'nenhuma' && (
                         <span className={cn(
                           "px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider inline-flex items-center gap-1 border",
                           PERIODICIDADE_CONFIG[viewingEvent.periodicidade].badgeClass
@@ -1968,92 +1997,95 @@ export default function CalendarPage() {
                     </div>
                   </div>
 
-                  {/* Classificação da Tarefa: Permanente vs Transitória */}
-                  <div className="space-y-2 p-4 bg-slate-50 border border-slate-200/80 rounded-2xl">
-                    <label className="text-xs font-bold text-slate-600 uppercase tracking-wider block">
-                      Classificação da Tarefa
-                    </label>
-                    <div className="grid grid-cols-2 gap-2 p-1 bg-slate-200/60 rounded-xl">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setFormData((prev) => ({
-                            ...prev,
-                            tipo_tarefa: 'permanente',
-                            periodicidade: prev.periodicidade === 'nenhuma' ? 'anual' : prev.periodicidade,
-                          }))
-                        }
-                        className={cn(
-                          "flex flex-col items-center justify-center gap-0.5 py-2.5 px-2 text-xs font-bold rounded-lg transition-all cursor-pointer",
-                          formData.tipo_tarefa === 'permanente'
-                            ? "bg-white text-indigo-700 shadow-sm font-black"
-                            : "text-slate-500 hover:text-slate-800"
-                        )}
-                      >
-                        <span className="flex items-center gap-1.5">
-                          <Repeat size={14} />
-                          Permanente
-                        </span>
-                        <span className="text-[10px] font-medium opacity-80">Repete por ciclo</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setFormData(prev => ({ ...prev, tipo_tarefa: 'transitoria' }))}
-                        className={cn(
-                          "flex flex-col items-center justify-center gap-0.5 py-2.5 px-2 text-xs font-bold rounded-lg transition-all cursor-pointer",
-                          formData.tipo_tarefa === 'transitoria'
-                            ? "bg-white text-amber-700 shadow-sm font-black"
-                            : "text-slate-500 hover:text-slate-800"
-                        )}
-                      >
-                        <span className="flex items-center gap-1.5">
-                          <CalendarClock size={14} />
-                          Transitória
-                        </span>
-                        <span className="text-[10px] font-medium opacity-80">Ocorrência aleatória</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Periodicidade do Evento: Anual, Semestral, Trimestral, Bimestral, Diário */}
-                  <div className="space-y-2 p-4 bg-slate-50 border border-slate-200/80 rounded-2xl">
-                    <label className="text-xs font-bold text-slate-600 uppercase tracking-wider block">
-                      Periodicidade do Evento
-                    </label>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 p-1.5 bg-slate-200/60 rounded-xl">
-                      <button
-                        type="button"
-                        onClick={() => setFormData(prev => ({ ...prev, periodicidade: 'nenhuma' }))}
-                        className={cn(
-                          "flex flex-col items-center justify-center gap-0.5 py-2 px-2 text-xs font-bold rounded-lg transition-all cursor-pointer",
-                          formData.periodicidade === 'nenhuma'
-                            ? "bg-white text-slate-900 shadow-sm font-black"
-                            : "text-slate-500 hover:text-slate-800"
-                        )}
-                      >
-                        <span>Única / Eventual</span>
-                        <span className="text-[10px] font-medium opacity-75">Sem repetição</span>
-                      </button>
-                      {(['diario', 'bimestral', 'trimestral', 'semestral', 'anual'] as const).map((perKey) => {
-                        const meta = PERIODICIDADE_CONFIG[perKey];
-                        const isActive = formData.periodicidade === perKey;
-                        return (
+                  {/* Classificação da Tarefa e Periodicidade (somente administradores) */}
+                  {isAdmin && (
+                    <>
+                      <div className="space-y-2 p-4 bg-slate-50 border border-slate-200/80 rounded-2xl">
+                        <label className="text-xs font-bold text-slate-600 uppercase tracking-wider block">
+                          Classificação da Tarefa
+                        </label>
+                        <div className="grid grid-cols-2 gap-2 p-1 bg-slate-200/60 rounded-xl">
                           <button
-                            key={perKey}
                             type="button"
-                            onClick={() => setFormData(prev => ({ ...prev, periodicidade: perKey }))}
+                            onClick={() =>
+                              setFormData((prev) => ({
+                                ...prev,
+                                tipo_tarefa: 'permanente',
+                                periodicidade: prev.periodicidade === 'nenhuma' ? 'anual' : prev.periodicidade,
+                              }))
+                            }
                             className={cn(
-                              "flex flex-col items-center justify-center gap-0.5 py-2 px-2 text-xs font-bold rounded-lg transition-all cursor-pointer",
-                              isActive ? meta.activeModalClass : "text-slate-500 hover:text-slate-800"
+                              "flex flex-col items-center justify-center gap-0.5 py-2.5 px-2 text-xs font-bold rounded-lg transition-all cursor-pointer",
+                              formData.tipo_tarefa === 'permanente'
+                                ? "bg-white text-indigo-700 shadow-sm font-black"
+                                : "text-slate-500 hover:text-slate-800"
                             )}
                           >
-                            <span>{meta.label}</span>
-                            <span className="text-[10px] font-medium opacity-75">{meta.subtitle}</span>
+                            <span className="flex items-center gap-1.5">
+                              <Repeat size={14} />
+                              Permanente
+                            </span>
+                            <span className="text-[10px] font-medium opacity-80">Repete por ciclo</span>
                           </button>
-                        );
-                      })}
-                    </div>
-                  </div>
+                          <button
+                            type="button"
+                            onClick={() => setFormData(prev => ({ ...prev, tipo_tarefa: 'transitoria' }))}
+                            className={cn(
+                              "flex flex-col items-center justify-center gap-0.5 py-2.5 px-2 text-xs font-bold rounded-lg transition-all cursor-pointer",
+                              formData.tipo_tarefa === 'transitoria'
+                                ? "bg-white text-amber-700 shadow-sm font-black"
+                                : "text-slate-500 hover:text-slate-800"
+                            )}
+                          >
+                            <span className="flex items-center gap-1.5">
+                              <CalendarClock size={14} />
+                              Transitória
+                            </span>
+                            <span className="text-[10px] font-medium opacity-80">Ocorrência aleatória</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2 p-4 bg-slate-50 border border-slate-200/80 rounded-2xl">
+                        <label className="text-xs font-bold text-slate-600 uppercase tracking-wider block">
+                          Periodicidade do Evento
+                        </label>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 p-1.5 bg-slate-200/60 rounded-xl">
+                          <button
+                            type="button"
+                            onClick={() => setFormData(prev => ({ ...prev, periodicidade: 'nenhuma' }))}
+                            className={cn(
+                              "flex flex-col items-center justify-center gap-0.5 py-2 px-2 text-xs font-bold rounded-lg transition-all cursor-pointer",
+                              formData.periodicidade === 'nenhuma'
+                                ? "bg-white text-slate-900 shadow-sm font-black"
+                                : "text-slate-500 hover:text-slate-800"
+                            )}
+                          >
+                            <span>Única / Eventual</span>
+                            <span className="text-[10px] font-medium opacity-75">Sem repetição</span>
+                          </button>
+                          {(['diario', 'bimestral', 'trimestral', 'semestral', 'anual'] as const).map((perKey) => {
+                            const meta = PERIODICIDADE_CONFIG[perKey];
+                            const isActive = formData.periodicidade === perKey;
+                            return (
+                              <button
+                                key={perKey}
+                                type="button"
+                                onClick={() => setFormData(prev => ({ ...prev, periodicidade: perKey }))}
+                                className={cn(
+                                  "flex flex-col items-center justify-center gap-0.5 py-2 px-2 text-xs font-bold rounded-lg transition-all cursor-pointer",
+                                  isActive ? meta.activeModalClass : "text-slate-500 hover:text-slate-800"
+                                )}
+                              >
+                                <span>{meta.label}</span>
+                                <span className="text-[10px] font-medium opacity-75">{meta.subtitle}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </>
+                  )}
 
                   {/* Seleção do Tipo de Data: Data Fixa ou Período do Aviso */}
                   <div className="space-y-2 p-4 bg-slate-50 border border-slate-200/80 rounded-2xl">

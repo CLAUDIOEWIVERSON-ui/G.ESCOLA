@@ -300,18 +300,21 @@ export function EventMarquee({ thought }: EventMarqueeProps = {}) {
       if (evt.is_exclusive) return false;
       return true; // Show general ones
     } else {
-      if (isAluno && !isOwner) {
-        if (evt.exibir_aluno === false) return false;
-      }
-      if (isInstrutor && !isOwner) {
-        if (evt.exibir_instrutor === false) return false;
-      }
-      if (isMonitor && !isOwner) {
-        if (evt.exibir_monitor === false) return false;
-      }
+      const isConvidado = profile?.role === 'convidado';
       if (isOwner) return true;
-      if (!evt.is_exclusive) return true;
-      return false;
+      if (evt.is_exclusive) return false;
+      if (isAluno && evt.exibir_aluno === false) return false;
+      if (isInstrutor && evt.exibir_instrutor === false) return false;
+      if (isMonitor && evt.exibir_monitor === false) return false;
+      if (
+        (isConvidado || (!isAluno && !isInstrutor && !isMonitor)) &&
+        evt.exibir_aluno === false &&
+        evt.exibir_instrutor === false &&
+        evt.exibir_monitor === false
+      ) {
+        return false;
+      }
+      return true;
     }
   });
 
