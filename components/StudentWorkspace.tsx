@@ -319,6 +319,7 @@ export function StudentWorkspace() {
             let desc = evt.descricao || '';
             let parsedExibirAluno = evt.exibir_aluno !== false;
             let parsedDataFim = evt.data_fim ? String(evt.data_fim).split('T')[0] : null;
+            let parsedTargetTurmaId = evt.target_turma_id ? String(evt.target_turma_id).trim() : '';
 
             const creatorMatch = desc.match(/\[creator:([^\]]+)\]/);
             const rawCreator = creatorMatch?.[1]?.trim() || '';
@@ -329,6 +330,10 @@ export function StudentWorkspace() {
             const alunoMatch = desc.match(/\[exibir_aluno:([^\]]+)\]/);
             if (alunoMatch) {
               parsedExibirAluno = alunoMatch[1] === 'true';
+            }
+            const targetTurmaMatch = desc.match(/\[target_turma:([^\]]+)\]/);
+            if (targetTurmaMatch) {
+              parsedTargetTurmaId = targetTurmaMatch[1].trim();
             }
             const dataFimMatch = desc.match(/\[data_fim:([^\]]+)\]/);
             if (dataFimMatch) {
@@ -343,6 +348,8 @@ export function StudentWorkspace() {
               .replace(/\[exibir_monitor:[^\]]+\]/g, '')
               .replace(/\[exibir_barra_admin:[^\]]+\]/g, '')
               .replace(/\[target_grupo:[^\]]+\]/g, '')
+              .replace(/\[target_turma:[^\]]+\]/g, '')
+              .replace(/\[target_turma_nome:[^\]]+\]/g, '')
               .replace(/\[data_fim:[^\]]+\]/g, '')
               .replace(/\[tipo_data:[^\]]+\]/g, '')
               .replace(/\[tipo_tarefa:[^\]]+\]/g, '')
@@ -360,6 +367,7 @@ export function StudentWorkspace() {
               ...evt,
               cleanDescricao: desc,
               parsedExibirAluno,
+              parsedTargetTurmaId,
               startDateStr,
               checkEndStr,
               instructorName: resolvedEventInstructor || undefined,
@@ -367,6 +375,7 @@ export function StudentWorkspace() {
           })
           .filter((e: any) => {
             if (!e.parsedExibirAluno) return false;
+            if (e.parsedTargetTurmaId && e.parsedTargetTurmaId !== profile.turma_id) return false;
             const target = (e.target_grupo || 'AMBOS').toUpperCase();
             if (!(target === 'AMBOS' || grp === 'AMBOS' || target === grp)) return false;
             if (!e.checkEndStr) return false;

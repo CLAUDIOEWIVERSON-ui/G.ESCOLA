@@ -153,6 +153,8 @@ function AvaliacaoAlunoForm() {
               .replace(/\[exibir_monitor:[^\]]+\]/g, '')
               .replace(/\[exibir_barra_admin:[^\]]+\]/g, '')
               .replace(/\[target_grupo:[^\]]+\]/g, '')
+              .replace(/\[target_turma:[^\]]+\]/g, '')
+              .replace(/\[target_turma_nome:[^\]]+\]/g, '')
               .replace(/\[data_fim:[^\]]+\]/g, '')
               .replace(/\[tipo_data:[^\]]+\]/g, '')
               .replace(/\[tipo_tarefa:[^\]]+\]/g, '')

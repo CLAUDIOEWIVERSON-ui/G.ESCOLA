@@ -18,6 +18,8 @@ interface Evento {
   exibir_instrutor?: boolean;
   exibir_monitor?: boolean;
   exibir_barra_admin?: boolean;
+  target_grupo?: string;
+  target_turma_id?: string;
   uniforme_dia?: string;
   creator_id?: string;
   is_exclusive?: boolean;
@@ -188,8 +190,10 @@ export function EventMarquee({ thought }: EventMarqueeProps = {}) {
     let parsedIsExclusive = evt.is_exclusive === true;
     let parsedExibirInstrutor = evt.exibir_instrutor !== false;
     let parsedExibirAluno = evt.exibir_aluno !== false;
-    let parsedExibirMonitor = evt.exibir_monitor !== false;
+    let parsedExibirMonitor = typeof evt.exibir_monitor === 'boolean' ? evt.exibir_monitor : false;
     let parsedExibirBarraAdmin = evt.exibir_barra_admin !== false;
+    let parsedTargetGrupo = evt.target_grupo || 'AMBOS';
+    let parsedTargetTurmaId = evt.target_turma_id ? String(evt.target_turma_id).trim() : '';
     let parsedDataFim = (evt as any).data_fim ? (evt as any).data_fim.split('T')[0] : null;
     let parsedTipoData = ((evt as any).tipo_data as 'fixa' | 'periodo') || (parsedDataFim ? 'periodo' : 'fixa');
 
@@ -236,6 +240,18 @@ export function EventMarquee({ thought }: EventMarqueeProps = {}) {
       desc = desc.replace(/\[exibir_barra_admin:[^\]]+\]/g, '');
     }
 
+    const targetGrupoMatch = desc.match(/\[target_grupo:([^\]]+)\]/);
+    if (targetGrupoMatch) {
+      parsedTargetGrupo = targetGrupoMatch[1];
+      desc = desc.replace(/\[target_grupo:[^\]]+\]/g, '');
+    }
+
+    const targetTurmaMatch = desc.match(/\[target_turma:([^\]]+)\]/);
+    if (targetTurmaMatch) {
+      parsedTargetTurmaId = targetTurmaMatch[1].trim();
+      desc = desc.replace(/\[target_turma:[^\]]+\]/g, '');
+    }
+
     const dataFimMatch = desc.match(/\[data_fim:([^\]]+)\]/);
     if (dataFimMatch) {
       parsedDataFim = dataFimMatch[1];
@@ -256,6 +272,7 @@ export function EventMarquee({ thought }: EventMarqueeProps = {}) {
       .replace(/\[tipo_tarefa:[^\]]+\]/g, '')
       .replace(/\[periodicidade:[^\]]+\]/g, '')
       .replace(/\[orgao_emissor:[^\]]+\]/g, '')
+      .replace(/\[target_turma_nome:[^\]]+\]/g, '')
       .trim();
 
     return {
@@ -268,7 +285,9 @@ export function EventMarquee({ thought }: EventMarqueeProps = {}) {
       exibir_instrutor: parsedExibirInstrutor,
       exibir_aluno: parsedExibirAluno,
       exibir_monitor: parsedExibirMonitor,
-      exibir_barra_admin: parsedExibirBarraAdmin
+      exibir_barra_admin: parsedExibirBarraAdmin,
+      target_grupo: parsedTargetGrupo,
+      target_turma_id: parsedTargetTurmaId || undefined
     };
   }).filter(evt => {
     const currentUserId = profile?.id;
@@ -301,11 +320,23 @@ export function EventMarquee({ thought }: EventMarqueeProps = {}) {
       return true; // Show general ones
     } else {
       const isConvidado = profile?.role === 'convidado';
+      const userTurmaId = profile?.turma_id ? String(profile.turma_id).trim() : '';
       if (isOwner) return true;
       if (evt.is_exclusive) return false;
-      if (isAluno && evt.exibir_aluno === false) return false;
+      if (isAluno) {
+        if (evt.exibir_aluno === false) return false;
+        if (evt.target_turma_id && (!userTurmaId || evt.target_turma_id !== userTurmaId)) {
+          return false;
+        }
+      }
       if (isInstrutor && evt.exibir_instrutor === false) return false;
-      if (isMonitor && evt.exibir_monitor === false) return false;
+      if (isMonitor) {
+        if (evt.target_turma_id) {
+          if (!userTurmaId || evt.target_turma_id !== userTurmaId) return false;
+        } else if (!evt.exibir_monitor) {
+          return false;
+        }
+      }
       if (
         (isConvidado || (!isAluno && !isInstrutor && !isMonitor)) &&
         evt.exibir_aluno === false &&
@@ -314,6 +345,13 @@ export function EventMarquee({ thought }: EventMarqueeProps = {}) {
       ) {
         return false;
       }
+
+      const eventGroup = (evt.target_grupo || 'AMBOS').toUpperCase();
+      const userGrp = (profile?.turma_grupo || profile?.grupo_responsavel || 'AMBOS').toUpperCase();
+      if (eventGroup !== 'AMBOS' && userGrp !== 'AMBOS' && userGrp !== eventGroup) {
+        return false;
+      }
+
       return true;
     }
   });

@@ -26,7 +26,8 @@ import {
   Sun,
   Layers,
   Building2,
-  Tv
+  Tv,
+  Users
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
@@ -147,11 +148,20 @@ interface Evento {
   creator_id?: string;
   is_exclusive?: boolean;
   target_grupo?: string;
+  target_turma_id?: string;
+  target_turma_nome?: string;
   concluida?: boolean;
   concluida_ano?: number | null;
   concluida_ciclo?: string | null;
   tipo_tarefa?: 'permanente' | 'transitoria';
   periodicidade?: PeriodicidadeEvento;
+}
+
+interface TurmaOption {
+  id: string;
+  nome: string;
+  grupo_responsavel?: string | null;
+  curso?: { nome?: string; codigo?: string } | { nome?: string; codigo?: string }[] | null;
 }
 
 export default function CalendarPage() {
@@ -177,6 +187,7 @@ export default function CalendarPage() {
   const [savingMarqueeBatch, setSavingMarqueeBatch] = useState(false);
   
   const [studentClassGroup, setStudentClassGroup] = useState<string | null>(null);
+  const [turmasList, setTurmasList] = useState<TurmaOption[]>([]);
 
   useEffect(() => {
     if ((profile?.role === 'aluno' || profile?.role === 'acompanhante') && profile?.turma_id) {
@@ -198,7 +209,32 @@ export default function CalendarPage() {
     }
   }, [profile?.role, profile?.turma_id]);
 
+  useEffect(() => {
+    const fetchTurmas = async () => {
+      try {
+        const { data } = await supabase
+          .from('turmas')
+          .select('id, nome, grupo_responsavel, curso:cursos(nome, codigo)')
+          .is('deleted_at', null)
+          .order('nome', { ascending: true });
+        if (data) {
+          setTurmasList(data as TurmaOption[]);
+        }
+      } catch (e) {
+        console.error('Error fetching turmas for events:', e);
+      }
+    };
+    fetchTurmas();
+  }, []);
+
   const userGroup = studentClassGroup || profile?.turma_grupo || profile?.grupo_responsavel || 'AMBOS';
+
+  const formatTurmaLabel = useCallback((turma: TurmaOption) => {
+    const cursoObj = Array.isArray(turma.curso) ? turma.curso[0] : turma.curso;
+    const cursoTag = cursoObj?.codigo || cursoObj?.nome || '';
+    const grpTag = turma.grupo_responsavel ? ` (${turma.grupo_responsavel})` : '';
+    return `${turma.nome}${cursoTag ? ` — ${cursoTag}` : ''}${grpTag}`;
+  }, []);
 
   const [formData, setFormData] = useState({
     titulo: '',
@@ -211,11 +247,13 @@ export default function CalendarPage() {
     cor: 'bg-blue-600',
     exibir_aluno: true,
     exibir_instrutor: true,
-    exibir_monitor: true,
+    exibir_monitor: false,
     exibir_barra_admin: true,
     uniforme_dia: '',
     orgao_emissor: '',
-    target_grupo: 'AMBOS'
+    target_grupo: 'AMBOS',
+    target_turma_id: '',
+    target_turma_nome: ''
   });
 
   const parseAndFilterEventos = useCallback((rawList: any[]) => {
@@ -227,9 +265,11 @@ export default function CalendarPage() {
       let parsedIsExclusive = evt.is_exclusive === true;
       let parsedExibirInstrutor = evt.exibir_instrutor !== false;
       let parsedExibirAluno = evt.exibir_aluno !== false;
-      let parsedExibirMonitor = evt.exibir_monitor !== false;
+      let parsedExibirMonitor = typeof evt.exibir_monitor === 'boolean' ? evt.exibir_monitor : false;
       let parsedExibirBarraAdmin = evt.exibir_barra_admin !== false;
       let parsedTargetGrupo = evt.target_grupo || 'AMBOS';
+      let parsedTargetTurmaId = evt.target_turma_id ? String(evt.target_turma_id).trim() : '';
+      let parsedTargetTurmaNome = evt.target_turma_nome ? String(evt.target_turma_nome).trim() : '';
       let parsedDataFim = evt.data_fim ? evt.data_fim.split('T')[0] : null;
       let parsedTipoData = (evt.tipo_data as 'fixa' | 'periodo') || (parsedDataFim ? 'periodo' : 'fixa');
       let parsedConcluida = evt.concluida === true;
@@ -289,6 +329,18 @@ export default function CalendarPage() {
       if (targetGrupoMatch) {
         parsedTargetGrupo = targetGrupoMatch[1];
         desc = desc.replace(/\[target_grupo:[^\]]+\]/, '');
+      }
+
+      const targetTurmaMatch = desc.match(/\[target_turma:([^\]]+)\]/);
+      if (targetTurmaMatch) {
+        parsedTargetTurmaId = targetTurmaMatch[1].trim();
+        desc = desc.replace(/\[target_turma:[^\]]+\]/g, '');
+      }
+
+      const targetTurmaNomeMatch = desc.match(/\[target_turma_nome:([^\]]+)\]/);
+      if (targetTurmaNomeMatch) {
+        parsedTargetTurmaNome = targetTurmaNomeMatch[1].trim();
+        desc = desc.replace(/\[target_turma_nome:[^\]]+\]/g, '');
       }
 
       const dataFimMatch = desc.match(/\[data_fim:([^\]]+)\]/);
@@ -372,6 +424,8 @@ export default function CalendarPage() {
         exibir_monitor: parsedExibirMonitor,
         exibir_barra_admin: parsedExibirBarraAdmin,
         target_grupo: parsedTargetGrupo,
+        target_turma_id: parsedTargetTurmaId || undefined,
+        target_turma_nome: parsedTargetTurmaNome || undefined,
         concluida: parsedConcluida,
         concluida_ano: parsedConcluidaAno,
         concluida_ciclo: parsedConcluidaCiclo,
@@ -384,11 +438,12 @@ export default function CalendarPage() {
     // Custom filtering rules with admin targeting support:
     // 1. Exclusive ones are always only shown to their owner (independent of role).
     // 2. Admin always sees all general events.
-    // 3. Instructors see events where check_instrutor is enabled (exibir_instrutor !== false).
-    // 4. Students see events where check_aluno is enabled (exibir_aluno !== false).
+    // 3. Monitors (acompanhante) only see events linked to their turma OR explicitly released for monitors by admin.
+    // 4. Students & Instructors see events released for their role/group (and turma when specified).
     return parsed.filter(evt => {
       const isOwner = Boolean(currentUserId && evt.creator_id === currentUserId);
       const isInstrutor = profile?.role === 'instrutor';
+      const userTurmaId = profile?.turma_id ? String(profile.turma_id).trim() : '';
       
       if (evt.is_exclusive) {
         return isOwner;
@@ -399,10 +454,21 @@ export default function CalendarPage() {
       } else {
         if (isOwner) return true;
 
-        // Role Visibilidade Check — exibir apenas se liberado pelo administrador
-        if (isAluno && evt.exibir_aluno === false) return false;
+        // Role & Turma Visibilidade Check
+        if (isAluno) {
+          if (evt.exibir_aluno === false) return false;
+          if (evt.target_turma_id && (!userTurmaId || evt.target_turma_id !== userTurmaId)) {
+            return false;
+          }
+        }
         if (isInstrutor && evt.exibir_instrutor === false) return false;
-        if (isAcompanhante && evt.exibir_monitor === false) return false;
+        if (isAcompanhante) {
+          if (evt.target_turma_id) {
+            if (!userTurmaId || evt.target_turma_id !== userTurmaId) return false;
+          } else if (!evt.exibir_monitor) {
+            return false;
+          }
+        }
         if (
           (isConvidado || (!isAluno && !isInstrutor && !isAcompanhante)) &&
           evt.exibir_aluno === false &&
@@ -504,6 +570,8 @@ export default function CalendarPage() {
       exibir_monitor: boolean;
       exibir_barra_admin?: boolean;
       target_grupo: string;
+      target_turma_id?: string;
+      target_turma_nome?: string;
       tipo_data: 'fixa' | 'periodo';
       data_fim?: string | null;
       concluida: boolean;
@@ -515,6 +583,14 @@ export default function CalendarPage() {
     }
   ) => {
     let suffix = `\n\n[creator:${creatorId}][exclusive:${isExclusiveRoutine}][exibir_instrutor:${opts.exibir_instrutor}][exibir_aluno:${opts.exibir_aluno}][exibir_monitor:${opts.exibir_monitor}][exibir_barra_admin:${opts.exibir_barra_admin !== false}][target_grupo:${opts.target_grupo}]`;
+    const safeTurmaId = (opts.target_turma_id || '').replace(/[\[\]]/g, '').trim();
+    const safeTurmaNome = (opts.target_turma_nome || '').replace(/[\[\]]/g, '').trim();
+    if (safeTurmaId) {
+      suffix += `[target_turma:${safeTurmaId}]`;
+      if (safeTurmaNome) {
+        suffix += `[target_turma_nome:${safeTurmaNome}]`;
+      }
+    }
     if (opts.tipo_data === 'periodo' && opts.data_fim) {
       suffix += `[tipo_data:periodo][data_fim:${opts.data_fim}]`;
     } else {
@@ -670,9 +746,11 @@ export default function CalendarPage() {
           buildTagSuffix(ownerId, isExclusiveRoutine, {
             exibir_instrutor: evento.exibir_instrutor !== false,
             exibir_aluno: evento.exibir_aluno !== false,
-            exibir_monitor: evento.exibir_monitor !== false,
+            exibir_monitor: evento.exibir_monitor === true,
             exibir_barra_admin: evento.exibir_barra_admin !== false,
             target_grupo: evento.target_grupo || 'AMBOS',
+            target_turma_id: evento.target_turma_id || '',
+            target_turma_nome: evento.target_turma_nome || '',
             tipo_data: tipoData,
             data_fim: dateFimStr || null,
             concluida: nextChecked,
@@ -771,9 +849,11 @@ export default function CalendarPage() {
             buildTagSuffix(ownerId, isExclusiveRoutine, {
               exibir_instrutor: evt.exibir_instrutor !== false,
               exibir_aluno: evt.exibir_aluno !== false,
-              exibir_monitor: evt.exibir_monitor !== false,
+              exibir_monitor: evt.exibir_monitor === true,
               exibir_barra_admin: nextVal,
               target_grupo: evt.target_grupo || 'AMBOS',
+              target_turma_id: evt.target_turma_id || '',
+              target_turma_nome: evt.target_turma_nome || '',
               tipo_data: tipoData,
               data_fim: dateFimStr || null,
               concluida: Boolean(evt.concluida),
@@ -848,6 +928,8 @@ export default function CalendarPage() {
       exibir_monitor: formData.exibir_monitor,
       exibir_barra_admin: formData.exibir_barra_admin,
       target_grupo: formData.target_grupo,
+      target_turma_id: isAdmin ? formData.target_turma_id : '',
+      target_turma_nome: isAdmin ? formData.target_turma_nome : '',
       tipo_data: formData.tipo_data,
       data_fim: formData.data_fim,
       concluida: Boolean(editingEvent?.concluida),
@@ -979,11 +1061,13 @@ export default function CalendarPage() {
         cor: 'bg-blue-600',
         exibir_aluno: true,
         exibir_instrutor: true,
-        exibir_monitor: true,
+        exibir_monitor: false,
         exibir_barra_admin: true,
         uniforme_dia: '',
         orgao_emissor: '',
-        target_grupo: 'AMBOS'
+        target_grupo: 'AMBOS',
+        target_turma_id: '',
+        target_turma_nome: ''
       });
       fetchEventos();
       notifyMarqueeUpdate();
@@ -1041,11 +1125,13 @@ export default function CalendarPage() {
       cor: evento.cor,
       exibir_aluno: evento.exibir_aluno !== false,
       exibir_instrutor: evento.exibir_instrutor !== false,
-      exibir_monitor: evento.exibir_monitor !== false,
+      exibir_monitor: evento.exibir_monitor === true,
       exibir_barra_admin: evento.exibir_barra_admin !== false,
       uniforme_dia: evento.uniforme_dia || '',
       orgao_emissor: evento.orgao_emissor || '',
-      target_grupo: evento.target_grupo || 'AMBOS'
+      target_grupo: evento.target_grupo || 'AMBOS',
+      target_turma_id: evento.target_turma_id || '',
+      target_turma_nome: evento.target_turma_nome || ''
     });
     setIsModalOpen(true);
   };
@@ -1063,15 +1149,23 @@ export default function CalendarPage() {
 
   const visibleEventos = eventos.filter(e => {
     const isOwner = Boolean(profile?.id && e.creator_id === profile.id);
+    const userTurmaId = profile?.turma_id ? String(profile.turma_id).trim() : '';
     if (!isAdmin && !isOwner) {
-      if (isAluno && e.exibir_aluno === false) {
-        return false;
+      if (isAluno) {
+        if (e.exibir_aluno === false) return false;
+        if (e.target_turma_id && (!userTurmaId || e.target_turma_id !== userTurmaId)) {
+          return false;
+        }
       }
       if (profile?.role === 'instrutor' && e.exibir_instrutor === false) {
         return false;
       }
-      if (isAcompanhante && e.exibir_monitor === false) {
-        return false;
+      if (isAcompanhante) {
+        if (e.target_turma_id) {
+          if (!userTurmaId || e.target_turma_id !== userTurmaId) return false;
+        } else if (!e.exibir_monitor) {
+          return false;
+        }
       }
       if (
         isConvidado &&
@@ -1085,7 +1179,8 @@ export default function CalendarPage() {
     const term = searchTerm.toLowerCase();
     return e.titulo.toLowerCase().includes(term) ||
           (e.descricao || '').toLowerCase().includes(term) ||
-          (e.orgao_emissor || '').toLowerCase().includes(term);
+          (e.orgao_emissor || '').toLowerCase().includes(term) ||
+          (e.target_turma_nome || '').toLowerCase().includes(term);
   });
 
   const orgaoOptions = Array.from(
@@ -1201,11 +1296,13 @@ export default function CalendarPage() {
                   cor: 'bg-blue-600',
                   exibir_aluno: true,
                   exibir_instrutor: true,
-                  exibir_monitor: true,
+                  exibir_monitor: false,
                   exibir_barra_admin: true,
                   uniforme_dia: '',
                   orgao_emissor: '',
-                  target_grupo: 'AMBOS'
+                  target_grupo: 'AMBOS',
+                  target_turma_id: '',
+                  target_turma_nome: ''
                 });
                 setIsModalOpen(true);
               }}
@@ -1470,6 +1567,23 @@ export default function CalendarPage() {
                             <Building2 size={11} className="shrink-0 text-slate-500" />
                             <span className={checked ? 'text-slate-400' : 'text-slate-500'}>Órg.:</span>
                             <span>{evento.orgao_emissor}</span>
+                          </span>
+                        )}
+                        {evento.target_turma_id && (
+                          <span
+                            className={cn(
+                              'inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wide shrink-0 border',
+                              checked
+                                ? 'bg-slate-50 text-slate-400 border-slate-200'
+                                : 'bg-teal-50 text-teal-800 border-teal-200'
+                            )}
+                          >
+                            <Users size={11} className="shrink-0 text-teal-600" />
+                            <span>
+                              {evento.target_turma_nome ||
+                                turmasList.find((tm) => tm.id === evento.target_turma_id)?.nome ||
+                                'Turma Vinculada'}
+                            </span>
                           </span>
                         )}
                         {isAdmin && (
@@ -1774,7 +1888,7 @@ export default function CalendarPage() {
                           <div className="flex items-center gap-1.5 text-slate-500 text-xs font-bold uppercase tracking-wider">
                             <span>👤 Rotina Exclusiva (Pessoal)</span>
                           </div>
-                        ) : !viewingEvent.exibir_aluno && !viewingEvent.exibir_instrutor && !viewingEvent.exibir_monitor ? (
+                        ) : !viewingEvent.exibir_aluno && !viewingEvent.exibir_instrutor && !viewingEvent.exibir_monitor && !viewingEvent.target_turma_id ? (
                           <div className="flex items-center gap-1.5 text-amber-600 text-xs font-bold uppercase tracking-wider">
                             <span>🔒 Somente Administradores (Privado)</span>
                           </div>
@@ -1792,9 +1906,11 @@ export default function CalendarPage() {
                                   Alunos
                                 </span>
                               )}
-                              {viewingEvent.exibir_monitor !== false && (
+                              {(viewingEvent.exibir_monitor === true || Boolean(viewingEvent.target_turma_id)) && (
                                 <span className="px-2 py-0.5 rounded-md bg-teal-50 border border-teal-100 text-teal-700 text-[10px] font-bold uppercase tracking-wide">
-                                  Monitores
+                                  {viewingEvent.target_turma_id && viewingEvent.exibir_monitor !== true
+                                    ? 'Monitor da Turma'
+                                    : 'Monitores'}
                                 </span>
                               )}
                               <span
@@ -1810,6 +1926,22 @@ export default function CalendarPage() {
                             </div>
                           </div>
                         )}
+                      </div>
+                    </div>
+                  )}
+
+                  {viewingEvent.target_turma_id && (
+                    <div>
+                      <label className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] block mb-2">
+                        Turma Vinculada
+                      </label>
+                      <div className="flex items-center gap-2.5 py-2.5 px-4 bg-teal-50/70 border border-teal-100 rounded-xl w-fit">
+                        <Users size={15} className="text-teal-700 shrink-0" />
+                        <span className="text-xs font-bold text-teal-900 uppercase tracking-wide">
+                          {viewingEvent.target_turma_nome ||
+                            turmasList.find((tm) => tm.id === viewingEvent.target_turma_id)?.nome ||
+                            'Turma Vinculada'}
+                        </span>
                       </div>
                     </div>
                   )}
@@ -2258,7 +2390,7 @@ export default function CalendarPage() {
                           />
                           <div className="flex flex-col select-none">
                             <span className="text-xs font-bold text-slate-700 group-hover:text-teal-600 transition-colors">Exibir para Monitores</span>
-                            <span className="text-[10px] text-slate-400 leading-tight">Monitores de turma visualizam a rotina na agenda, na barra de avisos e no painel da turma.</span>
+                            <span className="text-[10px] text-slate-400 leading-tight">Libera este evento para monitores de turma visualizarem mesmo quando for um evento geral.</span>
                           </div>
                         </label>
 
@@ -2282,7 +2414,7 @@ export default function CalendarPage() {
                         </label>
 
                         {/* Informative Note if private */}
-                        {!formData.exibir_aluno && !formData.exibir_instrutor && !formData.exibir_monitor && (
+                        {!formData.exibir_aluno && !formData.exibir_instrutor && !formData.exibir_monitor && !formData.target_turma_id && (
                           <div className="flex items-center gap-2 p-2.5 bg-amber-50 border border-amber-100 text-amber-800 rounded-xl animate-fade-in">
                             <span className="text-xs">🔒</span>
                             <span className="text-[10px] font-bold leading-tight">
@@ -2290,6 +2422,42 @@ export default function CalendarPage() {
                             </span>
                           </div>
                         )}
+
+                        {/* Turma Específica (Opcional) */}
+                        <div className="pt-2.5 border-t border-slate-100 space-y-1.5">
+                          <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+                            <Users size={12} className="text-teal-600" />
+                            Turma Relacionada (Opcional)
+                          </label>
+                          <select
+                            value={formData.target_turma_id}
+                            onChange={(e) => {
+                              const selectedId = e.target.value;
+                              const selectedTurma = turmasList.find((tm) => tm.id === selectedId);
+                              setFormData((prev) => ({
+                                ...prev,
+                                target_turma_id: selectedId,
+                                target_turma_nome: selectedTurma ? formatTurmaLabel(selectedTurma) : '',
+                                target_grupo:
+                                  selectedTurma?.grupo_responsavel &&
+                                  (selectedTurma.grupo_responsavel === 'GAT' || selectedTurma.grupo_responsavel === 'MAN')
+                                    ? selectedTurma.grupo_responsavel
+                                    : prev.target_grupo,
+                              }));
+                            }}
+                            className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 bg-white focus:ring-2 focus:ring-teal-500/20 outline-none"
+                          >
+                            <option value="">Todas as Turmas (Evento Geral)</option>
+                            {turmasList.map((tm) => (
+                              <option key={tm.id} value={tm.id}>
+                                {formatTurmaLabel(tm)}
+                              </option>
+                            ))}
+                          </select>
+                          <p className="text-[10px] text-slate-400 leading-tight">
+                            Eventos vinculados a uma turma ficam visíveis automaticamente para o monitor (e alunos) daquela turma.
+                          </p>
+                        </div>
 
                         {/* Segmented Picker: Grupo Alvo */}
                         <div className="pt-2.5 border-t border-slate-100">

@@ -399,7 +399,8 @@ export function AcompanhanteWorkspace() {
             let desc = evt.descricao || '';
             let parsedDataFim = evt.data_fim ? String(evt.data_fim).split('T')[0] : null;
             let parsedTargetGrupo = evt.target_grupo || 'AMBOS';
-            let parsedExibirMonitor = evt.exibir_monitor !== false;
+            let parsedTargetTurmaId = evt.target_turma_id ? String(evt.target_turma_id).trim() : '';
+            let parsedExibirMonitor = typeof evt.exibir_monitor === 'boolean' ? evt.exibir_monitor : false;
             let isExclusive = false;
 
             const creatorMatch = desc.match(/\[creator:([^\]]+)\]/);
@@ -420,6 +421,10 @@ export function AcompanhanteWorkspace() {
             if (targetMatch) {
               parsedTargetGrupo = targetMatch[1];
             }
+            const targetTurmaMatch = desc.match(/\[target_turma:([^\]]+)\]/);
+            if (targetTurmaMatch) {
+              parsedTargetTurmaId = targetTurmaMatch[1].trim();
+            }
             const dataFimMatch = desc.match(/\[data_fim:([^\]]+)\]/);
             if (dataFimMatch) {
               parsedDataFim = dataFimMatch[1];
@@ -433,6 +438,8 @@ export function AcompanhanteWorkspace() {
               .replace(/\[exibir_monitor:[^\]]+\]/g, '')
               .replace(/\[exibir_barra_admin:[^\]]+\]/g, '')
               .replace(/\[target_grupo:[^\]]+\]/g, '')
+              .replace(/\[target_turma:[^\]]+\]/g, '')
+              .replace(/\[target_turma_nome:[^\]]+\]/g, '')
               .replace(/\[data_fim:[^\]]+\]/g, '')
               .replace(/\[tipo_data:[^\]]+\]/g, '')
               .replace(/\[tipo_tarefa:[^\]]+\]/g, '')
@@ -451,6 +458,7 @@ export function AcompanhanteWorkspace() {
               cleanDescricao: desc,
               parsedExibirMonitor,
               targetGrupo: parsedTargetGrupo.toUpperCase(),
+              targetTurmaId: parsedTargetTurmaId,
               isExclusive,
               startDateStr,
               parsedDataFim,
@@ -459,7 +467,12 @@ export function AcompanhanteWorkspace() {
             };
           })
           .filter((e: any) => {
-            if (e.isExclusive || !e.parsedExibirMonitor) return false;
+            if (e.isExclusive) return false;
+            if (e.targetTurmaId) {
+              if (e.targetTurmaId !== turmaId) return false;
+            } else if (!e.parsedExibirMonitor) {
+              return false;
+            }
             if (e.targetGrupo !== 'AMBOS' && turmaGrp !== 'AMBOS' && e.targetGrupo !== turmaGrp) {
               return false;
             }
