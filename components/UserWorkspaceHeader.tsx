@@ -243,7 +243,7 @@ export function UserWorkspaceHeader({ className }: UserWorkspaceHeaderProps) {
           isAluno ? "bg-white text-black" : "bg-gradient-to-b from-white to-slate-50/50"
         )}>
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-5 flex-1 w-full min-w-0">
-            {/* 1. FOTO DO USUÁRIO (APENAS PARA NÃO-ADMINISTRADORES) + LOGO MARCA D'ÁGUA AO LADO PARA ALUNOS */}
+            {/* 1. FOTO DO ALUNO ENTRE OS DOIS LOGOS NA ÁREA DE TRABALHO */}
             {!isAdmin && (
               <div className="flex flex-col items-center sm:items-start gap-2.5 w-full sm:w-auto max-w-full shrink-0">
                 {isAluno && (
@@ -252,135 +252,135 @@ export function UserWorkspaceHeader({ className }: UserWorkspaceHeaderProps) {
                   </h2>
                 )}
                 <div className="flex flex-nowrap items-center justify-center sm:justify-start gap-2 sm:gap-5 w-full sm:w-auto max-w-full">
+                  {isAluno && (
+                    <div
+                      aria-hidden="true"
+                      className="lg:hidden relative w-[76px] h-[76px] sm:w-28 sm:h-28 shrink-0 flex items-center justify-center rounded-full border-0 bg-white overflow-hidden pointer-events-none select-none shadow-[0_8px_18px_-3px_rgba(0,0,0,0.32),0_3px_8px_-2px_rgba(0,0,0,0.2)]"
+                    >
+                      <div className="relative w-full h-full">
+                        <Image
+                          src="/assets/aistudio/CARIMBO_DA_MAN__89493689.png"
+                          alt="Logo MANBrSTP"
+                          fill
+                          quality={100}
+                          sizes="(max-width: 640px) 76px, 112px"
+                          className="object-cover grayscale contrast-[1.2] brightness-[1.03] scale-[1.06] translate-y-[2.2%]"
+                          referrerPolicy="no-referrer"
+                        />
+                      </div>
+                      <div
+                        className="pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(circle_at_30%_22%,rgba(255,255,255,0.42)_0%,rgba(255,255,255,0)_52%,rgba(0,0,0,0.2)_100%)] shadow-[inset_0_3px_8px_rgba(255,255,255,0.72),inset_0_-6px_14px_rgba(0,0,0,0.25)]"
+                      />
+                    </div>
+                  )}
+
                   <div className="relative shrink-0 group">
                     <div 
                       className={cn(
                         "w-24 h-32 sm:w-28 sm:h-36 rounded-2xl overflow-hidden border-2 border-slate-300/80 shadow-md relative bg-white flex items-center justify-center transition-transform hover:scale-[1.02]",
                         currentPhotoUrl && !photoLoadFailed ? "cursor-pointer" : ""
                       )}
-                    onClick={() => {
-                      if (currentPhotoUrl && !photoLoadFailed) {
-                        setExpandedPhoto({ url: currentPhotoUrl, name: displayName });
-                      }
-                    }}
-                    title={currentPhotoUrl && !photoLoadFailed ? (isPt ? "Clique para ampliar a foto (Cadastro Oficial da Turma)" : "Click to enlarge photo (Class Registration)") : undefined}
-                  >
-                    {currentPhotoUrl && !photoLoadFailed ? (
-                      <>
-                        <Image
-                          src={currentPhotoUrl}
-                          alt={displayName}
-                          fill
-                          unoptimized
-                          className="object-cover"
-                          sizes="112px"
-                          referrerPolicy="no-referrer"
-                          onError={() => {
-                            console.warn('Erro ao carregar imagem do aluno, aplicando fallback visual');
-                            setPhotoLoadFailed(true);
-                          }}
-                        />
-                        <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 student-photo-overlay">
-                          <span className="p-1.5 rounded-full bg-black/60 text-white" title={isPt ? "Ampliar foto" : "Enlarge photo"}>
-                            <Maximize2 size={13} />
-                          </span>
-                        </div>
-                        {isAluno && (
-                          <div className="absolute bottom-0 inset-x-0 bg-black/80 text-[8px] font-bold text-white text-center py-0.5 uppercase tracking-tight student-photo-overlay">
-                            {isPt ? 'Foto da Turma' : 'Class Photo'}
+                      onClick={() => {
+                        if (currentPhotoUrl && !photoLoadFailed) {
+                          setExpandedPhoto({ url: currentPhotoUrl, name: displayName });
+                        }
+                      }}
+                      title={currentPhotoUrl && !photoLoadFailed ? (isPt ? "Clique para ampliar a foto (Cadastro Oficial da Turma)" : "Click to enlarge photo (Class Registration)") : undefined}
+                    >
+                      {currentPhotoUrl && !photoLoadFailed ? (
+                        <>
+                          <Image
+                            src={currentPhotoUrl}
+                            alt={displayName}
+                            fill
+                            unoptimized
+                            className="object-cover"
+                            sizes="112px"
+                            referrerPolicy="no-referrer"
+                            onError={() => {
+                              console.warn('Erro ao carregar imagem do aluno, aplicando fallback visual');
+                              setPhotoLoadFailed(true);
+                            }}
+                          />
+                          <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 student-photo-overlay">
+                            <span className="p-1.5 rounded-full bg-black/60 text-white" title={isPt ? "Ampliar foto" : "Enlarge photo"}>
+                              <Maximize2 size={13} />
+                            </span>
                           </div>
-                        )}
-                      </>
-                    ) : (
-                      <div className="w-full h-full relative flex flex-col items-center justify-center text-slate-400 p-2 text-center">
-                        <Image
-                          src={defaultAvatar}
-                          alt={displayName}
-                          fill
-                          className="object-cover opacity-60"
-                          sizes="112px"
-                          referrerPolicy="no-referrer"
-                        />
-                        <div className="absolute inset-0 bg-slate-900/50 flex flex-col items-center justify-center gap-1 p-2 student-photo-overlay">
-                          <span className="text-[9px] font-black text-white uppercase tracking-wider text-center leading-tight drop-shadow">
-                            {isPt ? 'Foto da Turma' : 'Class Photo'}
-                          </span>
-                          <span className="text-[8px] font-bold text-slate-200 uppercase tracking-tight text-center leading-tight drop-shadow">
-                            {isPt ? 'A ser cadastrada pela coordenação' : 'Awaiting coordination'}
-                          </span>
+                          {isAluno && (
+                            <div className="absolute bottom-0 inset-x-0 bg-black/80 text-[8px] font-bold text-white text-center py-0.5 uppercase tracking-tight student-photo-overlay">
+                              {isPt ? 'Foto da Turma' : 'Class Photo'}
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        <div className="w-full h-full relative flex flex-col items-center justify-center text-slate-400 p-2 text-center">
+                          <Image
+                            src={defaultAvatar}
+                            alt={displayName}
+                            fill
+                            className="object-cover opacity-60"
+                            sizes="112px"
+                            referrerPolicy="no-referrer"
+                          />
+                          <div className="absolute inset-0 bg-slate-900/50 flex flex-col items-center justify-center gap-1 p-2 student-photo-overlay">
+                            <span className="text-[9px] font-black text-white uppercase tracking-wider text-center leading-tight drop-shadow">
+                              {isPt ? 'Foto da Turma' : 'Class Photo'}
+                            </span>
+                            <span className="text-[8px] font-bold text-slate-200 uppercase tracking-tight text-center leading-tight drop-shadow">
+                              {isPt ? 'A ser cadastrada pela coordenação' : 'Awaiting coordination'}
+                            </span>
+                          </div>
                         </div>
-                      </div>
-                    )}
+                      )}
 
-                    {isUploading && (
-                      <div className="absolute inset-0 bg-slate-900/70 flex flex-col items-center justify-center gap-1 text-white z-20">
-                        <Loader2 size={18} className="animate-spin text-blue-400" />
-                        <span className="text-[9px] font-bold">{isPt ? 'Enviando...' : 'Uploading...'}</span>
-                      </div>
+                      {isUploading && (
+                        <div className="absolute inset-0 bg-slate-900/70 flex flex-col items-center justify-center gap-1 text-white z-20">
+                          <Loader2 size={18} className="animate-spin text-blue-400" />
+                          <span className="text-[9px] font-bold">{isPt ? 'Enviando...' : 'Uploading...'}</span>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Botão de Trocar/Adicionar Foto (Apenas para não-alunos e não-administradores: instrutores/outros) */}
+                    {canUploadPhoto && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => fileInputRef.current?.click()}
+                          disabled={isUploading}
+                          className="absolute -bottom-2 -right-2 p-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-full shadow-md border-2 border-white transition-all cursor-pointer active:scale-95 disabled:opacity-50"
+                          title={isPt ? "Clique para alterar ou adicionar foto" : "Click to change or add photo"}
+                        >
+                          <Camera size={13} />
+                        </button>
+
+                        <input 
+                          ref={fileInputRef}
+                          type="file" 
+                          accept="image/*"
+                          onChange={handleFileChange}
+                          className="hidden" 
+                        />
+                      </>
                     )}
                   </div>
 
-                  {/* Botão de Trocar/Adicionar Foto (Apenas para não-alunos e não-administradores: instrutores/outros) */}
-                  {canUploadPhoto && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => fileInputRef.current?.click()}
-                        disabled={isUploading}
-                        className="absolute -bottom-2 -right-2 p-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-full shadow-md border-2 border-white transition-all cursor-pointer active:scale-95 disabled:opacity-50"
-                        title={isPt ? "Clique para alterar ou adicionar foto" : "Click to change or add photo"}
-                      >
-                        <Camera size={13} />
-                      </button>
-
-                      <input 
-                        ref={fileInputRef}
-                        type="file" 
-                        accept="image/*"
-                        onChange={handleFileChange}
-                        className="hidden" 
-                      />
-                    </>
-                  )}
-                </div>
-
-                {isAluno && (
-                  <div
-                    aria-hidden="true"
-                    className="lg:hidden relative w-[76px] h-[76px] sm:w-28 sm:h-28 shrink-0 flex items-center justify-center rounded-full border-0 bg-white overflow-hidden pointer-events-none select-none shadow-[0_8px_18px_-3px_rgba(0,0,0,0.32),0_3px_8px_-2px_rgba(0,0,0,0.2)]"
-                  >
-                    <div className="relative w-full h-full">
+                  {isAluno && (
+                    <div
+                      aria-hidden="true"
+                      className="relative w-[76px] h-[76px] sm:w-32 sm:h-32 xl:w-44 xl:h-44 shrink-0 flex items-center justify-center pointer-events-none select-none opacity-20 mix-blend-multiply"
+                    >
                       <Image
-                        src="/assets/aistudio/CARIMBO_DA_MAN__89493689.png"
-                        alt="Logo MANBrSTP"
+                        src="/assets/aistudio/imagem_01_2da3aec8.png"
+                        alt="Guarda Costeira de São Tomé e Príncipe"
                         fill
-                        quality={100}
-                        sizes="(max-width: 640px) 76px, 112px"
-                        className="object-cover grayscale contrast-[1.2] brightness-[1.03] scale-[1.06] translate-y-[2.2%]"
+                        sizes="(max-width: 640px) 76px, 176px"
+                        className="object-contain object-center"
                         referrerPolicy="no-referrer"
                       />
                     </div>
-                    <div
-                      className="pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(circle_at_30%_22%,rgba(255,255,255,0.42)_0%,rgba(255,255,255,0)_52%,rgba(0,0,0,0.2)_100%)] shadow-[inset_0_3px_8px_rgba(255,255,255,0.72),inset_0_-6px_14px_rgba(0,0,0,0.25)]"
-                    />
-                  </div>
-                )}
-
-                {isAluno && (
-                  <div
-                    aria-hidden="true"
-                    className="relative w-[76px] h-[76px] sm:w-32 sm:h-32 xl:w-44 xl:h-44 shrink-0 flex items-center justify-center pointer-events-none select-none opacity-20 mix-blend-multiply"
-                  >
-                    <Image
-                      src="/assets/aistudio/imagem_01_2da3aec8.png"
-                      alt="Guarda Costeira de São Tomé e Príncipe"
-                      fill
-                      sizes="(max-width: 640px) 76px, 176px"
-                      className="object-contain object-center"
-                      referrerPolicy="no-referrer"
-                    />
-                  </div>
-                )}
+                  )}
                 </div>
               </div>
             )}
