@@ -242,7 +242,7 @@ export function UserWorkspaceHeader({ className }: UserWorkspaceHeaderProps) {
           "p-4 sm:p-6 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 sm:gap-5 min-w-0",
           isAluno ? "bg-white text-black" : "bg-gradient-to-b from-white to-slate-50/50"
         )}>
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-5 flex-1 w-full min-w-0">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-6 lg:gap-8 flex-1 w-full min-w-0">
             {/* 1. FOTO DO ALUNO ENTRE OS DOIS LOGOS NA ÁREA DE TRABALHO */}
             {!isAdmin && (
               <div className="flex flex-col items-center sm:items-start gap-2.5 w-full sm:w-auto max-w-full shrink-0">
@@ -251,11 +251,11 @@ export function UserWorkspaceHeader({ className }: UserWorkspaceHeaderProps) {
                     {isPt ? 'Carteira Digital do Aluno' : 'Digital Student ID Card'}
                   </h2>
                 )}
-                <div className="flex flex-nowrap items-center justify-center sm:justify-start gap-2.5 sm:gap-5 w-full sm:w-auto max-w-full">
+                <div className="flex flex-nowrap items-center justify-center sm:justify-start gap-5 min-[420px]:gap-7 sm:gap-9 md:gap-10 w-full sm:w-auto max-w-full">
                   {isAluno && (
                     <div
                       aria-hidden="true"
-                      className="lg:hidden relative w-[90px] h-[90px] sm:w-28 sm:h-28 shrink-0 flex items-center justify-center rounded-full border-0 bg-white overflow-hidden pointer-events-none select-none shadow-[0_8px_18px_-3px_rgba(0,0,0,0.28),0_3px_8px_-2px_rgba(0,0,0,0.18)]"
+                      className="lg:hidden relative w-[84px] h-[84px] min-[400px]:w-[90px] min-[400px]:h-[90px] sm:w-28 sm:h-28 shrink-0 flex items-center justify-center rounded-full border-0 bg-transparent overflow-hidden pointer-events-none select-none shadow-[0_8px_18px_-3px_rgba(0,0,0,0.28),0_3px_8px_-2px_rgba(0,0,0,0.18)]"
                     >
                       <div className="relative w-full h-full">
                         <Image
@@ -264,7 +264,7 @@ export function UserWorkspaceHeader({ className }: UserWorkspaceHeaderProps) {
                           fill
                           quality={100}
                           sizes="(max-width: 640px) 90px, 112px"
-                          className="object-cover object-center contrast-[1.06] saturate-[1.15] scale-[1.02]"
+                          className="object-cover object-center contrast-[1.06] saturate-[1.15] scale-[1.14] translate-y-[1.8%]"
                           referrerPolicy="no-referrer"
                         />
                       </div>
@@ -274,7 +274,7 @@ export function UserWorkspaceHeader({ className }: UserWorkspaceHeaderProps) {
                   <div className="relative shrink-0 group">
                     <div 
                       className={cn(
-                        "w-[90px] h-[90px] sm:w-28 sm:h-28 rounded-2xl overflow-hidden border-2 border-slate-300/80 shadow-md relative bg-white flex items-center justify-center transition-transform hover:scale-[1.02]",
+                        "w-[84px] h-[84px] min-[400px]:w-[90px] min-[400px]:h-[90px] sm:w-28 sm:h-28 rounded-2xl overflow-hidden border-2 border-slate-300/80 shadow-md relative bg-white flex items-center justify-center transition-transform hover:scale-[1.02]",
                         currentPhotoUrl && !photoLoadFailed ? "cursor-pointer" : ""
                       )}
                       onClick={() => {
@@ -304,11 +304,6 @@ export function UserWorkspaceHeader({ className }: UserWorkspaceHeaderProps) {
                               <Maximize2 size={13} />
                             </span>
                           </div>
-                          {isAluno && (
-                            <div className="absolute bottom-0 inset-x-0 bg-black/80 text-[8px] font-bold text-white text-center py-0.5 uppercase tracking-tight student-photo-overlay">
-                              {isPt ? 'Foto da Turma' : 'Class Photo'}
-                            </div>
-                          )}
                         </>
                       ) : (
                         <div className="w-full h-full relative flex flex-col items-center justify-center text-slate-400 p-2 text-center">
@@ -321,9 +316,6 @@ export function UserWorkspaceHeader({ className }: UserWorkspaceHeaderProps) {
                             referrerPolicy="no-referrer"
                           />
                           <div className="absolute inset-0 bg-slate-900/50 flex flex-col items-center justify-center gap-1 p-2 student-photo-overlay">
-                            <span className="text-[9px] font-black text-white uppercase tracking-wider text-center leading-tight drop-shadow">
-                              {isPt ? 'Foto da Turma' : 'Class Photo'}
-                            </span>
                             <span className="text-[8px] font-bold text-slate-200 uppercase tracking-tight text-center leading-tight drop-shadow">
                               {isPt ? 'A ser cadastrada pela coordenação' : 'Awaiting coordination'}
                             </span>
@@ -366,7 +358,7 @@ export function UserWorkspaceHeader({ className }: UserWorkspaceHeaderProps) {
                   {isAluno && (
                     <div
                       aria-hidden="true"
-                      className="relative w-[90px] h-[90px] sm:w-28 sm:h-28 shrink-0 flex items-center justify-center pointer-events-none select-none opacity-100"
+                      className="relative w-[84px] h-[84px] min-[400px]:w-[90px] min-[400px]:h-[90px] sm:w-28 sm:h-28 shrink-0 flex items-center justify-center pointer-events-none select-none opacity-100"
                     >
                       <Image
                         src="/assets/aistudio/imagem_01_2da3aec8.png"
