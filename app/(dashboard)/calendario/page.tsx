@@ -477,7 +477,10 @@ export default function CalendarPage() {
   const localChecklistKey = `agenda_checklist_v1_${profile?.id || 'guest'}`;
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || !isAdmin) {
+      setLocalCheckedMap({});
+      return;
+    }
     try {
       const saved = localStorage.getItem(localChecklistKey);
       if (saved) {
@@ -488,7 +491,7 @@ export default function CalendarPage() {
     } catch {
       setLocalCheckedMap({});
     }
-  }, [localChecklistKey]);
+  }, [localChecklistKey, isAdmin]);
 
   const buildTagSuffix = (
     creatorId: string,
@@ -619,6 +622,7 @@ export default function CalendarPage() {
     if (e) {
       e.stopPropagation();
     }
+    if (!isAdmin) return;
     const currentChecked =
       typeof localCheckedMap[evento.id] === 'boolean'
         ? localCheckedMap[evento.id]
@@ -1049,9 +1053,11 @@ export default function CalendarPage() {
   };
 
   const isEventChecked = (evento: Evento) =>
-    typeof localCheckedMap[evento.id] === 'boolean'
-      ? localCheckedMap[evento.id]
-      : Boolean(evento.concluida);
+    isAdmin
+      ? typeof localCheckedMap[evento.id] === 'boolean'
+        ? localCheckedMap[evento.id]
+        : Boolean(evento.concluida)
+      : false;
 
   const visibleEventos = eventos.filter(e => {
     if (isAluno && e.exibir_aluno === false) {
@@ -1106,6 +1112,7 @@ export default function CalendarPage() {
 
   const filteredEventos = periodicityFilteredEventos
     .filter((e) => {
+      if (!isAdmin) return true;
       const checked = isEventChecked(e);
       if (statusFilter === 'pending') return !checked;
       if (statusFilter === 'completed') return checked;
@@ -1207,34 +1214,38 @@ export default function CalendarPage() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <span className="text-xs font-black uppercase tracking-wider text-slate-700">
-                Checklist de Tarefas
+                {isAdmin ? 'Checklist de Tarefas' : 'Eventos e Rotinas'}
               </span>
               <span className="text-xs font-bold text-slate-500">
-                {completedCount} de {periodicityFilteredEventos.length} concluídas
+                {isAdmin
+                  ? `${completedCount} de ${periodicityFilteredEventos.length} concluídas`
+                  : `${periodicityFilteredEventos.length} ${periodicityFilteredEventos.length === 1 ? 'evento' : 'eventos'}`}
               </span>
             </div>
 
-            <div className="inline-flex items-center gap-1 bg-slate-100 p-1 rounded-lg w-fit">
-              {[
-                { id: 'all', label: 'Todas' },
-                { id: 'pending', label: 'Pendentes' },
-                { id: 'completed', label: 'Concluídas' },
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setStatusFilter(tab.id as 'all' | 'pending' | 'completed')}
-                  className={cn(
-                    'px-2.5 py-1 rounded-md text-xs font-bold transition-colors cursor-pointer',
-                    statusFilter === tab.id
-                      ? 'bg-white text-slate-900 shadow-2xs'
-                      : 'text-slate-500 hover:text-slate-800'
-                  )}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
+            {isAdmin && (
+              <div className="inline-flex items-center gap-1 bg-slate-100 p-1 rounded-lg w-fit">
+                {[
+                  { id: 'all', label: 'Todas' },
+                  { id: 'pending', label: 'Pendentes' },
+                  { id: 'completed', label: 'Concluídas' },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setStatusFilter(tab.id as 'all' | 'pending' | 'completed')}
+                    className={cn(
+                      'px-2.5 py-1 rounded-md text-xs font-bold transition-colors cursor-pointer',
+                      statusFilter === tab.id
+                        ? 'bg-white text-slate-900 shadow-2xs'
+                        : 'text-slate-500 hover:text-slate-800'
+                    )}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -1555,24 +1566,26 @@ export default function CalendarPage() {
                       </div>
                     )}
 
-                    {/* Caixinha do checklist no lado direito */}
-                    <button
-                      type="button"
-                      role="checkbox"
-                      aria-checked={checked}
-                      aria-label={checked ? `Desmarcar ${evento.titulo}` : `Marcar ${evento.titulo} como concluída`}
-                      title={checked ? 'Desmarcar tarefa' : 'Marcar como concluída'}
-                      disabled={togglingId === evento.id}
-                      onClick={(e) => handleToggleChecklist(evento, e)}
-                      className={cn(
-                        'w-7 h-7 sm:w-8 sm:h-8 rounded-lg border-2 flex items-center justify-center transition-all cursor-pointer active:scale-95 shrink-0',
-                        checked
-                          ? 'bg-emerald-600 border-emerald-600 text-white shadow-sm'
-                          : 'bg-white border-slate-300 hover:border-blue-600 text-transparent'
-                      )}
-                    >
-                      <Check size={16} strokeWidth={3} className={checked ? 'opacity-100' : 'opacity-0'} />
-                    </button>
+                    {/* Caixinha do checklist no lado direito (exclusiva do administrador) */}
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        role="checkbox"
+                        aria-checked={checked}
+                        aria-label={checked ? `Desmarcar ${evento.titulo}` : `Marcar ${evento.titulo} como concluída`}
+                        title={checked ? 'Desmarcar tarefa' : 'Marcar como concluída'}
+                        disabled={togglingId === evento.id}
+                        onClick={(e) => handleToggleChecklist(evento, e)}
+                        className={cn(
+                          'w-7 h-7 sm:w-8 sm:h-8 rounded-lg border-2 flex items-center justify-center transition-all cursor-pointer active:scale-95 shrink-0',
+                          checked
+                            ? 'bg-emerald-600 border-emerald-600 text-white shadow-sm'
+                            : 'bg-white border-slate-300 hover:border-blue-600 text-transparent'
+                        )}
+                      >
+                        <Check size={16} strokeWidth={3} className={checked ? 'opacity-100' : 'opacity-0'} />
+                      </button>
+                    )}
                   </div>
                 </div>
               );
@@ -1818,19 +1831,21 @@ export default function CalendarPage() {
                 </div>
 
                 <div className="mt-8 flex flex-wrap gap-3">
-                  <button
-                    type="button"
-                    onClick={() => handleToggleChecklist(viewingEvent)}
-                    className={cn(
-                      "px-4 py-3 rounded-xl text-sm font-bold transition-colors flex items-center gap-2 border cursor-pointer",
-                      isEventChecked(viewingEvent)
-                        ? "bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100"
-                        : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
-                    )}
-                  >
-                    <CheckCircle2 size={16} />
-                    {isEventChecked(viewingEvent) ? 'Concluída' : 'Marcar como Concluída'}
-                  </button>
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => handleToggleChecklist(viewingEvent)}
+                      className={cn(
+                        "px-4 py-3 rounded-xl text-sm font-bold transition-colors flex items-center gap-2 border cursor-pointer",
+                        isEventChecked(viewingEvent)
+                          ? "bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100"
+                          : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+                      )}
+                    >
+                      <CheckCircle2 size={16} />
+                      {isEventChecked(viewingEvent) ? 'Concluída' : 'Marcar como Concluída'}
+                    </button>
+                  )}
                   <button 
                     type="button"
                     onClick={() => setViewingEvent(null)}

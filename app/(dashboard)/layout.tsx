@@ -809,11 +809,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </nav>
           </div>
 
-          <div className={cn("p-4 border-t", isStudentUser ? "border-slate-200 bg-white" : "border-white/5 bg-white/[0.01]")}>
-            <div className="flex items-center gap-3 mb-4 px-2">
+          <div className={cn("border-t", isStudentUser ? "p-3.5 border-slate-200 bg-white" : "p-4 border-white/5 bg-white/[0.01]")}>
+            <div className={cn(
+              "flex items-center px-2",
+              isStudentUser && sidebarOpen ? "flex-col justify-center text-center gap-2 mb-3" : "gap-3 mb-4"
+            )}>
               {profile?.foto_url && profile?.role !== 'admin' ? (
                 <div className={cn(
-                  "w-9 h-9 rounded-xl overflow-hidden border shrink-0 relative transition-transform hover:scale-105",
+                  "overflow-hidden border shrink-0 relative transition-transform hover:scale-105",
+                  isStudentUser && sidebarOpen ? "w-[108px] h-[108px] rounded-2xl shadow-md" : "w-9 h-9 rounded-xl",
                   isStudentUser ? "border-slate-300 bg-white" : "border-white/20 shadow-lg shadow-black/20 bg-slate-800"
                 )}>
                   <Image 
@@ -821,14 +825,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     alt={profile.full_name || 'Usuário'} 
                     fill 
                     unoptimized
-                    className="object-cover" 
-                    sizes="36px"
+                    className="object-cover object-top" 
+                    sizes={isStudentUser && sidebarOpen ? "108px" : "36px"}
                     referrerPolicy="no-referrer"
                   />
                 </div>
               ) : (
                 <div className={cn(
-                  "w-9 h-9 rounded-xl flex items-center justify-center text-xs border shrink-0 transition-transform hover:scale-105",
+                  "flex items-center justify-center border shrink-0 transition-transform hover:scale-105",
+                  isStudentUser && sidebarOpen ? "w-[108px] h-[108px] rounded-2xl text-2xl shadow-sm" : "w-9 h-9 rounded-xl text-xs",
                   isStudentUser
                     ? "bg-white border-black text-black font-bold"
                     : profile?.role === 'admin' 
@@ -838,7 +843,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   {profile?.role === 'admin' ? <ShieldCheck size={16} /> : userInitials}
                 </div>
               )}
-              <div className={cn("flex-1 overflow-hidden transition-opacity", !sidebarOpen && "opacity-0 w-0 invisible")}>
+              <div className={cn(
+                "overflow-hidden transition-opacity",
+                isStudentUser && sidebarOpen ? "w-full text-center" : "flex-1",
+                !sidebarOpen && "opacity-0 w-0 invisible"
+              )}>
                 <p className={cn("text-xs font-bold truncate uppercase tracking-tight", isStudentUser ? "text-black" : "text-white")}>
                   {profile?.posto_graduacao || profile?.nome_guerra ? `${profile.posto_graduacao || ''} ${profile.nome_guerra || profile.full_name}`.trim() : (profile?.full_name || profile?.id.slice(0, 8))}
                 </p>
