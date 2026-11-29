@@ -106,6 +106,7 @@ interface CertificateClickMenuProps {
     asset: CertificateLibraryAsset,
     target: CertificateAssetTarget
   ) => void;
+  onStartInlineEdit?: (target: CertificateSelectableObject) => void;
 }
 
 const FONT_PT_PRESETS = [12, 14, 16, 18, 20, 22, 24, 26, 28, 32, 36, 40, 44, 48, 56, 64, 72];
@@ -173,6 +174,7 @@ export function CertificateClickMenu({
   isEditingIndividualBody,
   libraryAssets = [],
   onApplyLibraryAsset,
+  onStartInlineEdit,
 }: CertificateClickMenuProps) {
   const menuRef = useRef<HTMLDivElement | null>(null);
   const bodyRef = useRef<HTMLTextAreaElement | null>(null);
@@ -212,8 +214,8 @@ export function CertificateClickMenu({
     const el = menuRef.current;
     if (!el || typeof window === 'undefined') return;
     const rect = el.getBoundingClientRect();
-    const menuW = rect.width || 356;
-    const menuH = rect.height || 420;
+    const menuW = rect.width || 456;
+    const menuH = rect.height || 580;
     const pad = 12;
 
     if (hasUserDraggedRef.current) {
@@ -244,7 +246,7 @@ export function CertificateClickMenu({
     const handleWindowPointerMove = (e: PointerEvent) => {
       if (!windowDragRef.current) return;
       const el = menuRef.current;
-      const menuW = el?.getBoundingClientRect().width || 356;
+      const menuW = el?.getBoundingClientRect().width || 456;
       const dx = e.clientX - windowDragRef.current.startClientX;
       const dy = e.clientY - windowDragRef.current.startClientY;
       const nextLeft = Math.max(
@@ -1426,16 +1428,16 @@ export function CertificateClickMenu({
 
           <textarea
             ref={customBoxRef}
-            rows={3}
+            rows={4}
             value={activeCustomBox.texto}
             onChange={(e) =>
               updateCustomBox(activeCustomBox.id, (b) => ({ ...b, texto: e.target.value }))
             }
             placeholder="Digite o texto desta caixa..."
-            className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm leading-relaxed text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
           />
 
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-wrap gap-1.5">
             {[
               { label: 'Aluno', token: '{{ALUNO}}' },
               { label: 'Curso', token: '{{CURSO}}' },
@@ -1454,7 +1456,7 @@ export function CertificateClickMenu({
                       updateCustomBox(activeCustomBox.id, (b) => ({ ...b, texto: nextVal }))
                   )
                 }
-                className="px-1.5 py-0.5 rounded bg-blue-50 hover:bg-blue-100 text-blue-900 text-[9px] font-bold border border-blue-200 cursor-pointer"
+                className="px-2 py-1 rounded bg-blue-50 hover:bg-blue-100 text-blue-900 text-[11px] font-bold border border-blue-200 cursor-pointer"
               >
                 + {p.label}
               </button>
@@ -1708,14 +1710,14 @@ export function CertificateClickMenu({
       return (
         <div className="space-y-2.5">
           <div>
-            <label className="block text-[10px] font-bold text-slate-600 mb-0.5">
+            <label className="block text-[11px] font-bold text-slate-700 mb-1">
               Texto do Título (Enter para quebrar linha)
             </label>
             <textarea
-              rows={2}
+              rows={3}
               value={template.titulo}
               onChange={(e) => setTemplate((prev) => ({ ...prev, titulo: e.target.value }))}
-              className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-900"
+              className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm font-bold text-slate-900 leading-snug"
             />
           </div>
 
@@ -1843,11 +1845,11 @@ export function CertificateClickMenu({
       const bodyBold = template.textoCorpoNegrito ?? false;
       return (
         <div className="space-y-2.5">
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] font-bold text-slate-600">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[11px] font-bold text-slate-700">
               {isEditingIndividualBody ? 'Texto Individual do Aluno' : 'Texto Padrão'}
             </span>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() =>
@@ -1855,10 +1857,10 @@ export function CertificateClickMenu({
                     updateActiveBodyText(nextVal)
                   )
                 }
-                className="px-1.5 py-0.5 rounded bg-white hover:bg-slate-100 border border-slate-200 text-[10px] font-bold text-slate-700 cursor-pointer"
+                className="px-2 py-1 rounded bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-700 cursor-pointer"
                 title="Negrito no trecho"
               >
-                **B**
+                **Negrito**
               </button>
               <button
                 type="button"
@@ -1867,10 +1869,10 @@ export function CertificateClickMenu({
                     updateActiveBodyText(nextVal)
                   )
                 }
-                className="px-1.5 py-0.5 rounded bg-white hover:bg-slate-100 border border-slate-200 text-[10px] italic font-bold text-slate-700 cursor-pointer"
+                className="px-2 py-1 rounded bg-white hover:bg-slate-100 border border-slate-200 text-[11px] italic font-bold text-slate-700 cursor-pointer"
                 title="Itálico no trecho"
               >
-                *I*
+                *Itálico*
               </button>
               <button
                 type="button"
@@ -1879,10 +1881,10 @@ export function CertificateClickMenu({
                     updateActiveBodyText(nextVal)
                   )
                 }
-                className="px-1.5 py-0.5 rounded bg-white hover:bg-slate-100 border border-slate-200 text-[10px] font-bold text-slate-700 cursor-pointer flex items-center gap-0.5"
+                className="px-2 py-1 rounded bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-700 cursor-pointer flex items-center gap-1"
                 title="Quebra de linha"
               >
-                <CornerDownLeft size={10} />
+                <CornerDownLeft size={11} />
                 <span>Linha</span>
               </button>
             </div>
@@ -1890,13 +1892,13 @@ export function CertificateClickMenu({
 
           <textarea
             ref={bodyRef}
-            rows={4}
+            rows={6}
             value={activeBodyTextValue}
             onChange={(e) => updateActiveBodyText(e.target.value)}
-            className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-900"
+            className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm leading-relaxed text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
           />
 
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-wrap gap-1.5">
             {[
               { label: 'Aluno', token: '{{ALUNO}}' },
               { label: 'Curso', token: '{{CURSO}}' },
@@ -1914,7 +1916,7 @@ export function CertificateClickMenu({
                     (nextVal) => updateActiveBodyText(nextVal)
                   )
                 }
-                className="px-1.5 py-0.5 rounded bg-blue-50 hover:bg-blue-100 text-blue-900 text-[9px] font-bold border border-blue-200 cursor-pointer"
+                className="px-2 py-1 rounded bg-blue-50 hover:bg-blue-100 text-blue-900 text-[11px] font-bold border border-blue-200 cursor-pointer"
               >
                 + {p.label}
               </button>
@@ -2422,16 +2424,16 @@ export function CertificateClickMenu({
       return (
         <div className="space-y-2.5">
           <div>
-            <label className="block text-[10px] font-bold text-slate-600 mb-0.5">
+            <label className="block text-[11px] font-bold text-slate-700 mb-1">
               Título do Curso (Verso)
             </label>
             <textarea
-              rows={2}
+              rows={3}
               value={template.versoTituloCurso}
               onChange={(e) =>
                 setTemplate((prev) => ({ ...prev, versoTituloCurso: e.target.value }))
               }
-              className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold"
+              className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm font-bold leading-snug"
             />
           </div>
 
@@ -3295,9 +3297,9 @@ export function CertificateClickMenu({
         position: 'fixed',
         left: `${coords.left}px`,
         top: `${coords.top}px`,
-        width: '356px',
+        width: '456px',
         maxWidth: 'calc(100vw - 24px)',
-        maxHeight: 'min(560px, 86vh)',
+        maxHeight: 'min(700px, 90vh)',
         zIndex: 9999,
       }}
       className="print:hidden rounded-2xl bg-white border border-slate-300 shadow-[0_20px_50px_rgba(15,23,42,0.28)] flex flex-col overflow-hidden"
@@ -3320,18 +3322,18 @@ export function CertificateClickMenu({
         }}
         title="Clique e arraste para posicionar esta janela onde quiser na tela"
         className={cn(
-          'px-3.5 py-2.5 bg-slate-900 text-white flex items-center justify-between gap-2 shrink-0 select-none',
+          'px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2 shrink-0 select-none',
           isDraggingWindow ? 'cursor-grabbing' : 'cursor-grab'
         )}
       >
-        <div className="min-w-0 flex items-center gap-2">
-          <GripHorizontal size={14} className="text-slate-400 shrink-0" />
+        <div className="min-w-0 flex items-center gap-2.5">
+          <GripHorizontal size={16} className="text-slate-400 shrink-0" />
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span className="px-1.5 py-0.2 rounded bg-blue-600 text-[9px] font-black uppercase tracking-wider shrink-0">
+            <div className="flex items-center gap-2">
+              <span className="px-2 py-0.5 rounded bg-blue-600 text-[10px] font-black uppercase tracking-wider shrink-0">
                 {side === 'front' ? 'Frente' : 'Verso'}
               </span>
-              <h4 className="text-xs font-bold truncate">
+              <h4 className="text-sm font-bold truncate">
                 {getTargetLabel(
                   activeTarget,
                   side,
@@ -3339,8 +3341,8 @@ export function CertificateClickMenu({
                 )}
               </h4>
             </div>
-            <p className="text-[9px] text-slate-400 truncate mt-0.5">
-              Arraste aqui para mover • Esq.: editar • Dir.: selecionar
+            <p className="text-[11px] text-slate-300 truncate mt-0.5">
+              Arraste aqui para mover • Escolha abaixo o que fazer no texto
             </p>
           </div>
         </div>
@@ -3348,47 +3350,72 @@ export function CertificateClickMenu({
           type="button"
           data-no-drag="true"
           onClick={onClose}
-          className="p-1 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white cursor-pointer shrink-0"
+          className="p-1.5 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white cursor-pointer shrink-0"
           title="Fechar (ESC)"
         >
-          <X size={14} />
+          <X size={16} />
         </button>
       </div>
 
       {/* Tabs */}
-      <div className="grid grid-cols-2 gap-1 p-1.5 bg-slate-100 border-b border-slate-200 shrink-0">
+      <div className="grid grid-cols-2 gap-1.5 p-2 bg-slate-100 border-b border-slate-200 shrink-0">
         <button
           type="button"
           onClick={() => setMenuTab('props')}
           className={cn(
-            'py-1.5 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all',
+            'py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all',
             menuTab === 'props'
               ? 'bg-white text-blue-900 shadow-2xs border border-slate-200'
               : 'text-slate-600 hover:text-slate-900'
           )}
         >
-          <SlidersHorizontal size={12} />
+          <SlidersHorizontal size={13} />
           <span>Propriedades</span>
         </button>
         <button
           type="button"
           onClick={() => setMenuTab('items')}
           className={cn(
-            'py-1.5 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all',
+            'py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all',
             menuTab === 'items'
               ? 'bg-white text-blue-900 shadow-2xs border border-slate-200'
               : 'text-slate-600 hover:text-slate-900'
           )}
         >
-          <Sparkles size={12} />
+          <Sparkles size={13} />
           <span>Inserir / Remover</span>
         </button>
       </div>
 
       {/* Scrollable Body */}
-      <div className="p-3 overflow-y-auto custom-scrollbar flex-1 bg-slate-50/70">
+      <div className="p-4 overflow-y-auto custom-scrollbar flex-1 bg-slate-50/70">
         {menuTab === 'props' ? (
-          renderPropertiesBody()
+          <div className="space-y-3">
+            {onStartInlineEdit &&
+              !clickContext.clickedEmptyArea &&
+              (activeTarget === 'titulo' ||
+                activeTarget === 'texto' ||
+                activeTarget === 'data' ||
+                activeTarget === 'assinaturaPrincipal' ||
+                activeTarget === 'segundaAssinatura' ||
+                activeTarget === 'versoTitulo' ||
+                activeTarget === 'versoTabela' ||
+                activeTarget.startsWith('caixaTexto:')) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onStartInlineEdit(activeTarget);
+                    onClose();
+                  }}
+                  className="w-full py-2.5 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-xs cursor-pointer transition-colors"
+                  title="Posicionar o cursor diretamente no certificado para digitar e selecionar texto com teclado e mouse"
+                >
+                  <Pencil size={14} />
+                  <span>Digitar direto no certificado</span>
+                </button>
+              )}
+            {renderPropertiesBody()}
+          </div>
         ) : (
           <div className="space-y-3">
             {/* Primary Actions: Insert Free Text Box OR Extra Image Right Here */}
@@ -3642,7 +3669,7 @@ export function CertificateClickMenu({
       </div>
 
       {/* Footer quick status */}
-      <div className="px-3 py-1.5 bg-white border-t border-slate-200 flex items-center justify-between text-[10px] text-slate-500 shrink-0">
+      <div className="px-4 py-2.5 bg-white border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-500 shrink-0">
         <span>
           Posição: X {clickContext.relX}px • Y {clickContext.relY}px
         </span>
@@ -3654,7 +3681,7 @@ export function CertificateClickMenu({
           }}
           className="font-bold text-blue-800 hover:text-blue-950 flex items-center gap-1 cursor-pointer"
         >
-          <Check size={11} />
+          <Check size={12} />
           <span>Concluir</span>
         </button>
       </div>

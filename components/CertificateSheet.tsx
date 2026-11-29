@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Bold, Check, Italic, Type } from 'lucide-react';
+import { Bold, Check, Italic, SlidersHorizontal, Type } from 'lucide-react';
 import {
   getCachedTransparentFrameSrc,
   makeFrameCenterTransparent,
@@ -1562,7 +1562,7 @@ export function CertificateSheet({
       clickMenuDelayTimerRef.current = setTimeout(() => {
         clickMenuDelayTimerRef.current = null;
         onOpenClickMenu(menuCtx);
-      }, 210);
+      }, 260);
     } else {
       onOpenClickMenu(menuCtx);
     }
@@ -1942,135 +1942,210 @@ export function CertificateSheet({
       onUpdate: (next: string) => void;
       allowStudentToken?: boolean;
     }
-  ) => (
-    <div
-      data-html2canvas-ignore="true"
-      onMouseDown={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-      }}
-      onClick={(e) => e.stopPropagation()}
-      style={{
-        position: 'absolute',
-        bottom: 'calc(100% + 8px)',
-        left: '50%',
-        transform: 'translateX(-50%)',
-        zIndex: 120,
-        display: 'flex',
-        alignItems: 'center',
-        gap: '4px',
-        padding: '4px 8px',
-        borderRadius: '8px',
-        backgroundColor: '#0f172a',
-        color: '#ffffff',
-        fontFamily: '"Segoe UI", system-ui, sans-serif',
-        fontSize: '11px',
-        fontWeight: 600,
-        whiteSpace: 'nowrap',
-        boxShadow: '0 8px 24px rgba(15, 23, 42, 0.28)',
-        pointerEvents: 'auto',
-      }}
-    >
-      <span style={{ color: '#93c5fd', fontWeight: 700, marginRight: '4px' }}>
-        {label}
-      </span>
-      {richTextOpts && (
-        <>
-          <button
-            type="button"
-            title="Negrito (Ctrl+B)"
-            onClick={() =>
-              applyInlineTextareaFormat('**', richTextOpts.currentValue, richTextOpts.onUpdate)
-            }
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: '22px',
-              height: '22px',
-              borderRadius: '5px',
-              backgroundColor: 'rgba(255,255,255,0.12)',
-              color: '#ffffff',
-              border: 'none',
-              cursor: 'pointer',
-            }}
-          >
-            <Bold size={12} />
-          </button>
-          <button
-            type="button"
-            title="Itálico (Ctrl+I)"
-            onClick={() =>
-              applyInlineTextareaFormat('*', richTextOpts.currentValue, richTextOpts.onUpdate)
-            }
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: '22px',
-              height: '22px',
-              borderRadius: '5px',
-              backgroundColor: 'rgba(255,255,255,0.12)',
-              color: '#ffffff',
-              border: 'none',
-              cursor: 'pointer',
-            }}
-          >
-            <Italic size={12} />
-          </button>
-          {richTextOpts.allowStudentToken && (
+  ) => {
+    const currentInlineTarget: CertificateSelectableObject | null = !inlineEdit
+      ? null
+      : inlineEdit.kind === 'titulo'
+        ? 'titulo'
+        : inlineEdit.kind === 'texto'
+          ? 'texto'
+          : inlineEdit.kind === 'data'
+            ? 'data'
+            : inlineEdit.kind === 'assinaturaPrincipal'
+              ? 'assinaturaPrincipal'
+              : inlineEdit.kind === 'segundaAssinatura'
+                ? 'segundaAssinatura'
+                : inlineEdit.kind === 'versoTitulo'
+                  ? 'versoTitulo'
+                  : inlineEdit.kind === 'versoTableCell'
+                    ? 'versoTabela'
+                    : inlineEdit.kind === 'customBox'
+                      ? (`caixaTexto:${inlineEdit.boxId}` as CertificateSelectableObject)
+                      : null;
+
+    return (
+      <div
+        data-html2canvas-ignore="true"
+        onMouseDown={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+        }}
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          position: 'absolute',
+          bottom: 'calc(100% + 10px)',
+          left: '50%',
+          transform: 'translateX(-50%)',
+          zIndex: 120,
+          display: 'flex',
+          alignItems: 'center',
+          gap: '6px',
+          padding: '7px 12px',
+          borderRadius: '10px',
+          backgroundColor: '#0f172a',
+          color: '#ffffff',
+          fontFamily: '"Segoe UI", system-ui, sans-serif',
+          fontSize: '12px',
+          fontWeight: 600,
+          whiteSpace: 'nowrap',
+          boxShadow: '0 12px 30px rgba(15, 23, 42, 0.34)',
+          border: '1px solid rgba(148, 163, 184, 0.25)',
+          pointerEvents: 'auto',
+        }}
+      >
+        <span style={{ color: '#93c5fd', fontWeight: 700, marginRight: '4px', fontSize: '12px' }}>
+          {label}
+        </span>
+        {richTextOpts && (
+          <>
             <button
               type="button"
-              title="Inserir nome do aluno ({{ALUNO}})"
+              title="Negrito (Ctrl+B)"
               onClick={() =>
-                insertInlineToken('{{ALUNO}}', richTextOpts.currentValue, richTextOpts.onUpdate)
+                applyInlineTextareaFormat('**', richTextOpts.currentValue, richTextOpts.onUpdate)
               }
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '3px',
-                padding: '2px 6px',
-                height: '22px',
-                borderRadius: '5px',
-                backgroundColor: 'rgba(59, 130, 246, 0.25)',
-                color: '#bfdbfe',
-                border: '1px solid rgba(96, 165, 250, 0.35)',
-                fontSize: '10px',
+                justifyContent: 'center',
+                gap: '4px',
+                padding: '0 9px',
+                height: '28px',
+                borderRadius: '6px',
+                backgroundColor: 'rgba(255,255,255,0.14)',
+                color: '#ffffff',
+                border: '1px solid rgba(255,255,255,0.12)',
+                fontSize: '11px',
                 fontWeight: 700,
                 cursor: 'pointer',
               }}
             >
-              <Type size={10} />
-              <span>+ Aluno</span>
+              <Bold size={13} />
+              <span>Negrito</span>
             </button>
-          )}
-        </>
-      )}
-      <button
-        type="button"
-        title="Concluir edição (Esc)"
-        onClick={() => closeInlineEdit(false)}
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '3px',
-          padding: '2px 7px',
-          height: '22px',
-          borderRadius: '5px',
-          backgroundColor: '#10b981',
-          color: '#ffffff',
-          border: 'none',
-          fontSize: '10px',
-          fontWeight: 700,
-          cursor: 'pointer',
-          marginLeft: '2px',
-        }}
-      >
-        <Check size={11} />
-        <span>Concluir</span>
-      </button>
-    </div>
-  );
+            <button
+              type="button"
+              title="Itálico (Ctrl+I)"
+              onClick={() =>
+                applyInlineTextareaFormat('*', richTextOpts.currentValue, richTextOpts.onUpdate)
+              }
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '4px',
+                padding: '0 9px',
+                height: '28px',
+                borderRadius: '6px',
+                backgroundColor: 'rgba(255,255,255,0.14)',
+                color: '#ffffff',
+                border: '1px solid rgba(255,255,255,0.12)',
+                fontSize: '11px',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              <Italic size={13} />
+              <span>Itálico</span>
+            </button>
+            {richTextOpts.allowStudentToken && (
+              <button
+                type="button"
+                title="Inserir nome do aluno ({{ALUNO}})"
+                onClick={() =>
+                  insertInlineToken('{{ALUNO}}', richTextOpts.currentValue, richTextOpts.onUpdate)
+                }
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  padding: '0 9px',
+                  height: '28px',
+                  borderRadius: '6px',
+                  backgroundColor: 'rgba(59, 130, 246, 0.28)',
+                  color: '#dbeafe',
+                  border: '1px solid rgba(96, 165, 250, 0.45)',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                <Type size={12} />
+                <span>+ Aluno</span>
+              </button>
+            )}
+          </>
+        )}
+        {onOpenClickMenu && currentInlineTarget && (
+          <button
+            type="button"
+            title="Abrir caixa de opções de formatação do texto"
+            onClick={() => {
+              const rect = inlineWrapperRef.current?.getBoundingClientRect();
+              const clientX = rect
+                ? Math.round(rect.left + rect.width / 2)
+                : Math.round(window.innerWidth / 2);
+              const clientY = rect
+                ? Math.round(rect.bottom + 8)
+                : Math.round(window.innerHeight / 2);
+              const { relX, relY } = getSheetRelativeCoords(clientX, clientY);
+              const targetToOpen = currentInlineTarget;
+              closeInlineEdit(false);
+              onOpenClickMenu({
+                clientX,
+                clientY,
+                side,
+                relX,
+                relY,
+                targetObject: targetToOpen,
+                clickedEmptyArea: false,
+              });
+            }}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
+              padding: '0 10px',
+              height: '28px',
+              borderRadius: '6px',
+              backgroundColor: 'rgba(255,255,255,0.16)',
+              color: '#f8fafc',
+              border: '1px solid rgba(255,255,255,0.2)',
+              fontSize: '11px',
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            <SlidersHorizontal size={12} />
+            <span>Opções</span>
+          </button>
+        )}
+        <button
+          type="button"
+          title="Concluir edição (Esc)"
+          onClick={() => closeInlineEdit(false)}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '4px',
+            padding: '0 11px',
+            height: '28px',
+            borderRadius: '6px',
+            backgroundColor: '#10b981',
+            color: '#ffffff',
+            border: 'none',
+            fontSize: '11px',
+            fontWeight: 700,
+            cursor: 'pointer',
+            marginLeft: '2px',
+          }}
+        >
+          <Check size={13} />
+          <span>Concluir</span>
+        </button>
+      </div>
+    );
+  };
 
   const renderCustomTextBoxesForSide = (sheetSide: 'front' | 'back') => {
     const boxes = (template.caixasTextoExtra || []).filter((b) => b.lado === sheetSide);

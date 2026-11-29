@@ -33,6 +33,7 @@ import {
   FolderOpen,
   FilePlus,
   Crosshair,
+  Type,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase/client';
@@ -167,6 +168,11 @@ export default function CertificadosPage() {
   const [previewMode, setPreviewMode] = useState<'both' | 'front' | 'back'>('both');
   const [manualZoom, setManualZoom] = useState<number>(100);
   const [dragMoveEnabled, setDragMoveEnabled] = useState<boolean>(false);
+  const [inlineTextEditMode, setInlineTextEditMode] = useState<boolean>(false);
+  const [inlineEditRequest, setInlineEditRequest] = useState<{
+    target: CertificateSelectableObject;
+    nonce: number;
+  } | null>(null);
   const [fullscreenPreview, setFullscreenPreview] = useState<boolean>(false);
   const [fullscreenLayout, setFullscreenLayout] = useState<'stacked' | 'sideBySide'>('stacked');
   const [fullscreenZoom, setFullscreenZoom] = useState<number>(100);
@@ -359,6 +365,16 @@ export default function CertificadosPage() {
       handleSelectObjectOnSheet(obj);
     },
     [handleSelectObjectOnSheet]
+  );
+
+  const handleStartInlineEditFromMenu = useCallback(
+    (target: CertificateSelectableObject) => {
+      setClickMenuContext(null);
+      setDragMoveEnabled(false);
+      setSelectedObject(target);
+      setInlineEditRequest({ target, nonce: Date.now() });
+    },
+    []
   );
 
   const {
@@ -1635,6 +1651,18 @@ export default function CertificadosPage() {
       return { ...prev, disciplinas: next };
     });
   };
+
+  const handleManualEditBackDisciplines = useCallback(
+    (nextRows: CertificateDisciplineRow[]) => {
+      setUseTurmaStudentGrades(false);
+      setTemplate((prev) => ({
+        ...prev,
+        agruparPorModulos: false,
+        disciplinas: nextRows,
+      }));
+    },
+    []
+  );
 
   // Image file upload helper
   const handleImageUpload = (
@@ -4142,7 +4170,13 @@ export default function CertificadosPage() {
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setDragMoveEnabled((v) => !v)}
+                    onClick={() => {
+                      setDragMoveEnabled((v) => {
+                        const next = !v;
+                        if (next) setInlineTextEditMode(false);
+                        return next;
+                      });
+                    }}
                     className={cn(
                       'px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 border whitespace-nowrap',
                       dragMoveEnabled
@@ -4153,6 +4187,32 @@ export default function CertificadosPage() {
                   >
                     <Move size={13} />
                     <span>{dragMoveEnabled ? 'Guias Visíveis' : 'Mover na Folha'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInlineTextEditMode((v) => {
+                        const next = !v;
+                        if (next) {
+                          setDragMoveEnabled(false);
+                          setClickMenuContext(null);
+                        }
+                        return next;
+                      });
+                    }}
+                    className={cn(
+                      'px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 border whitespace-nowrap',
+                      inlineTextEditMode
+                        ? 'bg-emerald-600 text-white border-emerald-700 shadow-xs'
+                        : 'bg-white text-emerald-800 border-emerald-200 hover:bg-emerald-50'
+                    )}
+                    title="Clique diretamente em qualquer texto do certificado para digitar e editar com o teclado e o mouse"
+                  >
+                    <Type size={13} />
+                    <span>
+                      {inlineTextEditMode ? 'Digitando na Folha' : 'Digitar no Certificado'}
+                    </span>
                   </button>
 
                   <button
@@ -4311,6 +4371,22 @@ export default function CertificadosPage() {
             </div>
           )}
 
+          {inlineTextEditMode && (
+            <div className="px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-950 flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5">
+                <Type size={13} className="shrink-0 text-emerald-700" />
+                Modo Digitar no Certificado ativo: clique com o mouse em qualquer texto (Título, Corpo, Data, Assinaturas, Caixas ou Tabela do Verso) para digitar com o teclado. Use Esc ou clique fora para confirmar.
+              </span>
+              <button
+                type="button"
+                onClick={() => setInlineTextEditMode(false)}
+                className="px-2 py-0.5 rounded bg-white border border-emerald-300 text-[10px] font-bold text-emerald-800 hover:bg-emerald-100 cursor-pointer shrink-0"
+              >
+                Concluir
+              </button>
+            </div>
+          )}
+
           {placingTextBoxId && (
             <div className="px-3 py-2 rounded-xl bg-amber-50 border border-amber-300 text-[11px] font-semibold text-amber-950 flex items-center justify-between gap-2">
               <span className="flex items-center gap-1.5">
@@ -4351,11 +4427,14 @@ export default function CertificadosPage() {
                   side="front"
                   scale={effectiveScale}
                   interactiveDrag={dragMoveEnabled}
+                  textEditMode={inlineTextEditMode}
                   selectedObject={selectedObject}
                   onSelectObject={handleSelectObjectOnSheet}
                   onOpenClickMenu={setClickMenuContext}
+                  onCloseClickMenu={() => setClickMenuContext(null)}
                   onRightClickSelectObject={handleRightClickSelectObject}
                   onUpdateTemplate={setTemplate}
+                  inlineEditRequest={inlineEditRequest}
                   placingTextBoxId={placingTextBoxId}
                   onPlaceTextBoxAt={handlePlaceTextBoxAt}
                 />
@@ -4373,11 +4452,15 @@ export default function CertificadosPage() {
                   side="back"
                   scale={effectiveScale}
                   interactiveDrag={dragMoveEnabled}
+                  textEditMode={inlineTextEditMode}
                   selectedObject={selectedObject}
                   onSelectObject={handleSelectObjectOnSheet}
                   onOpenClickMenu={setClickMenuContext}
+                  onCloseClickMenu={() => setClickMenuContext(null)}
                   onRightClickSelectObject={handleRightClickSelectObject}
                   onUpdateTemplate={setTemplate}
+                  onManualEditBackDisciplines={handleManualEditBackDisciplines}
+                  inlineEditRequest={inlineEditRequest}
                   placingTextBoxId={placingTextBoxId}
                   onPlaceTextBoxAt={handlePlaceTextBoxAt}
                 />
@@ -4726,6 +4809,7 @@ export default function CertificadosPage() {
           setTemplate={setTemplate}
           onClose={() => setClickMenuContext(null)}
           onSelectObject={handleSelectObjectOnSheet}
+          onStartInlineEdit={handleStartInlineEditFromMenu}
           onInsertCustomTextBoxAt={handleInsertCustomTextBoxAt}
           onInsertCustomImageBoxAt={handleInsertCustomImageBoxAt}
           activeBodyTextValue={activeBodyTextValue}
