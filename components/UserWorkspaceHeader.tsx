@@ -251,11 +251,11 @@ export function UserWorkspaceHeader({ className }: UserWorkspaceHeaderProps) {
                     {isPt ? 'Carteira Digital do Aluno' : 'Digital Student ID Card'}
                   </h2>
                 )}
-                <div className="flex flex-nowrap items-center justify-center sm:justify-start gap-2 sm:gap-5 w-full sm:w-auto max-w-full">
+                <div className="flex flex-nowrap items-center justify-center sm:justify-start gap-2.5 sm:gap-5 w-full sm:w-auto max-w-full">
                   {isAluno && (
                     <div
                       aria-hidden="true"
-                      className="lg:hidden relative w-[76px] h-[76px] sm:w-28 sm:h-28 shrink-0 flex items-center justify-center rounded-full border-0 bg-white overflow-hidden pointer-events-none select-none shadow-[0_8px_18px_-3px_rgba(0,0,0,0.32),0_3px_8px_-2px_rgba(0,0,0,0.2)]"
+                      className="lg:hidden relative w-[90px] h-[90px] sm:w-28 sm:h-28 shrink-0 flex items-center justify-center rounded-full border-0 bg-white overflow-hidden pointer-events-none select-none shadow-[0_8px_18px_-3px_rgba(0,0,0,0.32),0_3px_8px_-2px_rgba(0,0,0,0.2)]"
                     >
                       <div className="relative w-full h-full">
                         <Image
@@ -263,7 +263,7 @@ export function UserWorkspaceHeader({ className }: UserWorkspaceHeaderProps) {
                           alt="Logo MANBrSTP"
                           fill
                           quality={100}
-                          sizes="(max-width: 640px) 76px, 112px"
+                          sizes="(max-width: 640px) 90px, 112px"
                           className="object-cover grayscale contrast-[1.2] brightness-[1.03] scale-[1.06] translate-y-[2.2%]"
                           referrerPolicy="no-referrer"
                         />
@@ -277,7 +277,7 @@ export function UserWorkspaceHeader({ className }: UserWorkspaceHeaderProps) {
                   <div className="relative shrink-0 group">
                     <div 
                       className={cn(
-                        "w-24 h-32 sm:w-28 sm:h-36 rounded-2xl overflow-hidden border-2 border-slate-300/80 shadow-md relative bg-white flex items-center justify-center transition-transform hover:scale-[1.02]",
+                        "w-[90px] h-[90px] sm:w-28 sm:h-28 rounded-2xl overflow-hidden border-2 border-slate-300/80 shadow-md relative bg-white flex items-center justify-center transition-transform hover:scale-[1.02]",
                         currentPhotoUrl && !photoLoadFailed ? "cursor-pointer" : ""
                       )}
                       onClick={() => {
@@ -294,8 +294,8 @@ export function UserWorkspaceHeader({ className }: UserWorkspaceHeaderProps) {
                             alt={displayName}
                             fill
                             unoptimized
-                            className="object-cover"
-                            sizes="112px"
+                            className="object-cover object-top"
+                            sizes="(max-width: 640px) 90px, 112px"
                             referrerPolicy="no-referrer"
                             onError={() => {
                               console.warn('Erro ao carregar imagem do aluno, aplicando fallback visual');
@@ -319,8 +319,8 @@ export function UserWorkspaceHeader({ className }: UserWorkspaceHeaderProps) {
                             src={defaultAvatar}
                             alt={displayName}
                             fill
-                            className="object-cover opacity-60"
-                            sizes="112px"
+                            className="object-cover object-top opacity-60"
+                            sizes="(max-width: 640px) 90px, 112px"
                             referrerPolicy="no-referrer"
                           />
                           <div className="absolute inset-0 bg-slate-900/50 flex flex-col items-center justify-center gap-1 p-2 student-photo-overlay">
@@ -369,14 +369,15 @@ export function UserWorkspaceHeader({ className }: UserWorkspaceHeaderProps) {
                   {isAluno && (
                     <div
                       aria-hidden="true"
-                      className="relative w-[76px] h-[76px] sm:w-32 sm:h-32 xl:w-44 xl:h-44 shrink-0 flex items-center justify-center pointer-events-none select-none opacity-20 mix-blend-multiply"
+                      className="relative w-[90px] h-[90px] sm:w-28 sm:h-28 shrink-0 flex items-center justify-center pointer-events-none select-none opacity-100"
                     >
                       <Image
                         src="/assets/aistudio/imagem_01_2da3aec8.png"
                         alt="Guarda Costeira de São Tomé e Príncipe"
                         fill
-                        sizes="(max-width: 640px) 76px, 176px"
-                        className="object-contain object-center"
+                        quality={100}
+                        sizes="(max-width: 640px) 90px, 112px"
+                        className="object-contain object-center contrast-[1.1] saturate-[1.4] brightness-[1.02]"
                         referrerPolicy="no-referrer"
                       />
                     </div>
