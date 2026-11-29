@@ -255,22 +255,19 @@ export function UserWorkspaceHeader({ className }: UserWorkspaceHeaderProps) {
                   {isAluno && (
                     <div
                       aria-hidden="true"
-                      className="lg:hidden relative w-[90px] h-[90px] sm:w-28 sm:h-28 shrink-0 flex items-center justify-center rounded-full border-0 bg-white overflow-hidden pointer-events-none select-none shadow-[0_8px_18px_-3px_rgba(0,0,0,0.32),0_3px_8px_-2px_rgba(0,0,0,0.2)]"
+                      className="lg:hidden relative w-[90px] h-[90px] sm:w-28 sm:h-28 shrink-0 flex items-center justify-center rounded-full border-0 bg-white overflow-hidden pointer-events-none select-none shadow-[0_8px_18px_-3px_rgba(0,0,0,0.28),0_3px_8px_-2px_rgba(0,0,0,0.18)]"
                     >
                       <div className="relative w-full h-full">
                         <Image
-                          src="/assets/aistudio/CARIMBO_DA_MAN__89493689.png"
+                          src="/assets/aistudio/WhatsApp_Image_2026-02-11_at_22.02.18_8edf921e.jpeg"
                           alt="Logo MANBrSTP"
                           fill
                           quality={100}
                           sizes="(max-width: 640px) 90px, 112px"
-                          className="object-cover grayscale contrast-[1.2] brightness-[1.03] scale-[1.06] translate-y-[2.2%]"
+                          className="object-cover object-center contrast-[1.06] saturate-[1.15] scale-[1.02]"
                           referrerPolicy="no-referrer"
                         />
                       </div>
-                      <div
-                        className="pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(circle_at_30%_22%,rgba(255,255,255,0.42)_0%,rgba(255,255,255,0)_52%,rgba(0,0,0,0.2)_100%)] shadow-[inset_0_3px_8px_rgba(255,255,255,0.72),inset_0_-6px_14px_rgba(0,0,0,0.25)]"
-                      />
                     </div>
                   )}
 
