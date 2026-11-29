@@ -1,11 +1,13 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Bold, Check, Italic, Type } from 'lucide-react';
 import {
   getCachedTransparentFrameSrc,
   makeFrameCenterTransparent,
 } from '@/lib/certificateImageUtils';
 import {
+  CertificateDisciplineRow,
   CertificateLayerKey,
   CertificateSelectableObject,
   CertificateStudentContext,
@@ -87,13 +89,17 @@ interface CertificateSheetProps {
   elementId?: string;
   scale?: number;
   interactiveDrag?: boolean;
+  textEditMode?: boolean;
   selectedObject?: CertificateSelectableObject | null;
   onSelectObject?: (obj: CertificateSelectableObject) => void;
   onOpenClickMenu?: (ctx: CertificateSheetClickContext) => void;
+  onCloseClickMenu?: () => void;
   onRightClickSelectObject?: (obj: CertificateSelectableObject) => void;
   onUpdateTemplate?: (
     updater: (prev: CertificateTemplateConfig) => CertificateTemplateConfig
   ) => void;
+  onManualEditBackDisciplines?: (nextRows: CertificateDisciplineRow[]) => void;
+  inlineEditRequest?: { target: CertificateSelectableObject; nonce: number } | null;
   placingTextBoxId?: string | null;
   onPlaceTextBoxAt?: (
     boxId: string,
@@ -102,6 +108,28 @@ interface CertificateSheetProps {
     y: number
   ) => void;
 }
+
+type VersoTableCellKey =
+  | 'colDisciplina'
+  | 'colCargaHoraria'
+  | 'colNota'
+  | 'labelCargaTotal'
+  | 'labelMediaFinal'
+  | 'totalHorasManual'
+  | 'mediaFinalManual'
+  | `row:${number}:nome`
+  | `row:${number}:carga_horaria`
+  | `row:${number}:nota`;
+
+type InlineEditState =
+  | { kind: 'titulo' }
+  | { kind: 'texto' }
+  | { kind: 'data' }
+  | { kind: 'assinaturaPrincipal'; focusField?: 'nome' | 'posto' | 'cargo' }
+  | { kind: 'segundaAssinatura'; focusField?: 'nome' | 'posto' | 'cargo' }
+  | { kind: 'versoTitulo' }
+  | { kind: 'customBox'; boxId: string }
+  | { kind: 'versoTableCell'; cell: VersoTableCellKey };
 
 function MarinhaBrasilCrest({
   customUrl,
@@ -410,11 +438,15 @@ export function CertificateSheet({
   elementId,
   scale = 1,
   interactiveDrag = false,
+  textEditMode = false,
   selectedObject = null,
   onSelectObject,
   onOpenClickMenu,
+  onCloseClickMenu,
   onRightClickSelectObject,
   onUpdateTemplate,
+  onManualEditBackDisciplines,
+  inlineEditRequest = null,
   placingTextBoxId = null,
   onPlaceTextBoxAt,
 }: CertificateSheetProps) {
@@ -423,7 +455,19 @@ export function CertificateSheet({
   const sliderGuideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const suppressNextClickRef = useRef(false);
   const suppressClickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clickMenuDelayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const justClosedInlineEditRef = useRef(false);
+  const justClosedInlineTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prevOffsetsOnlySigRef = useRef<string | null>(null);
+
+  const inlineWrapperRef = useRef<HTMLDivElement | null>(null);
+  const inlineTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const inlineInputRef = useRef<HTMLInputElement | null>(null);
+  const sigPostoInputRef = useRef<HTMLInputElement | null>(null);
+  const sigCargoInputRef = useRef<HTMLInputElement | null>(null);
+
+  const [inlineEdit, setInlineEdit] = useState<InlineEditState | null>(null);
+  const [dataDraft, setDataDraft] = useState<string>('');
 
   const dragRef = useRef<{
     element: DraggableCertificateElement;
@@ -858,8 +902,252 @@ export function CertificateSheet({
       if (suppressClickTimerRef.current) {
         clearTimeout(suppressClickTimerRef.current);
       }
+      if (clickMenuDelayTimerRef.current) {
+        clearTimeout(clickMenuDelayTimerRef.current);
+      }
+      if (justClosedInlineTimerRef.current) {
+        clearTimeout(justClosedInlineTimerRef.current);
+      }
     };
   }, []);
+
+  const closeInlineEdit = useCallback((markJustClosed = false) => {
+    setInlineEdit(null);
+    if (markJustClosed) {
+      justClosedInlineEditRef.current = true;
+      if (justClosedInlineTimerRef.current) {
+        clearTimeout(justClosedInlineTimerRef.current);
+      }
+      justClosedInlineTimerRef.current = setTimeout(() => {
+        justClosedInlineEditRef.current = false;
+        justClosedInlineTimerRef.current = null;
+      }, 180);
+    }
+  }, []);
+
+  const autoResizeTextarea = useCallback((el: HTMLTextAreaElement | null) => {
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.max(24, el.scrollHeight)}px`;
+  }, []);
+
+  const commitDataDraftToTemplate = useCallback(
+    (rawVal: string) => {
+      if (!onUpdateTemplate) return;
+      const clean = rawVal.replace(/\.+$/, '');
+      const commaIdx = clean.indexOf(',');
+      if (commaIdx !== -1) {
+        const localPart = clean.slice(0, commaIdx).trim();
+        const datePart = clean.slice(commaIdx + 1).trim();
+        onUpdateTemplate((prev) => ({
+          ...prev,
+          localEmissao: localPart,
+          dataEmissaoExtenso: datePart,
+        }));
+      } else {
+        onUpdateTemplate((prev) => ({
+          ...prev,
+          localEmissao: '',
+          dataEmissaoExtenso: clean.trim(),
+        }));
+      }
+    },
+    [onUpdateTemplate]
+  );
+
+  const startInlineEdit = useCallback(
+    (next: InlineEditState) => {
+      if (!isInteractiveSheet || !onUpdateTemplate) return;
+      if (clickMenuDelayTimerRef.current) {
+        clearTimeout(clickMenuDelayTimerRef.current);
+        clickMenuDelayTimerRef.current = null;
+      }
+      onCloseClickMenu?.();
+      setActiveDrag(null);
+      setActiveCustomBoxDragId(null);
+      dragRef.current = null;
+      customBoxDragRef.current = null;
+      setAlignmentGuides({ horizontal: [], vertical: [] });
+
+      if (next.kind === 'titulo') onSelectObject?.('titulo');
+      else if (next.kind === 'texto') onSelectObject?.('texto');
+      else if (next.kind === 'data') {
+        onSelectObject?.('data');
+        const localTrim = (template.localEmissao || '').trim();
+        const dataTrim = (template.dataEmissaoExtenso || '').trim();
+        setDataDraft(
+          localTrim && dataTrim ? `${localTrim}, ${dataTrim}` : localTrim || dataTrim || ''
+        );
+      } else if (next.kind === 'assinaturaPrincipal') onSelectObject?.('assinaturaPrincipal');
+      else if (next.kind === 'segundaAssinatura') onSelectObject?.('segundaAssinatura');
+      else if (next.kind === 'versoTitulo') onSelectObject?.('versoTitulo');
+      else if (next.kind === 'versoTableCell') onSelectObject?.('versoTabela');
+      else if (next.kind === 'customBox') onSelectObject?.(`caixaTexto:${next.boxId}`);
+
+      setInlineEdit(next);
+    },
+    [
+      isInteractiveSheet,
+      onUpdateTemplate,
+      onCloseClickMenu,
+      onSelectObject,
+      template.localEmissao,
+      template.dataEmissaoExtenso,
+    ]
+  );
+
+  useEffect(() => {
+    if (!inlineEdit) return;
+    const handleOutsideMouseDown = (e: MouseEvent) => {
+      const target = e.target as Node | null;
+      if (inlineWrapperRef.current && target && inlineWrapperRef.current.contains(target)) {
+        return;
+      }
+      closeInlineEdit(true);
+    };
+    document.addEventListener('mousedown', handleOutsideMouseDown, true);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideMouseDown, true);
+    };
+  }, [inlineEdit, closeInlineEdit]);
+
+  const inlineEditKey = inlineEdit
+    ? inlineEdit.kind === 'customBox'
+      ? `customBox:${inlineEdit.boxId}`
+      : inlineEdit.kind === 'versoTableCell'
+        ? `versoTableCell:${inlineEdit.cell}`
+        : `${inlineEdit.kind}:${'focusField' in inlineEdit ? inlineEdit.focusField || 'nome' : ''}`
+    : '';
+
+  useEffect(() => {
+    if (!inlineEdit) return;
+    const raf = requestAnimationFrame(() => {
+      if (
+        (inlineEdit.kind === 'assinaturaPrincipal' || inlineEdit.kind === 'segundaAssinatura') &&
+        inlineEdit.focusField === 'posto' &&
+        sigPostoInputRef.current
+      ) {
+        sigPostoInputRef.current.focus();
+        return;
+      }
+      if (
+        (inlineEdit.kind === 'assinaturaPrincipal' || inlineEdit.kind === 'segundaAssinatura') &&
+        inlineEdit.focusField === 'cargo' &&
+        sigCargoInputRef.current
+      ) {
+        sigCargoInputRef.current.focus();
+        return;
+      }
+      if (inlineTextareaRef.current) {
+        autoResizeTextarea(inlineTextareaRef.current);
+        inlineTextareaRef.current.focus();
+      } else if (inlineInputRef.current) {
+        inlineInputRef.current.focus();
+      }
+    });
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inlineEditKey]);
+
+  useEffect(() => {
+    if (!inlineEditRequest || !isInteractiveSheet) return;
+    const target = inlineEditRequest.target;
+    if (side === 'front') {
+      if (target === 'titulo') startInlineEdit({ kind: 'titulo' });
+      else if (target === 'texto') startInlineEdit({ kind: 'texto' });
+      else if (target === 'data') startInlineEdit({ kind: 'data' });
+      else if (target === 'assinaturaPrincipal') startInlineEdit({ kind: 'assinaturaPrincipal' });
+      else if (target === 'segundaAssinatura') startInlineEdit({ kind: 'segundaAssinatura' });
+      else if (target.startsWith('caixaTexto:')) {
+        const boxId = target.slice('caixaTexto:'.length);
+        const belongsToFront = (template.caixasTextoExtra || []).some(
+          (b) => b.id === boxId && b.lado === 'front'
+        );
+        if (belongsToFront) startInlineEdit({ kind: 'customBox', boxId });
+      }
+    } else {
+      if (target === 'versoTitulo') startInlineEdit({ kind: 'versoTitulo' });
+      else if (target === 'versoTabela') {
+        startInlineEdit({ kind: 'versoTableCell', cell: 'colDisciplina' });
+      } else if (target.startsWith('caixaTexto:')) {
+        const boxId = target.slice('caixaTexto:'.length);
+        const belongsToBack = (template.caixasTextoExtra || []).some(
+          (b) => b.id === boxId && b.lado === 'back'
+        );
+        if (belongsToBack) startInlineEdit({ kind: 'customBox', boxId });
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inlineEditRequest?.nonce]);
+
+  const applyInlineTextareaFormat = (
+    marker: '**' | '*',
+    currentVal: string,
+    onCommit: (next: string) => void
+  ) => {
+    const ta = inlineTextareaRef.current;
+    if (!ta) {
+      onCommit(`${currentVal}${marker}texto${marker}`);
+      return;
+    }
+    const start = ta.selectionStart ?? currentVal.length;
+    const end = ta.selectionEnd ?? currentVal.length;
+    const selected = currentVal.slice(start, end) || 'texto';
+    const nextVal = `${currentVal.slice(0, start)}${marker}${selected}${marker}${currentVal.slice(
+      end
+    )}`;
+    onCommit(nextVal);
+    requestAnimationFrame(() => {
+      ta.focus();
+      ta.setSelectionRange(start + marker.length, start + marker.length + selected.length);
+      autoResizeTextarea(ta);
+    });
+  };
+
+  const insertInlineToken = (
+    token: string,
+    currentVal: string,
+    onCommit: (next: string) => void
+  ) => {
+    const ta = inlineTextareaRef.current;
+    if (!ta) {
+      onCommit(`${currentVal}${token}`);
+      return;
+    }
+    const start = ta.selectionStart ?? currentVal.length;
+    const end = ta.selectionEnd ?? currentVal.length;
+    const nextVal = `${currentVal.slice(0, start)}${token}${currentVal.slice(end)}`;
+    onCommit(nextVal);
+    requestAnimationFrame(() => {
+      ta.focus();
+      const pos = start + token.length;
+      ta.setSelectionRange(pos, pos);
+      autoResizeTextarea(ta);
+    });
+  };
+
+  const updateBodyTextValue = (nextVal: string) => {
+    if (!onUpdateTemplate) return;
+    onUpdateTemplate((prev) => {
+      if (
+        student.id &&
+        prev.textoCorpoPorAluno &&
+        Object.prototype.hasOwnProperty.call(prev.textoCorpoPorAluno, student.id)
+      ) {
+        return {
+          ...prev,
+          textoCorpoPorAluno: {
+            ...prev.textoCorpoPorAluno,
+            [student.id]: nextVal,
+          },
+        };
+      }
+      return {
+        ...prev,
+        textoCorpo: nextVal,
+      };
+    });
+  };
 
   const handleDragPointerDown = (
     element: DraggableCertificateElement,
@@ -1192,13 +1480,53 @@ export function CertificateSheet({
     };
   };
 
+  const isTextDraggableElement = (el: DraggableCertificateElement) =>
+    el === 'titulo' ||
+    el === 'texto' ||
+    el === 'data' ||
+    el === 'assinaturaPrincipal' ||
+    el === 'segundaAssinatura' ||
+    el === 'versoTitulo' ||
+    el === 'versoTabela';
+
+  const getInlineKindForElement = (el: DraggableCertificateElement): InlineEditState | null => {
+    if (el === 'titulo') return { kind: 'titulo' };
+    if (el === 'texto') return { kind: 'texto' };
+    if (el === 'data') return { kind: 'data' };
+    if (el === 'assinaturaPrincipal') return { kind: 'assinaturaPrincipal' };
+    if (el === 'segundaAssinatura') return { kind: 'segundaAssinatura' };
+    if (el === 'versoTitulo') return { kind: 'versoTitulo' };
+    return null;
+  };
+
+  const isElementCurrentlyInlineEditing = (el: DraggableCertificateElement): boolean => {
+    if (!inlineEdit) return false;
+    if (el === 'titulo') return inlineEdit.kind === 'titulo';
+    if (el === 'texto') return inlineEdit.kind === 'texto';
+    if (el === 'data') return inlineEdit.kind === 'data';
+    if (el === 'assinaturaPrincipal') return inlineEdit.kind === 'assinaturaPrincipal';
+    if (el === 'segundaAssinatura') return inlineEdit.kind === 'segundaAssinatura';
+    if (el === 'versoTitulo') return inlineEdit.kind === 'versoTitulo';
+    if (el === 'versoTabela') return inlineEdit.kind === 'versoTableCell';
+    return false;
+  };
+
   const fireLeftClick = (
     e: React.MouseEvent<HTMLElement>,
     targetObject: CertificateSelectableObject,
     clickSide: 'front' | 'back',
-    clickedEmptyArea = false
+    clickedEmptyArea = false,
+    delayForDoubleClick = false
   ) => {
     e.stopPropagation();
+    if (justClosedInlineEditRef.current) {
+      justClosedInlineEditRef.current = false;
+      if (justClosedInlineTimerRef.current) {
+        clearTimeout(justClosedInlineTimerRef.current);
+        justClosedInlineTimerRef.current = null;
+      }
+      return;
+    }
     if (suppressNextClickRef.current) {
       suppressNextClickRef.current = false;
       if (suppressClickTimerRef.current) {
@@ -1213,7 +1541,9 @@ export function CertificateSheet({
       return;
     }
     onSelectObject?.(targetObject);
-    onOpenClickMenu?.({
+    if (!onOpenClickMenu) return;
+
+    const menuCtx: CertificateSheetClickContext = {
       clientX: e.clientX,
       clientY: e.clientY,
       side: clickSide,
@@ -1221,7 +1551,21 @@ export function CertificateSheet({
       relY,
       targetObject,
       clickedEmptyArea,
-    });
+    };
+
+    if (clickMenuDelayTimerRef.current) {
+      clearTimeout(clickMenuDelayTimerRef.current);
+      clickMenuDelayTimerRef.current = null;
+    }
+
+    if (delayForDoubleClick) {
+      clickMenuDelayTimerRef.current = setTimeout(() => {
+        clickMenuDelayTimerRef.current = null;
+        onOpenClickMenu(menuCtx);
+      }, 210);
+    } else {
+      onOpenClickMenu(menuCtx);
+    }
   };
 
   const fireRightClick = (
@@ -1230,6 +1574,10 @@ export function CertificateSheet({
   ) => {
     e.preventDefault();
     e.stopPropagation();
+    if (clickMenuDelayTimerRef.current) {
+      clearTimeout(clickMenuDelayTimerRef.current);
+      clickMenuDelayTimerRef.current = null;
+    }
     if (onRightClickSelectObject) {
       onRightClickSelectObject(targetObject);
     } else {
@@ -1246,7 +1594,15 @@ export function CertificateSheet({
   } => {
     const selectKey = dragToSelectMap[element];
     const canSelect = Boolean(onSelectObject || onOpenClickMenu);
-    const canDrag = isInteractiveSheet && Boolean(onUpdateTemplate) && !placingTextBoxId;
+    const isTextEl = isTextDraggableElement(element);
+    const isEditingThis = isElementCurrentlyInlineEditing(element);
+    const inlineTargetState = getInlineKindForElement(element);
+    const canDrag =
+      isInteractiveSheet &&
+      Boolean(onUpdateTemplate) &&
+      !placingTextBoxId &&
+      !isEditingThis &&
+      !(textEditMode && isTextEl);
     const showAllDragOutlines = interactiveDrag && canDrag;
     const refProp = canSelect
       ? {
@@ -1261,18 +1617,41 @@ export function CertificateSheet({
     const isHovered = canSelect && hoveredObject === selectKey;
     return {
       ...refProp,
-      title: canDrag
-        ? `Clique para editar ou arraste com o mouse para mover • Botão direito: selecionar (${label})`
-        : `Clique esquerdo: menu/editar • Botão direito: selecionar (${label})`,
+      title: isEditingThis
+        ? `Editando ${label} — use o teclado e mouse; Esc ou clique fora para concluir`
+        : textEditMode && isTextEl
+          ? `Clique para digitar diretamente em ${label}`
+          : isTextEl && canDrag
+            ? `Duplo clique: editar texto na folha • Clique: propriedades • Arraste: mover (${label})`
+            : canDrag
+              ? `Clique para editar ou arraste com o mouse para mover • Botão direito: selecionar (${label})`
+              : `Clique esquerdo: menu/editar • Botão direito: selecionar (${label})`,
       onClick:
         canSelect || (placingTextBoxId && onPlaceTextBoxAt)
           ? (e) => {
-              fireLeftClick(e, selectKey, side, false);
+              if (isEditingThis) {
+                e.stopPropagation();
+                return;
+              }
+              if (textEditMode && isTextEl && inlineTargetState && !placingTextBoxId) {
+                e.stopPropagation();
+                startInlineEdit(inlineTargetState);
+                return;
+              }
+              fireLeftClick(e, selectKey, side, false, isTextEl);
+            }
+          : undefined,
+      onDoubleClick:
+        isInteractiveSheet && isTextEl && inlineTargetState && !placingTextBoxId
+          ? (e) => {
+              e.stopPropagation();
+              startInlineEdit(inlineTargetState);
             }
           : undefined,
       onContextMenu:
         canSelect || onRightClickSelectObject
           ? (e) => {
+              if (isEditingThis) return;
               fireRightClick(e, selectKey);
             }
           : undefined,
@@ -1298,17 +1677,30 @@ export function CertificateSheet({
           }
         : {}),
       style: {
-        cursor: canDrag ? (isDragging ? 'grabbing' : 'grab') : 'pointer',
+        cursor: isEditingThis
+          ? 'text'
+          : textEditMode && isTextEl
+            ? 'text'
+            : canDrag
+              ? isDragging
+                ? 'grabbing'
+                : 'grab'
+              : 'pointer',
         ...(canDrag ? { userSelect: 'none', touchAction: 'none' } : {}),
-        outline: isDragging
-          ? '2.5px solid #1d4ed8'
-          : isSelected
-            ? '2.5px solid #2563eb'
-            : isHovered
-              ? '1.5px dashed rgba(37, 99, 235, 0.72)'
-              : showAllDragOutlines
-                ? '1.5px dashed rgba(37, 99, 235, 0.42)'
-                : undefined,
+        ...(isEditingThis || (textEditMode && isTextEl) ? { userSelect: 'text' } : {}),
+        outline: isEditingThis
+          ? '2.5px solid #2563eb'
+          : isDragging
+            ? '2.5px solid #1d4ed8'
+            : isSelected
+              ? '2.5px solid #2563eb'
+              : isHovered
+                ? textEditMode && isTextEl
+                  ? '1.5px dashed rgba(16, 185, 129, 0.85)'
+                  : '1.5px dashed rgba(37, 99, 235, 0.72)'
+                : showAllDragOutlines
+                  ? '1.5px dashed rgba(37, 99, 235, 0.42)'
+                  : undefined,
         outlineOffset: '5px',
         borderRadius: '6px',
       },
@@ -1543,22 +1935,166 @@ export function CertificateSheet({
     transformOrigin: 'top left',
   };
 
+  const renderInlineToolbar = (
+    label: string,
+    richTextOpts?: {
+      currentValue: string;
+      onUpdate: (next: string) => void;
+      allowStudentToken?: boolean;
+    }
+  ) => (
+    <div
+      data-html2canvas-ignore="true"
+      onMouseDown={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+      onClick={(e) => e.stopPropagation()}
+      style={{
+        position: 'absolute',
+        bottom: 'calc(100% + 8px)',
+        left: '50%',
+        transform: 'translateX(-50%)',
+        zIndex: 120,
+        display: 'flex',
+        alignItems: 'center',
+        gap: '4px',
+        padding: '4px 8px',
+        borderRadius: '8px',
+        backgroundColor: '#0f172a',
+        color: '#ffffff',
+        fontFamily: '"Segoe UI", system-ui, sans-serif',
+        fontSize: '11px',
+        fontWeight: 600,
+        whiteSpace: 'nowrap',
+        boxShadow: '0 8px 24px rgba(15, 23, 42, 0.28)',
+        pointerEvents: 'auto',
+      }}
+    >
+      <span style={{ color: '#93c5fd', fontWeight: 700, marginRight: '4px' }}>
+        {label}
+      </span>
+      {richTextOpts && (
+        <>
+          <button
+            type="button"
+            title="Negrito (Ctrl+B)"
+            onClick={() =>
+              applyInlineTextareaFormat('**', richTextOpts.currentValue, richTextOpts.onUpdate)
+            }
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: '22px',
+              height: '22px',
+              borderRadius: '5px',
+              backgroundColor: 'rgba(255,255,255,0.12)',
+              color: '#ffffff',
+              border: 'none',
+              cursor: 'pointer',
+            }}
+          >
+            <Bold size={12} />
+          </button>
+          <button
+            type="button"
+            title="Itálico (Ctrl+I)"
+            onClick={() =>
+              applyInlineTextareaFormat('*', richTextOpts.currentValue, richTextOpts.onUpdate)
+            }
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: '22px',
+              height: '22px',
+              borderRadius: '5px',
+              backgroundColor: 'rgba(255,255,255,0.12)',
+              color: '#ffffff',
+              border: 'none',
+              cursor: 'pointer',
+            }}
+          >
+            <Italic size={12} />
+          </button>
+          {richTextOpts.allowStudentToken && (
+            <button
+              type="button"
+              title="Inserir nome do aluno ({{ALUNO}})"
+              onClick={() =>
+                insertInlineToken('{{ALUNO}}', richTextOpts.currentValue, richTextOpts.onUpdate)
+              }
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '3px',
+                padding: '2px 6px',
+                height: '22px',
+                borderRadius: '5px',
+                backgroundColor: 'rgba(59, 130, 246, 0.25)',
+                color: '#bfdbfe',
+                border: '1px solid rgba(96, 165, 250, 0.35)',
+                fontSize: '10px',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              <Type size={10} />
+              <span>+ Aluno</span>
+            </button>
+          )}
+        </>
+      )}
+      <button
+        type="button"
+        title="Concluir edição (Esc)"
+        onClick={() => closeInlineEdit(false)}
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '3px',
+          padding: '2px 7px',
+          height: '22px',
+          borderRadius: '5px',
+          backgroundColor: '#10b981',
+          color: '#ffffff',
+          border: 'none',
+          fontSize: '10px',
+          fontWeight: 700,
+          cursor: 'pointer',
+          marginLeft: '2px',
+        }}
+      >
+        <Check size={11} />
+        <span>Concluir</span>
+      </button>
+    </div>
+  );
+
   const renderCustomTextBoxesForSide = (sheetSide: 'front' | 'back') => {
     const boxes = (template.caixasTextoExtra || []).filter((b) => b.lado === sheetSide);
     if (boxes.length === 0) return null;
 
     return boxes.map((box) => {
       const hasText = Boolean(box.texto && box.texto.trim().length > 0);
+      const isEditingBox =
+        isInteractiveEditor &&
+        inlineEdit?.kind === 'customBox' &&
+        inlineEdit.boxId === box.id;
       if (!isInteractiveEditor && !hasText) return null;
 
       const selectKey = `caixaTexto:${box.id}` as CertificateSelectableObject;
       const isSelected = isInteractiveEditor && selectedObject === selectKey;
       const isHovered = isInteractiveEditor && hoveredObject === selectKey;
-      const isDragging = isInteractiveEditor && activeCustomBoxDragId === box.id;
-      const canDragBox = isInteractiveEditor && Boolean(onUpdateTemplate) && !placingTextBoxId;
-      const boxZ = isDragging
-        ? Math.max(40, (box.camadaZIndex ?? 20) + 20)
-        : Math.max(2, box.camadaZIndex ?? 20);
+      const isDragging = isInteractiveEditor && !isEditingBox && activeCustomBoxDragId === box.id;
+      const canDragBox =
+        isInteractiveEditor && Boolean(onUpdateTemplate) && !placingTextBoxId && !isEditingBox && !textEditMode;
+      const boxZ = isEditingBox
+        ? Math.max(60, (box.camadaZIndex ?? 20) + 40)
+        : isDragging
+          ? Math.max(40, (box.camadaZIndex ?? 20) + 20)
+          : Math.max(2, box.camadaZIndex ?? 20);
       const hasBg = Boolean(box.corFundo && box.corFundo !== 'transparent');
       const hasBorder = Boolean(box.mostrarBorda);
 
@@ -1569,26 +2105,58 @@ export function CertificateSheet({
           })
         : [];
 
+      const updateThisBoxText = (nextVal: string) => {
+        onUpdateTemplate?.((prev) => ({
+          ...prev,
+          caixasTextoExtra: (prev.caixasTextoExtra || []).map((item) =>
+            item.id === box.id ? { ...item, texto: nextVal } : item
+          ),
+        }));
+      };
+
       return (
         <div
           key={box.id}
+          ref={isEditingBox ? inlineWrapperRef : undefined}
           title={
-            placingTextBoxId
-              ? 'Clique na folha para posicionar a caixa de texto aqui'
-              : canDragBox
-                ? 'Clique esquerdo: editar no cursor ou arraste • Botão direito: selecionar'
-                : 'Clique esquerdo: editar no cursor • Botão direito: selecionar'
+            isEditingBox
+              ? 'Digitando na caixa — Esc ou clique fora para concluir'
+              : placingTextBoxId
+                ? 'Clique na folha para posicionar a caixa de texto aqui'
+                : textEditMode
+                  ? 'Clique para digitar diretamente na caixa de texto'
+                  : canDragBox
+                    ? 'Duplo clique: digitar no texto • Clique esquerdo: opções • Arraste: mover'
+                    : 'Duplo clique: editar texto na folha'
           }
           onClick={
             isInteractiveEditor || onOpenClickMenu || (placingTextBoxId && onPlaceTextBoxAt)
               ? (e) => {
-                  fireLeftClick(e, selectKey, sheetSide, false);
+                  if (isEditingBox) {
+                    e.stopPropagation();
+                    return;
+                  }
+                  if (textEditMode && !placingTextBoxId) {
+                    e.stopPropagation();
+                    startInlineEdit({ kind: 'customBox', boxId: box.id });
+                    return;
+                  }
+                  fireLeftClick(e, selectKey, sheetSide, false, true);
+                }
+              : undefined
+          }
+          onDoubleClick={
+            isInteractiveEditor && !placingTextBoxId
+              ? (e) => {
+                  e.stopPropagation();
+                  startInlineEdit({ kind: 'customBox', boxId: box.id });
                 }
               : undefined
           }
           onContextMenu={
             isInteractiveEditor || onRightClickSelectObject || onSelectObject
               ? (e) => {
+                  if (isEditingBox) return;
                   fireRightClick(e, selectKey);
                 }
               : undefined
@@ -1706,38 +2274,110 @@ export function CertificateSheet({
             lineHeight: box.entrelinha ?? 1.35,
             color: box.cor || '#0f172a',
             textAlign: box.alinhamento || 'left',
-            textTransform: box.maiusculo ? 'uppercase' : 'none',
+            textTransform: isEditingBox ? 'none' : box.maiusculo ? 'uppercase' : 'none',
             whiteSpace: 'pre-wrap',
             wordBreak: 'break-word',
-            backgroundColor: hasBg ? box.corFundo : 'transparent',
+            backgroundColor: isEditingBox
+              ? 'rgba(255, 255, 255, 0.94)'
+              : hasBg
+                ? box.corFundo
+                : 'transparent',
             border: hasBorder ? `1.5px solid ${box.corBorda || '#1e3a8a'}` : undefined,
             padding: hasBg || hasBorder ? '6px 10px' : '2px 4px',
             borderRadius: '4px',
             boxSizing: 'border-box',
-            cursor: placingTextBoxId
-              ? 'crosshair'
-              : canDragBox
-                ? isDragging
-                  ? 'grabbing'
-                  : 'grab'
-                : isInteractiveEditor
-                  ? 'pointer'
-                  : undefined,
-            userSelect: canDragBox ? 'none' : undefined,
+            cursor: isEditingBox
+              ? 'text'
+              : placingTextBoxId
+                ? 'crosshair'
+                : textEditMode
+                  ? 'text'
+                  : canDragBox
+                    ? isDragging
+                      ? 'grabbing'
+                      : 'grab'
+                    : isInteractiveEditor
+                      ? 'pointer'
+                      : undefined,
+            userSelect: isEditingBox || textEditMode ? 'text' : canDragBox ? 'none' : undefined,
             touchAction: canDragBox ? 'none' : undefined,
             outline: isInteractiveEditor
-              ? isDragging
-                ? '2.5px solid #1d4ed8'
-                : isSelected
-                  ? '2.5px solid #2563eb'
-                  : isHovered
-                    ? '1.5px dashed rgba(37, 99, 235, 0.72)'
-                    : '1px dashed rgba(37, 99, 235, 0.28)'
+              ? isEditingBox
+                ? '2.5px solid #2563eb'
+                : isDragging
+                  ? '2.5px solid #1d4ed8'
+                  : isSelected
+                    ? '2.5px solid #2563eb'
+                    : isHovered
+                      ? textEditMode
+                        ? '1.5px dashed rgba(16, 185, 129, 0.85)'
+                        : '1.5px dashed rgba(37, 99, 235, 0.72)'
+                      : '1px dashed rgba(37, 99, 235, 0.28)'
               : undefined,
             outlineOffset: isInteractiveEditor ? '3px' : undefined,
           }}
         >
-          {hasText ? (
+          {isEditingBox ? (
+            <>
+              {renderInlineToolbar('Caixa de Texto', {
+                currentValue: box.texto || '',
+                onUpdate: updateThisBoxText,
+              })}
+              <textarea
+                ref={inlineTextareaRef}
+                value={box.texto || ''}
+                rows={1}
+                onChange={(e) => {
+                  updateThisBoxText(e.target.value);
+                  autoResizeTextarea(e.currentTarget);
+                }}
+                onPointerDown={(e) => e.stopPropagation()}
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={(e) => e.stopPropagation()}
+                onDoubleClick={(e) => e.stopPropagation()}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    closeInlineEdit(false);
+                    return;
+                  }
+                  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                    e.preventDefault();
+                    closeInlineEdit(false);
+                    return;
+                  }
+                  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+                    e.preventDefault();
+                    applyInlineTextareaFormat('**', box.texto || '', updateThisBoxText);
+                    return;
+                  }
+                  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i') {
+                    e.preventDefault();
+                    applyInlineTextareaFormat('*', box.texto || '', updateThisBoxText);
+                  }
+                }}
+                style={{
+                  width: '100%',
+                  background: 'transparent',
+                  border: 'none',
+                  outline: 'none',
+                  resize: 'none',
+                  overflow: 'hidden',
+                  padding: 0,
+                  margin: 0,
+                  fontFamily: 'inherit',
+                  fontSize: 'inherit',
+                  fontWeight: box.negrito ? 700 : 400,
+                  fontStyle: box.italico ? 'italic' : 'normal',
+                  lineHeight: 'inherit',
+                  color: 'inherit',
+                  textAlign: box.alinhamento === 'justify' ? 'left' : box.alinhamento || 'left',
+                  textTransform: box.maiusculo ? 'uppercase' : 'none',
+                }}
+              />
+            </>
+          ) : hasText ? (
             segments.map((seg, idx) => (
               <span
                 key={idx}
@@ -1758,7 +2398,7 @@ export function CertificateSheet({
                 fontSize: '12px',
               }}
             >
-              Caixa de texto — clique para editar ou arraste
+              Caixa de texto — duplo clique para escrever
             </span>
           )}
         </div>
@@ -2593,46 +3233,117 @@ export function CertificateSheet({
             >
               {(() => {
                 const drag = getDragProps('titulo', 'Título do Certificado');
+                const isEditingTitle = isInteractiveEditor && inlineEdit?.kind === 'titulo';
                 const hasTitle = Boolean(template.titulo?.trim());
                 const titleSizePx = template.tamanhoFonteTitulo ?? 42;
                 const titleTrackingEm = template.espacamentoLetrasTitulo ?? 0.16;
                 return (
                   <h1
                     {...drag}
+                    ref={(el) => {
+                      drag.ref?.(el);
+                      if (isEditingTitle) {
+                        inlineWrapperRef.current = el;
+                      }
+                    }}
                     style={{
                       margin: 0,
                       position: 'relative',
                       left: `${template.tituloOffsetX ?? 0}px`,
                       top: `${template.tituloOffsetY ?? 0}px`,
-                      zIndex: Math.max(
-                        getLayerZ('titulo', 'titulo'),
-                        maxFrontImageZ + 2
-                      ),
-                      fontSize: hasTitle ? `${titleSizePx}px` : '16px',
-                      fontWeight: hasTitle ? (titleBold ? 700 : 400) : 600,
-                      fontStyle: hasTitle && titleItalic ? 'italic' : 'normal',
-                      letterSpacing: hasTitle ? `${titleTrackingEm}em` : '0.04em',
+                      zIndex: isEditingTitle
+                        ? 80
+                        : Math.max(getLayerZ('titulo', 'titulo'), maxFrontImageZ + 2),
+                      fontSize: hasTitle || isEditingTitle ? `${titleSizePx}px` : '16px',
+                      fontWeight: hasTitle || isEditingTitle ? (titleBold ? 700 : 400) : 600,
+                      fontStyle: (hasTitle || isEditingTitle) && titleItalic ? 'italic' : 'normal',
+                      letterSpacing: hasTitle || isEditingTitle ? `${titleTrackingEm}em` : '0.04em',
                       lineHeight: 1.15,
-                      color: hasTitle ? '#0f172a' : '#64748b',
-                      fontFamily: hasTitle ? titleFontCss : '"Segoe UI", system-ui, sans-serif',
+                      color: hasTitle || isEditingTitle ? '#0f172a' : '#64748b',
+                      fontFamily:
+                        hasTitle || isEditingTitle
+                          ? titleFontCss
+                          : '"Segoe UI", system-ui, sans-serif',
                       textAlign: 'center',
                       whiteSpace: 'pre-wrap',
-                      textTransform: hasTitle ? 'uppercase' : 'none',
-                      backgroundColor:
-                        !hasTitle && isInteractiveEditor ? 'rgba(248,250,252,0.75)' : 'transparent',
-                      border: !hasTitle && isInteractiveEditor ? '1.5px dashed #94a3b8' : undefined,
-                      padding: !hasTitle && isInteractiveEditor ? '12px 32px' : undefined,
-                      minHeight: !hasTitle && !isInteractiveEditor ? '48px' : undefined,
+                      textTransform: hasTitle || isEditingTitle ? 'uppercase' : 'none',
+                      backgroundColor: isEditingTitle
+                        ? 'rgba(255, 255, 255, 0.94)'
+                        : !hasTitle && isInteractiveEditor
+                          ? 'rgba(248,250,252,0.75)'
+                          : 'transparent',
+                      border: !hasTitle && !isEditingTitle && isInteractiveEditor
+                        ? '1.5px dashed #94a3b8'
+                        : undefined,
+                      padding: isEditingTitle
+                        ? '2px 12px'
+                        : !hasTitle && isInteractiveEditor
+                          ? '12px 32px'
+                          : undefined,
+                      minWidth: isEditingTitle ? '340px' : undefined,
+                      minHeight: !hasTitle && !isEditingTitle && !isInteractiveEditor ? '48px' : undefined,
                       textShadow: 'none',
                       boxShadow: 'none',
                       ...drag.style,
                     }}
                   >
-                    {hasTitle
-                      ? template.titulo
-                      : isInteractiveEditor
-                        ? 'Título do Certificado — clique para editar'
-                        : ''}
+                    {isEditingTitle ? (
+                      <>
+                        {renderInlineToolbar('Título')}
+                        <textarea
+                          ref={inlineTextareaRef}
+                          value={template.titulo || ''}
+                          rows={1}
+                          placeholder="Digite o título do certificado"
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            onUpdateTemplate?.((prev) => ({ ...prev, titulo: val }));
+                            autoResizeTextarea(e.currentTarget);
+                          }}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onMouseDown={(e) => e.stopPropagation()}
+                          onClick={(e) => e.stopPropagation()}
+                          onDoubleClick={(e) => e.stopPropagation()}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape') {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              closeInlineEdit(false);
+                              return;
+                            }
+                            if (e.key === 'Enter' && !e.shiftKey) {
+                              e.preventDefault();
+                              closeInlineEdit(false);
+                            }
+                          }}
+                          style={{
+                            width: '100%',
+                            background: 'transparent',
+                            border: 'none',
+                            outline: 'none',
+                            resize: 'none',
+                            overflow: 'hidden',
+                            padding: 0,
+                            margin: 0,
+                            fontFamily: 'inherit',
+                            fontSize: 'inherit',
+                            fontWeight: 'inherit',
+                            fontStyle: 'inherit',
+                            letterSpacing: 'inherit',
+                            lineHeight: 'inherit',
+                            color: 'inherit',
+                            textAlign: 'center',
+                            textTransform: 'uppercase',
+                          }}
+                        />
+                      </>
+                    ) : hasTitle ? (
+                      template.titulo
+                    ) : isInteractiveEditor ? (
+                      'Título do Certificado — clique para editar'
+                    ) : (
+                      ''
+                    )}
                   </h1>
                 );
               })()}
@@ -2651,6 +3362,11 @@ export function CertificateSheet({
               >
                 {(() => {
                   const drag = getDragProps('texto', 'Texto Principal');
+                  const isEditingTexto = isInteractiveEditor && inlineEdit?.kind === 'texto';
+                  const rawEditableBodyText =
+                    (student.textoCorpoPersonalizado !== undefined
+                      ? student.textoCorpoPersonalizado
+                      : template.textoCorpo) || '';
                   const hasBodyText = Boolean(normalizedBodyTemplate.trim());
                   const bodySizePx = template.tamanhoFonteCorpo || 19;
                   const bodyLineHeight = template.entrelinhaCorpo ?? 1.82;
@@ -2706,6 +3422,12 @@ export function CertificateSheet({
                   return (
                     <div
                       {...drag}
+                      ref={(el) => {
+                        drag.ref?.(el);
+                        if (isEditingTexto) {
+                          inlineWrapperRef.current = el;
+                        }
+                      }}
                       style={{
                         margin: `${textMarginTop}px auto ${textMarginBottom}px auto`,
                         width: '100%',
@@ -2714,49 +3436,148 @@ export function CertificateSheet({
                         position: 'relative',
                         left: `${template.textoOffsetX ?? 0}px`,
                         top: `${template.textoOffsetY ?? 0}px`,
-                        zIndex: Math.max(
-                          getLayerZ('texto', 'texto'),
-                          maxFrontImageZ + 4
-                        ),
-                        fontSize: hasBodyText ? `${bodySizePx}px` : '13px',
-                        lineHeight: hasBodyText ? bodyLineHeight : 1.5,
-                        fontFamily: hasBodyText
-                          ? bodyFontCss
-                          : '"Segoe UI", system-ui, sans-serif',
-                        color: hasBodyText ? '#0f172a' : '#64748b',
-                        textAlign: hasBodyText ? template.alinhamentoTexto || 'left' : 'center',
+                        zIndex: isEditingTexto
+                          ? 80
+                          : Math.max(getLayerZ('texto', 'texto'), maxFrontImageZ + 4),
+                        fontSize: hasBodyText || isEditingTexto ? `${bodySizePx}px` : '13px',
+                        lineHeight: hasBodyText || isEditingTexto ? bodyLineHeight : 1.5,
+                        fontFamily:
+                          hasBodyText || isEditingTexto
+                            ? bodyFontCss
+                            : '"Segoe UI", system-ui, sans-serif',
+                        color: hasBodyText || isEditingTexto ? '#0f172a' : '#64748b',
+                        textAlign:
+                          hasBodyText || isEditingTexto
+                            ? template.alinhamentoTexto || 'left'
+                            : 'center',
                         whiteSpace: 'pre-wrap',
-                        backgroundColor:
-                          !hasBodyText && isInteractiveEditor
+                        backgroundColor: isEditingTexto
+                          ? 'rgba(255, 255, 255, 0.94)'
+                          : !hasBodyText && isInteractiveEditor
                             ? 'rgba(248, 250, 252, 0.75)'
                             : 'transparent',
                         border:
-                          !hasBodyText && isInteractiveEditor
+                          !hasBodyText && !isEditingTexto && isInteractiveEditor
                             ? '1.5px dashed #94a3b8'
                             : undefined,
                         paddingLeft:
-                          !hasBodyText && isInteractiveEditor
+                          !hasBodyText && !isEditingTexto && isInteractiveEditor
                             ? '24px'
                             : textMarginLeft > 0
                               ? `${textMarginLeft}px`
-                              : undefined,
+                              : isEditingTexto
+                                ? '8px'
+                                : undefined,
                         paddingRight:
-                          !hasBodyText && isInteractiveEditor
+                          !hasBodyText && !isEditingTexto && isInteractiveEditor
                             ? '24px'
                             : textMarginRight > 0
                               ? `${textMarginRight}px`
+                              : isEditingTexto
+                                ? '8px'
+                                : undefined,
+                        paddingTop:
+                          !hasBodyText && !isEditingTexto && isInteractiveEditor
+                            ? '26px'
+                            : isEditingTexto
+                              ? '4px'
                               : undefined,
-                        paddingTop: !hasBodyText && isInteractiveEditor ? '26px' : undefined,
-                        paddingBottom: !hasBodyText && isInteractiveEditor ? '26px' : undefined,
-                        minHeight: !hasBodyText ? '110px' : undefined,
-                        display: !hasBodyText && isInteractiveEditor ? 'flex' : undefined,
-                        alignItems: !hasBodyText && isInteractiveEditor ? 'center' : undefined,
-                        justifyContent: !hasBodyText && isInteractiveEditor ? 'center' : undefined,
+                        paddingBottom:
+                          !hasBodyText && !isEditingTexto && isInteractiveEditor
+                            ? '26px'
+                            : isEditingTexto
+                              ? '4px'
+                              : undefined,
+                        minHeight: !hasBodyText && !isEditingTexto ? '110px' : undefined,
+                        display:
+                          !hasBodyText && !isEditingTexto && isInteractiveEditor
+                            ? 'flex'
+                            : undefined,
+                        alignItems:
+                          !hasBodyText && !isEditingTexto && isInteractiveEditor
+                            ? 'center'
+                            : undefined,
+                        justifyContent:
+                          !hasBodyText && !isEditingTexto && isInteractiveEditor
+                            ? 'center'
+                            : undefined,
                         textShadow: 'none',
                         ...drag.style,
                       }}
                     >
-                      {hasBodyText ? (
+                      {isEditingTexto ? (
+                        <>
+                          {renderInlineToolbar('Texto Principal', {
+                            currentValue: rawEditableBodyText,
+                            onUpdate: updateBodyTextValue,
+                            allowStudentToken: true,
+                          })}
+                          <textarea
+                            ref={inlineTextareaRef}
+                            value={rawEditableBodyText}
+                            rows={2}
+                            placeholder="Digite o texto do certificado... Use {{ALUNO}}, {{CURSO}}, **negrito**, *itálico*"
+                            onChange={(e) => {
+                              updateBodyTextValue(e.target.value);
+                              autoResizeTextarea(e.currentTarget);
+                            }}
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onMouseDown={(e) => e.stopPropagation()}
+                            onClick={(e) => e.stopPropagation()}
+                            onDoubleClick={(e) => e.stopPropagation()}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Escape') {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                closeInlineEdit(false);
+                                return;
+                              }
+                              if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                                e.preventDefault();
+                                closeInlineEdit(false);
+                                return;
+                              }
+                              if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+                                e.preventDefault();
+                                applyInlineTextareaFormat(
+                                  '**',
+                                  rawEditableBodyText,
+                                  updateBodyTextValue
+                                );
+                                return;
+                              }
+                              if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i') {
+                                e.preventDefault();
+                                applyInlineTextareaFormat(
+                                  '*',
+                                  rawEditableBodyText,
+                                  updateBodyTextValue
+                                );
+                              }
+                            }}
+                            style={{
+                              width: '100%',
+                              background: 'transparent',
+                              border: 'none',
+                              outline: 'none',
+                              resize: 'none',
+                              overflow: 'hidden',
+                              padding: 0,
+                              margin: 0,
+                              fontFamily: 'inherit',
+                              fontSize: 'inherit',
+                              fontWeight: baseBodyBold ? 700 : 400,
+                              fontStyle: baseBodyItalic ? 'italic' : 'normal',
+                              lineHeight: 'inherit',
+                              color: 'inherit',
+                              textAlign:
+                                template.alinhamentoTexto === 'justify'
+                                  ? 'left'
+                                  : template.alinhamentoTexto || 'left',
+                            }}
+                          />
+                        </>
+                      ) : hasBodyText ? (
                         highlightParticipant ? (
                           <div
                             style={{
@@ -2879,6 +3700,7 @@ export function CertificateSheet({
                         ? 'flex-end'
                         : 'center';
                   const dateDrag = getDragProps('data', 'Data de Emissão');
+                  const isEditingData = isInteractiveEditor && inlineEdit?.kind === 'data';
                   const localTrim = (template.localEmissao || '').trim();
                   const dataTrim = (template.dataEmissaoExtenso || '').trim();
                   const hasDateContent = Boolean(localTrim || dataTrim);
@@ -2901,8 +3723,14 @@ export function CertificateSheet({
                         justifyContent: dateJustify,
                       }}
                     >
-                      <p
+                      <div
                         {...dateDrag}
+                        ref={(el) => {
+                          dateDrag.ref?.(el);
+                          if (isEditingData) {
+                            inlineWrapperRef.current = el;
+                          }
+                        }}
                         style={{
                           margin:
                             template.espacamentoDataTextoPx !== undefined
@@ -2911,38 +3739,89 @@ export function CertificateSheet({
                           position: 'relative',
                           left: `${template.dataOffsetX ?? 0}px`,
                           top: `${template.dataOffsetY ?? 0}px`,
-                          zIndex: Math.max(
-                            getLayerZ('data', 'data'),
-                            maxFrontImageZ + 2
-                          ),
-                          fontSize: hasDateContent ? `${dateSizePx}px` : '12px',
-                          fontFamily: hasDateContent
-                            ? bodyFontCss
-                            : '"Segoe UI", system-ui, sans-serif',
-                          fontWeight: hasDateContent ? (dateBold ? 700 : 400) : 600,
-                          fontStyle: hasDateContent && dateItalic ? 'italic' : 'normal',
-                          color: hasDateContent ? '#0f172a' : '#64748b',
+                          zIndex: isEditingData
+                            ? 80
+                            : Math.max(getLayerZ('data', 'data'), maxFrontImageZ + 2),
+                          fontSize: hasDateContent || isEditingData ? `${dateSizePx}px` : '12px',
+                          fontFamily:
+                            hasDateContent || isEditingData
+                              ? bodyFontCss
+                              : '"Segoe UI", system-ui, sans-serif',
+                          fontWeight: hasDateContent || isEditingData ? (dateBold ? 700 : 400) : 600,
+                          fontStyle: (hasDateContent || isEditingData) && dateItalic ? 'italic' : 'normal',
+                          color: hasDateContent || isEditingData ? '#0f172a' : '#64748b',
                           textAlign: dateAlign,
                           whiteSpace: 'pre-wrap',
                           border:
-                            !hasDateContent && isInteractiveEditor
+                            !hasDateContent && !isEditingData && isInteractiveEditor
                               ? '1.5px dashed #94a3b8'
                               : undefined,
-                          backgroundColor:
-                            !hasDateContent && isInteractiveEditor
+                          backgroundColor: isEditingData
+                            ? 'rgba(255, 255, 255, 0.94)'
+                            : !hasDateContent && isInteractiveEditor
                               ? 'rgba(248, 250, 252, 0.75)'
                               : 'transparent',
-                          padding: !hasDateContent && isInteractiveEditor ? '6px 18px' : undefined,
-                          minHeight: !hasDateContent && !isInteractiveEditor ? '24px' : undefined,
+                          padding: isEditingData
+                            ? '2px 10px'
+                            : !hasDateContent && isInteractiveEditor
+                              ? '6px 18px'
+                              : undefined,
+                          minWidth: isEditingData ? '320px' : undefined,
+                          minHeight:
+                            !hasDateContent && !isEditingData && !isInteractiveEditor
+                              ? '24px'
+                              : undefined,
                           ...dateDrag.style,
                         }}
                       >
-                        {hasDateContent
-                          ? dateDisplay
-                          : isInteractiveEditor
-                            ? 'Local e Data de Emissão — clique para editar'
-                            : ''}
-                      </p>
+                        {isEditingData ? (
+                          <>
+                            {renderInlineToolbar('Local e Data')}
+                            <input
+                              ref={inlineInputRef}
+                              type="text"
+                              value={dataDraft}
+                              placeholder="Ex: Rio de Janeiro, 29 de novembro de 2026"
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setDataDraft(val);
+                                commitDataDraftToTemplate(val);
+                              }}
+                              onPointerDown={(e) => e.stopPropagation()}
+                              onMouseDown={(e) => e.stopPropagation()}
+                              onClick={(e) => e.stopPropagation()}
+                              onDoubleClick={(e) => e.stopPropagation()}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Escape' || e.key === 'Enter') {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  closeInlineEdit(false);
+                                }
+                              }}
+                              style={{
+                                width: '100%',
+                                background: 'transparent',
+                                border: 'none',
+                                outline: 'none',
+                                padding: 0,
+                                margin: 0,
+                                fontFamily: 'inherit',
+                                fontSize: 'inherit',
+                                fontWeight: 'inherit',
+                                fontStyle: 'inherit',
+                                color: 'inherit',
+                                textAlign: dateAlign,
+                              }}
+                            />
+                          </>
+                        ) : hasDateContent ? (
+                          dateDisplay
+                        ) : isInteractiveEditor ? (
+                          'Local e Data de Emissão — clique para editar'
+                        ) : (
+                          ''
+                        )}
+                      </div>
                     </div>
                   );
                 })()}
@@ -3033,18 +3912,31 @@ export function CertificateSheet({
                       (template.segundaAssinaturaOffsetX ?? 0)
                   ) > 40);
 
+              const isEditingPrimarySig =
+                isInteractiveEditor && inlineEdit?.kind === 'assinaturaPrincipal';
+              const isEditingSecondarySig =
+                isInteractiveEditor && inlineEdit?.kind === 'segundaAssinatura';
+
               const primaryBlock = (
                 <div
                   key="primary-signature"
                   {...primaryDrag}
+                  ref={(el) => {
+                    primaryDrag.ref?.(el);
+                    if (isEditingPrimarySig) {
+                      inlineWrapperRef.current = el;
+                    }
+                  }}
                   style={{
                     position: 'relative',
                     left: `${template.assinaturaPrincipalOffsetX ?? 0}px`,
                     top: `${template.assinaturaPrincipalOffsetY ?? 0}px`,
-                    zIndex: Math.max(
-                      getLayerZ('assinaturaPrincipal', 'assinaturaPrincipal'),
-                      maxFrontImageZ + 2
-                    ),
+                    zIndex: isEditingPrimarySig
+                      ? 80
+                      : Math.max(
+                          getLayerZ('assinaturaPrincipal', 'assinaturaPrincipal'),
+                          maxFrontImageZ + 2
+                        ),
                     textAlign: 'center',
                     flex:
                       isPortrait && hasSecondSig && !portraitSignaturesDecoupled
@@ -3054,8 +3946,9 @@ export function CertificateSheet({
                       isPortrait && hasSecondSig && !portraitSignaturesDecoupled
                         ? undefined
                         : 'max-content',
-                    minWidth:
-                      isPortrait && hasSecondSig
+                    minWidth: isEditingPrimarySig
+                      ? '260px'
+                      : isPortrait && hasSecondSig
                         ? '180px'
                         : hasSecondSig
                           ? '220px'
@@ -3074,19 +3967,161 @@ export function CertificateSheet({
                       !hasSecondSig && sigAlign === 'right' && !hasFormalInnerMargin
                         ? '16px'
                         : '0',
-                    fontFamily: hasPrimarySigContent
-                      ? signatureFontCss
-                      : '"Segoe UI", system-ui, sans-serif',
-                    fontStyle: hasPrimarySigContent && sigItalic ? 'italic' : 'normal',
+                    backgroundColor: isEditingPrimarySig
+                      ? 'rgba(255, 255, 255, 0.94)'
+                      : 'transparent',
+                    padding: isEditingPrimarySig ? '4px 10px' : undefined,
+                    fontFamily:
+                      hasPrimarySigContent || isEditingPrimarySig
+                        ? signatureFontCss
+                        : '"Segoe UI", system-ui, sans-serif',
+                    fontStyle:
+                      (hasPrimarySigContent || isEditingPrimarySig) && sigItalic
+                        ? 'italic'
+                        : 'normal',
                     color: '#0f172a',
                     lineHeight: 1.35,
                     ...primaryDrag.style,
                   }}
                 >
-                  {hasPrimarySigContent ? (
+                  {isEditingPrimarySig ? (
+                    <>
+                      {renderInlineToolbar('Assinatura Principal')}
+                      {showSignatureLine && <div aria-hidden="true" style={primaryLineStyle} />}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                        <input
+                          ref={inlineInputRef}
+                          type="text"
+                          value={template.assinaturaNome || ''}
+                          placeholder="Nome da assinatura"
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            onUpdateTemplate?.((prev) => ({ ...prev, assinaturaNome: val }));
+                          }}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onMouseDown={(e) => e.stopPropagation()}
+                          onClick={(e) => e.stopPropagation()}
+                          onDoubleClick={(e) => e.stopPropagation()}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape') {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              closeInlineEdit(false);
+                            } else if (e.key === 'Enter') {
+                              e.preventDefault();
+                              sigPostoInputRef.current?.focus();
+                            }
+                          }}
+                          style={{
+                            width: '100%',
+                            background: 'transparent',
+                            border: 'none',
+                            borderBottom: '1px dashed rgba(37, 99, 235, 0.35)',
+                            outline: 'none',
+                            padding: '1px 2px',
+                            fontFamily: 'inherit',
+                            fontSize: `${sigNameFontPx}px`,
+                            fontWeight: sigBold ? 700 : 400,
+                            fontStyle: 'inherit',
+                            letterSpacing: '0.03em',
+                            color: '#0f172a',
+                            textAlign: 'center',
+                          }}
+                        />
+                        <input
+                          ref={sigPostoInputRef}
+                          type="text"
+                          value={template.assinaturaPosto || ''}
+                          placeholder="Posto / Graduação"
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            onUpdateTemplate?.((prev) => ({ ...prev, assinaturaPosto: val }));
+                          }}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onMouseDown={(e) => e.stopPropagation()}
+                          onClick={(e) => e.stopPropagation()}
+                          onDoubleClick={(e) => e.stopPropagation()}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape') {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              closeInlineEdit(false);
+                            } else if (e.key === 'Enter') {
+                              e.preventDefault();
+                              sigCargoInputRef.current?.focus();
+                            }
+                          }}
+                          style={{
+                            width: '100%',
+                            background: 'transparent',
+                            border: 'none',
+                            borderBottom: '1px dashed rgba(37, 99, 235, 0.35)',
+                            outline: 'none',
+                            padding: '1px 2px',
+                            fontFamily: 'inherit',
+                            fontSize: `${sigPostoFontPx}px`,
+                            fontWeight: sigCargoBold ? 700 : 400,
+                            fontStyle: 'inherit',
+                            color: '#0f172a',
+                            textAlign: 'center',
+                          }}
+                        />
+                        <input
+                          ref={sigCargoInputRef}
+                          type="text"
+                          value={template.assinaturaCargo || ''}
+                          placeholder="Cargo / Função"
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            onUpdateTemplate?.((prev) => ({ ...prev, assinaturaCargo: val }));
+                          }}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onMouseDown={(e) => e.stopPropagation()}
+                          onClick={(e) => e.stopPropagation()}
+                          onDoubleClick={(e) => e.stopPropagation()}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape' || e.key === 'Enter') {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              closeInlineEdit(false);
+                            }
+                          }}
+                          style={{
+                            width: '100%',
+                            background: 'transparent',
+                            border: 'none',
+                            outline: 'none',
+                            padding: '1px 2px',
+                            fontFamily: 'inherit',
+                            fontSize: `${sigCargoFontPx}px`,
+                            fontWeight: sigCargoBold ? 700 : 400,
+                            fontStyle: 'inherit',
+                            color: '#0f172a',
+                            textAlign: 'center',
+                          }}
+                        />
+                      </div>
+                    </>
+                  ) : hasPrimarySigContent ? (
                     <>
                       {showSignatureLine && <div aria-hidden="true" style={primaryLineStyle} />}
                       <div
+                        onClick={
+                          isInteractiveEditor && textEditMode && !placingTextBoxId
+                            ? (e) => {
+                                e.stopPropagation();
+                                startInlineEdit({ kind: 'assinaturaPrincipal', focusField: 'nome' });
+                              }
+                            : undefined
+                        }
+                        onDoubleClick={
+                          isInteractiveEditor && !placingTextBoxId
+                            ? (e) => {
+                                e.stopPropagation();
+                                startInlineEdit({ kind: 'assinaturaPrincipal', focusField: 'nome' });
+                              }
+                            : undefined
+                        }
                         style={{
                           fontSize: `${sigNameFontPx}px`,
                           fontWeight: sigBold ? 700 : 400,
@@ -3098,6 +4133,22 @@ export function CertificateSheet({
                       </div>
                       {template.assinaturaPosto && (
                         <div
+                          onClick={
+                            isInteractiveEditor && textEditMode && !placingTextBoxId
+                              ? (e) => {
+                                  e.stopPropagation();
+                                  startInlineEdit({ kind: 'assinaturaPrincipal', focusField: 'posto' });
+                                }
+                              : undefined
+                          }
+                          onDoubleClick={
+                            isInteractiveEditor && !placingTextBoxId
+                              ? (e) => {
+                                  e.stopPropagation();
+                                  startInlineEdit({ kind: 'assinaturaPrincipal', focusField: 'posto' });
+                                }
+                              : undefined
+                          }
                           style={{
                             fontSize: `${sigPostoFontPx}px`,
                             fontWeight: sigCargoBold ? 700 : 400,
@@ -3109,6 +4160,22 @@ export function CertificateSheet({
                       )}
                       {template.assinaturaCargo && (
                         <div
+                          onClick={
+                            isInteractiveEditor && textEditMode && !placingTextBoxId
+                              ? (e) => {
+                                  e.stopPropagation();
+                                  startInlineEdit({ kind: 'assinaturaPrincipal', focusField: 'cargo' });
+                                }
+                              : undefined
+                          }
+                          onDoubleClick={
+                            isInteractiveEditor && !placingTextBoxId
+                              ? (e) => {
+                                  e.stopPropagation();
+                                  startInlineEdit({ kind: 'assinaturaPrincipal', focusField: 'cargo' });
+                                }
+                              : undefined
+                          }
                           style={{
                             fontSize: `${sigCargoFontPx}px`,
                             fontWeight: sigCargoBold ? 700 : 400,
@@ -3143,39 +4210,202 @@ export function CertificateSheet({
                 <div
                   key="secondary-signature"
                   {...secondaryDrag}
+                  ref={(el) => {
+                    secondaryDrag.ref?.(el);
+                    if (isEditingSecondarySig) {
+                      inlineWrapperRef.current = el;
+                    }
+                  }}
                   style={{
                     position: 'relative',
                     left: `${template.segundaAssinaturaOffsetX ?? 0}px`,
                     top: `${template.segundaAssinaturaOffsetY ?? 0}px`,
-                    zIndex: Math.max(
-                      getLayerZ('segundaAssinatura', 'segundaAssinatura'),
-                      maxFrontImageZ + 2
-                    ),
+                    zIndex: isEditingSecondarySig
+                      ? 80
+                      : Math.max(
+                          getLayerZ('segundaAssinatura', 'segundaAssinatura'),
+                          maxFrontImageZ + 2
+                        ),
                     textAlign: 'center',
                     flex:
                       isPortrait && !portraitSignaturesDecoupled ? '1 1 0' : '0 0 auto',
                     width:
                       isPortrait && !portraitSignaturesDecoupled ? undefined : 'max-content',
-                    minWidth: isPortrait ? '180px' : '220px',
+                    minWidth: isEditingSecondarySig
+                      ? '260px'
+                      : isPortrait
+                        ? '180px'
+                        : '220px',
                     maxWidth: isPortrait
                       ? !portraitSignaturesDecoupled
                         ? '48%'
                         : '92%'
                       : 'none',
                     whiteSpace: 'pre-wrap',
-                    fontFamily: hasSecondarySigContent
-                      ? signatureFontCss
-                      : '"Segoe UI", system-ui, sans-serif',
-                    fontStyle: hasSecondarySigContent && sigItalic ? 'italic' : 'normal',
+                    backgroundColor: isEditingSecondarySig
+                      ? 'rgba(255, 255, 255, 0.94)'
+                      : 'transparent',
+                    padding: isEditingSecondarySig ? '4px 10px' : undefined,
+                    fontFamily:
+                      hasSecondarySigContent || isEditingSecondarySig
+                        ? signatureFontCss
+                        : '"Segoe UI", system-ui, sans-serif',
+                    fontStyle:
+                      (hasSecondarySigContent || isEditingSecondarySig) && sigItalic
+                        ? 'italic'
+                        : 'normal',
                     color: '#0f172a',
                     lineHeight: 1.35,
                     ...secondaryDrag.style,
                   }}
                 >
-                  {hasSecondarySigContent ? (
+                  {isEditingSecondarySig ? (
+                    <>
+                      {renderInlineToolbar('2ª Assinatura')}
+                      {showSignatureLine && <div aria-hidden="true" style={secondaryLineStyle} />}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                        <input
+                          ref={inlineInputRef}
+                          type="text"
+                          value={template.segundaAssinaturaNome || ''}
+                          placeholder="Nome da 2ª assinatura"
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            onUpdateTemplate?.((prev) => ({
+                              ...prev,
+                              segundaAssinaturaNome: val,
+                            }));
+                          }}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onMouseDown={(e) => e.stopPropagation()}
+                          onClick={(e) => e.stopPropagation()}
+                          onDoubleClick={(e) => e.stopPropagation()}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape') {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              closeInlineEdit(false);
+                            } else if (e.key === 'Enter') {
+                              e.preventDefault();
+                              sigPostoInputRef.current?.focus();
+                            }
+                          }}
+                          style={{
+                            width: '100%',
+                            background: 'transparent',
+                            border: 'none',
+                            borderBottom: '1px dashed rgba(37, 99, 235, 0.35)',
+                            outline: 'none',
+                            padding: '1px 2px',
+                            fontFamily: 'inherit',
+                            fontSize: `${sigNameFontPx}px`,
+                            fontWeight: sigBold ? 700 : 400,
+                            fontStyle: 'inherit',
+                            letterSpacing: '0.03em',
+                            color: '#0f172a',
+                            textAlign: 'center',
+                          }}
+                        />
+                        <input
+                          ref={sigPostoInputRef}
+                          type="text"
+                          value={template.segundaAssinaturaPosto || ''}
+                          placeholder="Posto / Graduação"
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            onUpdateTemplate?.((prev) => ({
+                              ...prev,
+                              segundaAssinaturaPosto: val,
+                            }));
+                          }}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onMouseDown={(e) => e.stopPropagation()}
+                          onClick={(e) => e.stopPropagation()}
+                          onDoubleClick={(e) => e.stopPropagation()}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape') {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              closeInlineEdit(false);
+                            } else if (e.key === 'Enter') {
+                              e.preventDefault();
+                              sigCargoInputRef.current?.focus();
+                            }
+                          }}
+                          style={{
+                            width: '100%',
+                            background: 'transparent',
+                            border: 'none',
+                            borderBottom: '1px dashed rgba(37, 99, 235, 0.35)',
+                            outline: 'none',
+                            padding: '1px 2px',
+                            fontFamily: 'inherit',
+                            fontSize: `${sigPostoFontPx}px`,
+                            fontWeight: sigCargoBold ? 700 : 400,
+                            fontStyle: 'inherit',
+                            color: '#0f172a',
+                            textAlign: 'center',
+                          }}
+                        />
+                        <input
+                          ref={sigCargoInputRef}
+                          type="text"
+                          value={template.segundaAssinaturaCargo || ''}
+                          placeholder="Cargo / Função"
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            onUpdateTemplate?.((prev) => ({
+                              ...prev,
+                              segundaAssinaturaCargo: val,
+                            }));
+                          }}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onMouseDown={(e) => e.stopPropagation()}
+                          onClick={(e) => e.stopPropagation()}
+                          onDoubleClick={(e) => e.stopPropagation()}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape' || e.key === 'Enter') {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              closeInlineEdit(false);
+                            }
+                          }}
+                          style={{
+                            width: '100%',
+                            background: 'transparent',
+                            border: 'none',
+                            outline: 'none',
+                            padding: '1px 2px',
+                            fontFamily: 'inherit',
+                            fontSize: `${sigCargoFontPx}px`,
+                            fontWeight: sigCargoBold ? 700 : 400,
+                            fontStyle: 'inherit',
+                            color: '#0f172a',
+                            textAlign: 'center',
+                          }}
+                        />
+                      </div>
+                    </>
+                  ) : hasSecondarySigContent ? (
                     <>
                       {showSignatureLine && <div aria-hidden="true" style={secondaryLineStyle} />}
                       <div
+                        onClick={
+                          isInteractiveEditor && textEditMode && !placingTextBoxId
+                            ? (e) => {
+                                e.stopPropagation();
+                                startInlineEdit({ kind: 'segundaAssinatura', focusField: 'nome' });
+                              }
+                            : undefined
+                        }
+                        onDoubleClick={
+                          isInteractiveEditor && !placingTextBoxId
+                            ? (e) => {
+                                e.stopPropagation();
+                                startInlineEdit({ kind: 'segundaAssinatura', focusField: 'nome' });
+                              }
+                            : undefined
+                        }
                         style={{
                           fontSize: `${sigNameFontPx}px`,
                           fontWeight: sigBold ? 700 : 400,
@@ -3187,6 +4417,22 @@ export function CertificateSheet({
                       </div>
                       {template.segundaAssinaturaPosto && (
                         <div
+                          onClick={
+                            isInteractiveEditor && textEditMode && !placingTextBoxId
+                              ? (e) => {
+                                  e.stopPropagation();
+                                  startInlineEdit({ kind: 'segundaAssinatura', focusField: 'posto' });
+                                }
+                              : undefined
+                          }
+                          onDoubleClick={
+                            isInteractiveEditor && !placingTextBoxId
+                              ? (e) => {
+                                  e.stopPropagation();
+                                  startInlineEdit({ kind: 'segundaAssinatura', focusField: 'posto' });
+                                }
+                              : undefined
+                          }
                           style={{
                             fontSize: `${sigPostoFontPx}px`,
                             fontWeight: sigCargoBold ? 700 : 400,
@@ -3198,6 +4444,22 @@ export function CertificateSheet({
                       )}
                       {template.segundaAssinaturaCargo && (
                         <div
+                          onClick={
+                            isInteractiveEditor && textEditMode && !placingTextBoxId
+                              ? (e) => {
+                                  e.stopPropagation();
+                                  startInlineEdit({ kind: 'segundaAssinatura', focusField: 'cargo' });
+                                }
+                              : undefined
+                          }
+                          onDoubleClick={
+                            isInteractiveEditor && !placingTextBoxId
+                              ? (e) => {
+                                  e.stopPropagation();
+                                  startInlineEdit({ kind: 'segundaAssinatura', focusField: 'cargo' });
+                                }
+                              : undefined
+                          }
                           style={{
                             fontSize: `${sigCargoFontPx}px`,
                             fontWeight: sigCargoBold ? 700 : 400,
@@ -3859,49 +5121,119 @@ export function CertificateSheet({
 
                 {(() => {
                   const backTitleDrag = getDragProps('versoTitulo', 'Título do Verso');
+                  const isEditingVersoTitle =
+                    isInteractiveEditor && inlineEdit?.kind === 'versoTitulo';
                   const hasBackTitle = Boolean(backTitleResolved.trim());
                   return (
                     <h2
                       {...backTitleDrag}
+                      ref={(el) => {
+                        backTitleDrag.ref?.(el);
+                        if (isEditingVersoTitle) {
+                          inlineWrapperRef.current = el;
+                        }
+                      }}
                       style={{
                         margin: 0,
                         position: 'relative',
                         left: `${template.versoTituloOffsetX ?? 0}px`,
                         top: `${template.versoTituloOffsetY ?? 0}px`,
-                        zIndex: Math.max(
-                          getLayerZ('versoTitulo'),
-                          maxBackImageZ + 4
-                        ),
+                        zIndex: isEditingVersoTitle
+                          ? 80
+                          : Math.max(getLayerZ('versoTitulo'), maxBackImageZ + 4),
                         width: '100%',
                         textAlign: 'center',
-                        fontSize: hasBackTitle ? `${template.versoTamanhoFonteTitulo ?? 30}px` : '14px',
-                        fontWeight: hasBackTitle ? (backTitleBold ? 800 : 400) : 600,
-                        fontStyle: hasBackTitle && backTitleItalic ? 'italic' : 'normal',
-                        color: hasBackTitle ? '#0f172a' : '#64748b',
-                        fontFamily: hasBackTitle
-                          ? backTitleFontCss
-                          : '"Segoe UI", system-ui, sans-serif',
+                        fontSize:
+                          hasBackTitle || isEditingVersoTitle
+                            ? `${template.versoTamanhoFonteTitulo ?? 30}px`
+                            : '14px',
+                        fontWeight:
+                          hasBackTitle || isEditingVersoTitle ? (backTitleBold ? 800 : 400) : 600,
+                        fontStyle:
+                          (hasBackTitle || isEditingVersoTitle) && backTitleItalic
+                            ? 'italic'
+                            : 'normal',
+                        color: hasBackTitle || isEditingVersoTitle ? '#0f172a' : '#64748b',
+                        fontFamily:
+                          hasBackTitle || isEditingVersoTitle
+                            ? backTitleFontCss
+                            : '"Segoe UI", system-ui, sans-serif',
                         letterSpacing: `${backTitleTrackingEm}em`,
-                        textTransform: hasBackTitle ? 'uppercase' : 'none',
+                        textTransform: hasBackTitle || isEditingVersoTitle ? 'uppercase' : 'none',
                         whiteSpace: 'pre-wrap',
                         lineHeight: 1.15,
-                        backgroundColor:
-                          !hasBackTitle && isInteractiveEditor
+                        backgroundColor: isEditingVersoTitle
+                          ? 'rgba(255, 255, 255, 0.94)'
+                          : !hasBackTitle && isInteractiveEditor
                             ? 'rgba(248, 250, 252, 0.75)'
                             : 'transparent',
                         border:
-                          !hasBackTitle && isInteractiveEditor ? '1.5px dashed #94a3b8' : undefined,
+                          !hasBackTitle && !isEditingVersoTitle && isInteractiveEditor
+                            ? '1.5px dashed #94a3b8'
+                            : undefined,
                         textShadow: 'none',
                         boxShadow: 'none',
-                        padding: hasBackTitle ? '2px 10px' : '12px 14px',
+                        padding: hasBackTitle || isEditingVersoTitle ? '2px 10px' : '12px 14px',
                         ...backTitleDrag.style,
                       }}
                     >
-                      {hasBackTitle
-                        ? backTitleResolved
-                        : isInteractiveEditor
-                          ? 'Título do Verso — clique para editar'
-                          : ''}
+                      {isEditingVersoTitle ? (
+                        <>
+                          {renderInlineToolbar('Título do Verso')}
+                          <textarea
+                            ref={inlineTextareaRef}
+                            value={template.versoTituloCurso || ''}
+                            rows={1}
+                            placeholder="Digite o título do verso (use {{CURSO}} se desejar)"
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              onUpdateTemplate?.((prev) => ({ ...prev, versoTituloCurso: val }));
+                              autoResizeTextarea(e.currentTarget);
+                            }}
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onMouseDown={(e) => e.stopPropagation()}
+                            onClick={(e) => e.stopPropagation()}
+                            onDoubleClick={(e) => e.stopPropagation()}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Escape') {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                closeInlineEdit(false);
+                                return;
+                              }
+                              if (e.key === 'Enter' && !e.shiftKey) {
+                                e.preventDefault();
+                                closeInlineEdit(false);
+                              }
+                            }}
+                            style={{
+                              width: '100%',
+                              background: 'transparent',
+                              border: 'none',
+                              outline: 'none',
+                              resize: 'none',
+                              overflow: 'hidden',
+                              padding: 0,
+                              margin: 0,
+                              fontFamily: 'inherit',
+                              fontSize: 'inherit',
+                              fontWeight: 'inherit',
+                              fontStyle: 'inherit',
+                              letterSpacing: 'inherit',
+                              lineHeight: 'inherit',
+                              color: 'inherit',
+                              textAlign: 'center',
+                              textTransform: 'uppercase',
+                            }}
+                          />
+                        </>
+                      ) : hasBackTitle ? (
+                        backTitleResolved
+                      ) : isInteractiveEditor ? (
+                        'Título do Verso — clique para editar'
+                      ) : (
+                        ''
+                      )}
                     </h2>
                   );
                 })()}
@@ -4187,17 +5519,174 @@ export function CertificateSheet({
                   );
                 }
 
+                const isEditingVersoTable =
+                  isInteractiveEditor && inlineEdit?.kind === 'versoTableCell';
+                const activeCell = isEditingVersoTable ? inlineEdit.cell : null;
+
+                const updateDisciplineCell = (
+                  rowIdx: number,
+                  field: 'nome' | 'carga_horaria' | 'nota',
+                  val: string
+                ) => {
+                  const nextRows = effectiveDisciplines.map((r, i) =>
+                    i === rowIdx ? { ...r, [field]: val } : r
+                  );
+                  if (onManualEditBackDisciplines) {
+                    onManualEditBackDisciplines(nextRows);
+                  } else {
+                    onUpdateTemplate?.((prev) => ({
+                      ...prev,
+                      agruparPorModulos: false,
+                      disciplinas: nextRows,
+                    }));
+                  }
+                };
+
+                const getCellInteractiveProps = (cellKey: VersoTableCellKey) => {
+                  if (!isInteractiveEditor || placingTextBoxId) return {};
+                  const isEditingCell = activeCell === cellKey;
+                  return {
+                    onClick: (e: React.MouseEvent<HTMLElement>) => {
+                      if (isEditingCell) {
+                        e.stopPropagation();
+                        return;
+                      }
+                      if (textEditMode || isEditingVersoTable) {
+                        e.stopPropagation();
+                        startInlineEdit({ kind: 'versoTableCell', cell: cellKey });
+                      }
+                    },
+                    onDoubleClick: (e: React.MouseEvent<HTMLElement>) => {
+                      e.stopPropagation();
+                      startInlineEdit({ kind: 'versoTableCell', cell: cellKey });
+                    },
+                    style: {
+                      cursor: isEditingCell || textEditMode ? 'text' : undefined,
+                      backgroundColor: isEditingCell
+                        ? 'rgba(239, 246, 255, 0.92)'
+                        : undefined,
+                    } as React.CSSProperties,
+                  };
+                };
+
+                const renderTableCellInput = (
+                  value: string,
+                  onChangeVal: (v: string) => void,
+                  opts?: {
+                    align?: 'left' | 'center';
+                    uppercase?: boolean;
+                    multiline?: boolean;
+                    placeholder?: string;
+                  }
+                ) => {
+                  const align = opts?.align || 'left';
+                  if (opts?.multiline) {
+                    return (
+                      <textarea
+                        ref={inlineTextareaRef}
+                        value={value}
+                        rows={1}
+                        placeholder={opts?.placeholder}
+                        onChange={(e) => {
+                          onChangeVal(e.target.value);
+                          autoResizeTextarea(e.currentTarget);
+                        }}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onMouseDown={(e) => e.stopPropagation()}
+                        onClick={(e) => e.stopPropagation()}
+                        onDoubleClick={(e) => e.stopPropagation()}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Escape') {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            closeInlineEdit(false);
+                          } else if (e.key === 'Enter' && !e.shiftKey) {
+                            e.preventDefault();
+                            closeInlineEdit(false);
+                          }
+                        }}
+                        style={{
+                          width: '100%',
+                          background: 'transparent',
+                          border: 'none',
+                          outline: 'none',
+                          resize: 'none',
+                          overflow: 'hidden',
+                          padding: 0,
+                          margin: 0,
+                          fontFamily: 'inherit',
+                          fontSize: 'inherit',
+                          fontWeight: 'inherit',
+                          fontStyle: 'inherit',
+                          lineHeight: 'inherit',
+                          color: 'inherit',
+                          textAlign: align,
+                          textTransform: opts?.uppercase ? 'uppercase' : 'none',
+                        }}
+                      />
+                    );
+                  }
+                  return (
+                    <input
+                      ref={inlineInputRef}
+                      type="text"
+                      value={value}
+                      placeholder={opts?.placeholder}
+                      onChange={(e) => onChangeVal(e.target.value)}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onClick={(e) => e.stopPropagation()}
+                      onDoubleClick={(e) => e.stopPropagation()}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape' || e.key === 'Enter') {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          closeInlineEdit(false);
+                        }
+                      }}
+                      style={{
+                        width: '100%',
+                        background: 'transparent',
+                        border: 'none',
+                        outline: 'none',
+                        padding: 0,
+                        margin: 0,
+                        fontFamily: 'inherit',
+                        fontSize: 'inherit',
+                        fontWeight: 'inherit',
+                        fontStyle: 'inherit',
+                        color: 'inherit',
+                        textAlign: align,
+                        textTransform: opts?.uppercase ? 'uppercase' : 'none',
+                      }}
+                    />
+                  );
+                };
+
+                const colDiscCellProps = getCellInteractiveProps('colDisciplina');
+                const colChCellProps = getCellInteractiveProps('colCargaHoraria');
+                const colNotaCellProps = getCellInteractiveProps('colNota');
+                const labelChTotalCellProps = getCellInteractiveProps('labelCargaTotal');
+                const totalHorasCellProps = getCellInteractiveProps('totalHorasManual');
+                const labelMediaCellProps = getCellInteractiveProps('labelMediaFinal');
+                const mediaFinalCellProps = getCellInteractiveProps('mediaFinalManual');
+
                 return (
                   <table
                     {...backTableDrag}
+                    ref={(el) => {
+                      backTableDrag.ref?.(el);
+                      if (isEditingVersoTable) {
+                        inlineWrapperRef.current = el;
+                      }
+                    }}
                     style={{
                       position: 'relative',
                       left: `${template.versoTabelaOffsetX ?? 0}px`,
                       top: `${template.versoTabelaOffsetY ?? 0}px`,
-                      zIndex: Math.max(
-                        getLayerZ('versoTabela', 'versoTabela'),
-                        maxBackImageZ + 2
-                      ),
+                      zIndex: isEditingVersoTable
+                        ? 80
+                        : Math.max(getLayerZ('versoTabela', 'versoTabela'), maxBackImageZ + 2),
                       width: '100%',
                       height: hasCustomRowSpacing ? 'auto' : '100%',
                       borderCollapse: 'collapse',
@@ -4211,7 +5700,10 @@ export function CertificateSheet({
                 <thead>
                   <tr>
                     <th
+                      onClick={colDiscCellProps.onClick}
+                      onDoubleClick={colDiscCellProps.onDoubleClick}
                       style={{
+                        position: 'relative',
                         width: '70.5%',
                         textAlign: 'left',
                         fontSize: `${headerFontPx}px`,
@@ -4219,11 +5711,25 @@ export function CertificateSheet({
                         padding: `${headerPadYTop}px 10px ${headerPadYBottom}px 4px`,
                         borderBottom: gridLine,
                         borderRight: gridLine,
+                        ...colDiscCellProps.style,
                       }}
                     >
-                      {template.versoColunaDisciplina || 'DISCIPLINAS'}
+                      {isEditingVersoTable && renderInlineToolbar('Quadro de Disciplinas')}
+                      {activeCell === 'colDisciplina'
+                        ? renderTableCellInput(
+                            template.versoColunaDisciplina ?? 'DISCIPLINAS',
+                            (val) =>
+                              onUpdateTemplate?.((prev) => ({
+                                ...prev,
+                                versoColunaDisciplina: val,
+                              })),
+                            { align: 'left', placeholder: 'DISCIPLINAS' }
+                          )
+                        : template.versoColunaDisciplina || 'DISCIPLINAS'}
                     </th>
                     <th
+                      onClick={colChCellProps.onClick}
+                      onDoubleClick={colChCellProps.onDoubleClick}
                       style={{
                         width: '18.5%',
                         textAlign: 'center',
@@ -4232,11 +5738,24 @@ export function CertificateSheet({
                         padding: `${headerPadYTop}px 8px ${headerPadYBottom}px 8px`,
                         borderBottom: gridLine,
                         borderRight: gridLine,
+                        ...colChCellProps.style,
                       }}
                     >
-                      {template.versoColunaCargaHoraria || 'CARGA HORÁRIA'}
+                      {activeCell === 'colCargaHoraria'
+                        ? renderTableCellInput(
+                            template.versoColunaCargaHoraria ?? 'CARGA HORÁRIA',
+                            (val) =>
+                              onUpdateTemplate?.((prev) => ({
+                                ...prev,
+                                versoColunaCargaHoraria: val,
+                              })),
+                            { align: 'center', placeholder: 'CARGA HORÁRIA' }
+                          )
+                        : template.versoColunaCargaHoraria || 'CARGA HORÁRIA'}
                     </th>
                     <th
+                      onClick={colNotaCellProps.onClick}
+                      onDoubleClick={colNotaCellProps.onDoubleClick}
                       style={{
                         width: '11%',
                         textAlign: 'center',
@@ -4244,9 +5763,20 @@ export function CertificateSheet({
                         fontWeight: 500,
                         padding: `${headerPadYTop}px 4px ${headerPadYBottom}px 8px`,
                         borderBottom: gridLine,
+                        ...colNotaCellProps.style,
                       }}
                     >
-                      {template.versoColunaNota || 'NOTA'}
+                      {activeCell === 'colNota'
+                        ? renderTableCellInput(
+                            template.versoColunaNota ?? 'NOTA',
+                            (val) =>
+                              onUpdateTemplate?.((prev) => ({
+                                ...prev,
+                                versoColunaNota: val,
+                              })),
+                            { align: 'center', placeholder: 'NOTA' }
+                          )
+                        : template.versoColunaNota || 'NOTA'}
                     </th>
                   </tr>
                 </thead>
@@ -4270,58 +5800,101 @@ export function CertificateSheet({
                       </td>
                     </tr>
                   ) : (
-                    effectiveDisciplines.map((disc, idx) => (
-                      <tr key={disc.id || idx}>
-                        <td
-                          style={{
-                            padding: `${discRowPadY}px 10px ${discRowPadY}px 4px`,
-                            fontSize: `${discFontPx}px`,
-                            fontWeight: 500,
-                            lineHeight: discLineHeight,
-                            borderBottom: gridLine,
-                            borderRight: gridLine,
-                            verticalAlign: 'middle',
-                            textTransform: 'uppercase',
-                            whiteSpace: 'pre-wrap',
-                          }}
-                        >
-                          {disc.nome}
-                        </td>
-                        <td
-                          style={{
-                            padding: `${discRowPadY}px 8px`,
-                            fontFamily: backNumbersFontCss,
-                            fontSize: `${chFontPx}px`,
-                            fontWeight: 500,
-                            textAlign: 'center',
-                            borderBottom: gridLine,
-                            borderRight: gridLine,
-                            verticalAlign: 'middle',
-                          }}
-                        >
-                          {disc.carga_horaria}
-                        </td>
-                        <td
-                          style={{
-                            padding: `${discRowPadY}px 4px ${discRowPadY}px 8px`,
-                            fontFamily: backNumbersFontCss,
-                            fontSize: `${notaFontPx}px`,
-                            fontWeight: 700,
-                            textAlign: 'center',
-                            color: navyBorder,
-                            borderBottom: gridLine,
-                            verticalAlign: 'middle',
-                          }}
-                        >
-                          {disc.nota || '-'}
-                        </td>
-                      </tr>
-                    ))
+                    effectiveDisciplines.map((disc, idx) => {
+                      const nomeCellKey = `row:${idx}:nome` as VersoTableCellKey;
+                      const chCellKey = `row:${idx}:carga_horaria` as VersoTableCellKey;
+                      const notaCellKey = `row:${idx}:nota` as VersoTableCellKey;
+                      const nomeCellProps = getCellInteractiveProps(nomeCellKey);
+                      const chCellProps = getCellInteractiveProps(chCellKey);
+                      const notaCellProps = getCellInteractiveProps(notaCellKey);
+
+                      return (
+                        <tr key={disc.id || idx}>
+                          <td
+                            onClick={nomeCellProps.onClick}
+                            onDoubleClick={nomeCellProps.onDoubleClick}
+                            style={{
+                              padding: `${discRowPadY}px 10px ${discRowPadY}px 4px`,
+                              fontSize: `${discFontPx}px`,
+                              fontWeight: 500,
+                              lineHeight: discLineHeight,
+                              borderBottom: gridLine,
+                              borderRight: gridLine,
+                              verticalAlign: 'middle',
+                              textTransform: 'uppercase',
+                              whiteSpace: 'pre-wrap',
+                              ...nomeCellProps.style,
+                            }}
+                          >
+                            {activeCell === nomeCellKey
+                              ? renderTableCellInput(
+                                  disc.nome || '',
+                                  (val) => updateDisciplineCell(idx, 'nome', val),
+                                  {
+                                    align: 'left',
+                                    uppercase: true,
+                                    multiline: true,
+                                    placeholder: 'Nome da disciplina / módulo',
+                                  }
+                                )
+                              : disc.nome}
+                          </td>
+                          <td
+                            onClick={chCellProps.onClick}
+                            onDoubleClick={chCellProps.onDoubleClick}
+                            style={{
+                              padding: `${discRowPadY}px 8px`,
+                              fontFamily: backNumbersFontCss,
+                              fontSize: `${chFontPx}px`,
+                              fontWeight: 500,
+                              textAlign: 'center',
+                              borderBottom: gridLine,
+                              borderRight: gridLine,
+                              verticalAlign: 'middle',
+                              ...chCellProps.style,
+                            }}
+                          >
+                            {activeCell === chCellKey
+                              ? renderTableCellInput(
+                                  disc.carga_horaria || '',
+                                  (val) => updateDisciplineCell(idx, 'carga_horaria', val),
+                                  { align: 'center', placeholder: '20h' }
+                                )
+                              : disc.carga_horaria}
+                          </td>
+                          <td
+                            onClick={notaCellProps.onClick}
+                            onDoubleClick={notaCellProps.onDoubleClick}
+                            style={{
+                              padding: `${discRowPadY}px 4px ${discRowPadY}px 8px`,
+                              fontFamily: backNumbersFontCss,
+                              fontSize: `${notaFontPx}px`,
+                              fontWeight: 700,
+                              textAlign: 'center',
+                              color: navyBorder,
+                              borderBottom: gridLine,
+                              verticalAlign: 'middle',
+                              ...notaCellProps.style,
+                            }}
+                          >
+                            {activeCell === notaCellKey
+                              ? renderTableCellInput(
+                                  disc.nota || '',
+                                  (val) => updateDisciplineCell(idx, 'nota', val),
+                                  { align: 'center', placeholder: '10.0' }
+                                )
+                              : disc.nota || '-'}
+                          </td>
+                        </tr>
+                      );
+                    })
                   )}
 
                   {/* Total Hours Row (exact original: divider between Carga Horária and Nota stops above this row) */}
                   <tr>
                     <td
+                      onClick={labelChTotalCellProps.onClick}
+                      onDoubleClick={labelChTotalCellProps.onDoubleClick}
                       style={{
                         padding: `${totalRowPadY}px 10px ${totalRowPadY}px 4px`,
                         fontSize: `${totalLabelFontPx}px`,
@@ -4330,11 +5903,28 @@ export function CertificateSheet({
                         borderRight: gridLine,
                         verticalAlign: 'middle',
                         textTransform: 'uppercase',
+                        ...labelChTotalCellProps.style,
                       }}
                     >
-                      {template.versoLabelCargaTotal || 'CARGA HORÁRIA TOTAL'}
+                      {activeCell === 'labelCargaTotal'
+                        ? renderTableCellInput(
+                            template.versoLabelCargaTotal ?? 'CARGA HORÁRIA TOTAL',
+                            (val) =>
+                              onUpdateTemplate?.((prev) => ({
+                                ...prev,
+                                versoLabelCargaTotal: val,
+                              })),
+                            {
+                              align: 'left',
+                              uppercase: true,
+                              placeholder: 'CARGA HORÁRIA TOTAL',
+                            }
+                          )
+                        : template.versoLabelCargaTotal || 'CARGA HORÁRIA TOTAL'}
                     </td>
                     <td
+                      onClick={totalHorasCellProps.onClick}
+                      onDoubleClick={totalHorasCellProps.onDoubleClick}
                       style={{
                         padding: `${totalRowPadY}px 8px`,
                         fontFamily: backNumbersFontCss,
@@ -4343,9 +5933,24 @@ export function CertificateSheet({
                         textAlign: 'center',
                         borderBottom: gridLine,
                         verticalAlign: 'middle',
+                        ...totalHorasCellProps.style,
                       }}
                     >
-                      {totalHorasLabel}
+                      {activeCell === 'totalHorasManual'
+                        ? renderTableCellInput(
+                            !template.usarCalculoAutomaticoVerso &&
+                              template.cargaHorariaTotalManual !== undefined
+                              ? template.cargaHorariaTotalManual
+                              : totalHorasLabel,
+                            (val) =>
+                              onUpdateTemplate?.((prev) => ({
+                                ...prev,
+                                usarCalculoAutomaticoVerso: false,
+                                cargaHorariaTotalManual: val,
+                              })),
+                            { align: 'center', placeholder: totalHorasLabel }
+                          )
+                        : totalHorasLabel}
                     </td>
                     <td
                       style={{
@@ -4357,6 +5962,8 @@ export function CertificateSheet({
                   {/* Final Average Row (exact original: no bottom border, Média Final value centered across col 2+3) */}
                   <tr>
                     <td
+                      onClick={labelMediaCellProps.onClick}
+                      onDoubleClick={labelMediaCellProps.onDoubleClick}
                       style={{
                         padding: `${finalRowPadTop}px 10px ${finalRowPadBottom}px 4px`,
                         fontSize: `${totalLabelFontPx}px`,
@@ -4364,12 +5971,25 @@ export function CertificateSheet({
                         borderRight: gridLine,
                         verticalAlign: 'middle',
                         textTransform: 'uppercase',
+                        ...labelMediaCellProps.style,
                       }}
                     >
-                      {template.versoLabelMediaFinal || 'MÉDIA FINAL'}
+                      {activeCell === 'labelMediaFinal'
+                        ? renderTableCellInput(
+                            template.versoLabelMediaFinal ?? 'MÉDIA FINAL',
+                            (val) =>
+                              onUpdateTemplate?.((prev) => ({
+                                ...prev,
+                                versoLabelMediaFinal: val,
+                              })),
+                            { align: 'left', uppercase: true, placeholder: 'MÉDIA FINAL' }
+                          )
+                        : template.versoLabelMediaFinal || 'MÉDIA FINAL'}
                     </td>
                     <td
                       colSpan={2}
+                      onClick={mediaFinalCellProps.onClick}
+                      onDoubleClick={mediaFinalCellProps.onDoubleClick}
                       style={{
                         padding: `${finalRowPadTop}px 8px ${finalRowPadBottom}px 8px`,
                         fontFamily: backNumbersFontCss,
@@ -4378,9 +5998,24 @@ export function CertificateSheet({
                         textAlign: 'center',
                         color: navyBorder,
                         verticalAlign: 'middle',
+                        ...mediaFinalCellProps.style,
                       }}
                     >
-                      {mediaFinalLabel}
+                      {activeCell === 'mediaFinalManual'
+                        ? renderTableCellInput(
+                            !template.usarCalculoAutomaticoVerso &&
+                              template.mediaFinalManual !== undefined
+                              ? template.mediaFinalManual
+                              : mediaFinalLabel,
+                            (val) =>
+                              onUpdateTemplate?.((prev) => ({
+                                ...prev,
+                                usarCalculoAutomaticoVerso: false,
+                                mediaFinalManual: val,
+                              })),
+                            { align: 'center', placeholder: mediaFinalLabel }
+                          )
+                        : mediaFinalLabel}
                     </td>
                   </tr>
                 </tbody>
