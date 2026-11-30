@@ -265,11 +265,90 @@ function NauticalOrnateFrame({
   outerMarginPx?: number;
 }) {
   const uid = React.useId().replace(/:/g, '');
-  const ropeHId = `nautical-rope-h-${uid}`;
-  const ropeVId = `nautical-rope-v-${uid}`;
+  const ropeTopId = `nautical-rope-top-${uid}`;
+  const ropeBottomId = `nautical-rope-bot-${uid}`;
+  const ropeLeftId = `nautical-rope-left-${uid}`;
+  const ropeRightId = `nautical-rope-right-${uid}`;
   const cornerId = `corner-ornament-${uid}`;
   const m = Math.max(0, Math.round(outerMarginPx));
   const cornerDelta = m - 14;
+
+  const topRopeY = m + 14;
+  const bottomRopeY = sheetHeight - m - 28;
+  const leftRopeX = m + 14;
+  const rightRopeX = sheetWidth - m - 28;
+  const ropeSpanX = m + 26;
+  const ropeSpanY = m + 26;
+
+  const renderRopeHPattern = (id: string, tx: number, ty: number) => (
+    <pattern
+      id={id}
+      width="24"
+      height="14"
+      patternUnits="userSpaceOnUse"
+      patternTransform={`translate(${tx}, ${ty})`}
+    >
+      <line
+        x1="0"
+        y1="7"
+        x2="24"
+        y2="7"
+        stroke={borderColor}
+        strokeOpacity={0.28}
+        strokeWidth="7"
+      />
+      <path
+        d="M0 7 Q6 1 12 7 T24 7"
+        fill="none"
+        stroke={borderColor}
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+      <path
+        d="M0 7 Q6 13 12 7 T24 7"
+        fill="none"
+        stroke={borderColor}
+        strokeOpacity={0.82}
+        strokeWidth="2.6"
+        strokeLinecap="round"
+      />
+    </pattern>
+  );
+
+  const renderRopeVPattern = (id: string, tx: number, ty: number) => (
+    <pattern
+      id={id}
+      width="14"
+      height="24"
+      patternUnits="userSpaceOnUse"
+      patternTransform={`translate(${tx}, ${ty})`}
+    >
+      <line
+        x1="7"
+        y1="0"
+        x2="7"
+        y2="24"
+        stroke={borderColor}
+        strokeOpacity={0.28}
+        strokeWidth="7"
+      />
+      <path
+        d="M7 0 Q1 6 7 12 T7 24"
+        fill="none"
+        stroke={borderColor}
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+      <path
+        d="M7 0 Q13 6 7 12 T7 24"
+        fill="none"
+        stroke={borderColor}
+        strokeOpacity={0.82}
+        strokeWidth="2.6"
+        strokeLinecap="round"
+      />
+    </pattern>
+  );
 
   return (
     <svg
@@ -285,38 +364,19 @@ function NauticalOrnateFrame({
       }}
     >
       <defs>
-        <pattern id={ropeHId} width="24" height="14" patternUnits="userSpaceOnUse">
-          <path
-            d="M0 7 Q6 1 12 7 T24 7"
-            fill="none"
-            stroke={borderColor}
-            strokeWidth="2.6"
-          />
-          <path
-            d="M0 7 Q6 13 12 7 T24 7"
-            fill="none"
-            stroke="#94a3b8"
-            strokeWidth="1.6"
-          />
-        </pattern>
-        <pattern id={ropeVId} width="14" height="24" patternUnits="userSpaceOnUse">
-          <path
-            d="M7 0 Q1 6 7 12 T7 24"
-            fill="none"
-            stroke={borderColor}
-            strokeWidth="2.6"
-          />
-          <path
-            d="M7 0 Q13 6 7 12 T7 24"
-            fill="none"
-            stroke="#94a3b8"
-            strokeWidth="1.6"
-          />
-        </pattern>
+        {renderRopeHPattern(ropeTopId, ropeSpanX, topRopeY)}
+        {renderRopeHPattern(ropeBottomId, ropeSpanX, bottomRopeY)}
+        {renderRopeVPattern(ropeLeftId, leftRopeX, ropeSpanY)}
+        {renderRopeVPattern(ropeRightId, rightRopeX, ropeSpanY)}
         <g id={cornerId}>
           <path
             d="M14 14 L120 14 L120 26 L44 26 L26 44 L26 120 L14 120 Z"
-            fill="#e2e8f0"
+            fill="#ffffff"
+          />
+          <path
+            d="M14 14 L120 14 L120 26 L44 26 L26 44 L26 120 L14 120 Z"
+            fill={borderColor}
+            fillOpacity={0.18}
             stroke={borderColor}
             strokeWidth="2"
           />
@@ -326,17 +386,28 @@ function NauticalOrnateFrame({
             stroke={borderColor}
             strokeWidth="2.2"
           />
-          <circle cx="38" cy="38" r="10" fill="#f8fafc" stroke={borderColor} strokeWidth="2" />
-          <circle cx="38" cy="38" r="4" fill={borderColor} />
+          <circle cx="38" cy="38" r="10" fill="#ffffff" />
+          <circle
+            cx="38"
+            cy="38"
+            r="10"
+            fill={borderColor}
+            fillOpacity={0.14}
+            stroke={borderColor}
+            strokeWidth="2"
+          />
+          <circle cx="38" cy="38" r="4.5" fill={borderColor} />
           <path
             d="M52 28 Q64 40 52 52 Q40 40 52 28 Z"
-            fill="#cbd5e1"
+            fill={borderColor}
+            fillOpacity={0.24}
             stroke={borderColor}
             strokeWidth="1.4"
           />
           <path
             d="M28 52 Q40 64 52 52 Q40 40 28 52 Z"
-            fill="#cbd5e1"
+            fill={borderColor}
+            fillOpacity={0.24}
             stroke={borderColor}
             strokeWidth="1.4"
           />
@@ -359,26 +430,39 @@ function NauticalOrnateFrame({
         width={sheetWidth - (m + 8) * 2}
         height={sheetHeight - (m + 8) * 2}
         fill="none"
-        stroke="#94a3b8"
+        stroke={borderColor}
+        strokeOpacity={0.65}
         strokeWidth="1.5"
       />
 
-      {/* Braided rope bands (equal width 14px on all 4 sides) */}
-      <rect x={m + 26} y={m + 14} width={sheetWidth - (m + 26) * 2} height="14" fill={`url(#${ropeHId})`} />
+      {/* Braided rope bands (equal width 14px, 100% colored & aligned on all 4 sides) */}
       <rect
-        x={m + 26}
-        y={sheetHeight - m - 28}
-        width={sheetWidth - (m + 26) * 2}
+        x={ropeSpanX}
+        y={topRopeY}
+        width={sheetWidth - ropeSpanX * 2}
         height="14"
-        fill={`url(#${ropeHId})`}
+        fill={`url(#${ropeTopId})`}
       />
-      <rect x={m + 14} y={m + 26} width="14" height={sheetHeight - (m + 26) * 2} fill={`url(#${ropeVId})`} />
       <rect
-        x={sheetWidth - m - 28}
-        y={m + 26}
+        x={ropeSpanX}
+        y={bottomRopeY}
+        width={sheetWidth - ropeSpanX * 2}
+        height="14"
+        fill={`url(#${ropeBottomId})`}
+      />
+      <rect
+        x={leftRopeX}
+        y={ropeSpanY}
         width="14"
-        height={sheetHeight - (m + 26) * 2}
-        fill={`url(#${ropeVId})`}
+        height={sheetHeight - ropeSpanY * 2}
+        fill={`url(#${ropeLeftId})`}
+      />
+      <rect
+        x={rightRopeX}
+        y={ropeSpanY}
+        width="14"
+        height={sheetHeight - ropeSpanY * 2}
+        fill={`url(#${ropeRightId})`}
       />
 
       {/* Inner hairline border (exact 40px total border thickness on all 4 sides) */}
@@ -397,7 +481,8 @@ function NauticalOrnateFrame({
         width={sheetWidth - (m + 40) * 2}
         height={sheetHeight - (m + 40) * 2}
         fill="none"
-        stroke="#cbd5e1"
+        stroke={borderColor}
+        strokeOpacity={0.45}
         strokeWidth="1"
       />
 
@@ -424,19 +509,31 @@ function NauticalOrnateFrame({
 
       {/* Classic Bottom Center Nautical Knot */}
       <g transform={`translate(${sheetWidth / 2}, ${sheetHeight - (m + 24)})`}>
-        <ellipse cx="0" cy="0" rx="52" ry="20" fill="#f8fafc" stroke={borderColor} strokeWidth="2.5" />
+        <ellipse cx="0" cy="0" rx="52" ry="20" fill="#ffffff" />
+        <ellipse
+          cx="0"
+          cy="0"
+          rx="52"
+          ry="20"
+          fill={borderColor}
+          fillOpacity={0.18}
+          stroke={borderColor}
+          strokeWidth="2.5"
+        />
         <path
           d="M-38 0 C-26 -16, -6 -16, 0 0 C6 16, 26 16, 38 0 C26 -16, 6 -16, 0 0 C-6 16, -26 16, -38 0 Z"
-          fill="#e2e8f0"
+          fill={borderColor}
+          fillOpacity={0.3}
           stroke={borderColor}
-          strokeWidth="3.2"
+          strokeWidth="3.4"
           strokeLinejoin="round"
         />
         <path
           d="M-22 -8 Q0 12 22 -8 M-22 8 Q0 -12 22 8"
           fill="none"
-          stroke="#64748b"
-          strokeWidth="2"
+          stroke={borderColor}
+          strokeOpacity={0.85}
+          strokeWidth="2.2"
           strokeLinecap="round"
         />
       </g>

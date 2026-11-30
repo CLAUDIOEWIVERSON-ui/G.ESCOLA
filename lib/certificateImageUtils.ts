@@ -6,7 +6,7 @@ const inFlightFrameCache = new Map<string, Promise<string>>();
 function isNearWhitePixel(r: number, g: number, b: number): boolean {
   const minC = Math.min(r, g, b);
   const maxC = Math.max(r, g, b);
-  return minC >= 232 && maxC - minC <= 24;
+  return minC >= 242 && maxC - minC <= 14;
 }
 
 export interface UniformFrameResult {
@@ -369,7 +369,7 @@ export function buildUniformFrameDataUrl(
           let maxDepth = straightDepth;
 
           for (let x = scanX0; x <= scanX1; x++) {
-            for (let d = straightDepth + 4; d < Math.floor(bh * 0.25); d++) {
+            for (let d = straightDepth + 8; d < Math.floor(bh * 0.25); d++) {
               const y = isTop ? by0 + d : by1 - d;
               if (alphaAt(x, y) > 20) {
                 if (x < minX) minX = x;
@@ -379,7 +379,7 @@ export function buildUniformFrameDataUrl(
             }
           }
 
-          if (maxX >= minX && maxDepth > straightDepth + 5) {
+          if (maxX >= minX && maxDepth > straightDepth + 10) {
             const pad = 8;
             return {
               kx0: Math.max(bx0 + cornerSrcW + 4, minX - pad),
