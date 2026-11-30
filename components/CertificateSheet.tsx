@@ -3339,6 +3339,15 @@ export function CertificateSheet({
                 const hasTitle = Boolean(template.titulo?.trim());
                 const titleSizePx = template.tamanhoFonteTitulo ?? 42;
                 const titleTrackingEm = template.espacamentoLetrasTitulo ?? 0.16;
+                const innerContentW = Math.max(200, sheetWidth - contentPadHorizPx * 2);
+                const titleWidthPct = template.larguraBlocoTituloPct;
+                const titleBlockWidthPx =
+                  titleWidthPct !== undefined
+                    ? Math.min(
+                        sheetWidth - 24,
+                        Math.max(180, Math.round(innerContentW * (titleWidthPct / 100)))
+                      )
+                    : undefined;
                 return (
                   <h1
                     {...drag}
@@ -3356,6 +3365,15 @@ export function CertificateSheet({
                       zIndex: isEditingTitle
                         ? 80
                         : Math.max(getLayerZ('titulo', 'titulo'), maxFrontImageZ + 2),
+                      width:
+                        titleBlockWidthPx !== undefined
+                          ? `${titleBlockWidthPx}px`
+                          : isEditingTitle
+                            ? '100%'
+                            : undefined,
+                      maxWidth: titleBlockWidthPx !== undefined ? `${titleBlockWidthPx}px` : '100%',
+                      flexShrink: 0,
+                      boxSizing: 'border-box',
                       fontSize: hasTitle || isEditingTitle ? `${titleSizePx}px` : '16px',
                       fontWeight: hasTitle || isEditingTitle ? (titleBold ? 700 : 400) : 600,
                       fontStyle: (hasTitle || isEditingTitle) && titleItalic ? 'italic' : 'normal',
@@ -3382,7 +3400,8 @@ export function CertificateSheet({
                         : !hasTitle && isInteractiveEditor
                           ? '12px 32px'
                           : undefined,
-                      minWidth: isEditingTitle ? '340px' : undefined,
+                      minWidth:
+                        titleBlockWidthPx === undefined && isEditingTitle ? '340px' : undefined,
                       minHeight: !hasTitle && !isEditingTitle && !isInteractiveEditor ? '48px' : undefined,
                       textShadow: 'none',
                       boxShadow: 'none',

@@ -2008,6 +2008,64 @@ export function CertificateInspectorPanel({
                   />
                 </div>
               </div>
+
+              <div className="pt-2 border-t border-slate-200">
+                <div className="flex items-center justify-between text-[11px] font-bold text-slate-700 mb-1">
+                  <span>Largura do Bloco do Título</span>
+                  <div className="flex items-center gap-2">
+                    {template.larguraBlocoTituloPct !== undefined && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setTemplate((prev) => ({
+                            ...prev,
+                            larguraBlocoTituloPct: undefined,
+                          }))
+                        }
+                        className="text-[10px] font-semibold text-blue-700 hover:text-blue-900 underline cursor-pointer"
+                      >
+                        Padrão
+                      </button>
+                    )}
+                    <span className="font-mono text-blue-900">
+                      {template.larguraBlocoTituloPct ?? 100}%
+                    </span>
+                  </div>
+                </div>
+                <input
+                  type="range"
+                  min={50}
+                  max={140}
+                  step={1}
+                  value={template.larguraBlocoTituloPct ?? 100}
+                  onChange={(e) =>
+                    setTemplate((prev) => ({
+                      ...prev,
+                      larguraBlocoTituloPct: Number(e.target.value),
+                    }))
+                  }
+                  className="w-full accent-blue-800"
+                />
+                <div className="flex flex-wrap gap-1 mt-1">
+                  {[70, 85, 100, 115, 130, 140].map((pct) => (
+                    <button
+                      key={pct}
+                      type="button"
+                      onClick={() =>
+                        setTemplate((prev) => ({ ...prev, larguraBlocoTituloPct: pct }))
+                      }
+                      className={cn(
+                        'px-1.5 py-0.5 rounded border text-[10px] font-bold cursor-pointer',
+                        (template.larguraBlocoTituloPct ?? 100) === pct
+                          ? 'bg-blue-900 text-white border-blue-900'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-blue-50'
+                      )}
+                    >
+                      {pct}%
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
 
             <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
@@ -6930,6 +6988,7 @@ export function CertificateInspectorPanel({
                       margemInternaLateralCm: undefined,
                       margemInternaVerticalCm: undefined,
                       larguraBlocoTextoPct: undefined,
+                      larguraBlocoTituloPct: undefined,
                       margemTextoEsquerdaPx: 0,
                       margemTextoDireitaPx: 0,
                       margemTextoSuperiorPx: 0,

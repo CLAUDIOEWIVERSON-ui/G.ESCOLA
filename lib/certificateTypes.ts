@@ -276,6 +276,7 @@ export interface CertificateTemplateConfig {
   margemInternaLateralCm?: number;
   margemInternaVerticalCm?: number;
   larguraBlocoTextoPct?: number;
+  larguraBlocoTituloPct?: number;
   margemTextoEsquerdaPx?: number;
   margemTextoDireitaPx?: number;
   margemTextoSuperiorPx?: number;
