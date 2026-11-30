@@ -3,8 +3,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Bold, Check, Italic, SlidersHorizontal, Type } from 'lucide-react';
 import {
-  getCachedTransparentFrameSrc,
-  makeFrameCenterTransparent,
+  UniformFrameResult,
+  buildUniformFrameDataUrl,
+  getCachedUniformFrame,
 } from '@/lib/certificateImageUtils';
 import {
   CertificateDisciplineRow,
@@ -255,12 +256,21 @@ function NauticalOrnateFrame({
   zIndex = 5,
   sheetWidth = 1123,
   sheetHeight = 794,
+  outerMarginPx = 22,
 }: {
   borderColor?: string;
   zIndex?: number;
   sheetWidth?: number;
   sheetHeight?: number;
+  outerMarginPx?: number;
 }) {
+  const uid = React.useId().replace(/:/g, '');
+  const ropeHId = `nautical-rope-h-${uid}`;
+  const ropeVId = `nautical-rope-v-${uid}`;
+  const cornerId = `corner-ornament-${uid}`;
+  const m = Math.max(0, Math.round(outerMarginPx));
+  const cornerDelta = m - 14;
+
   return (
     <svg
       viewBox={`0 0 ${sheetWidth} ${sheetHeight}`}
@@ -275,12 +285,7 @@ function NauticalOrnateFrame({
       }}
     >
       <defs>
-        <pattern
-          id="nautical-rope-h"
-          width="24"
-          height="14"
-          patternUnits="userSpaceOnUse"
-        >
+        <pattern id={ropeHId} width="24" height="14" patternUnits="userSpaceOnUse">
           <path
             d="M0 7 Q6 1 12 7 T24 7"
             fill="none"
@@ -294,12 +299,7 @@ function NauticalOrnateFrame({
             strokeWidth="1.6"
           />
         </pattern>
-        <pattern
-          id="nautical-rope-v"
-          width="14"
-          height="24"
-          patternUnits="userSpaceOnUse"
-        >
+        <pattern id={ropeVId} width="14" height="24" patternUnits="userSpaceOnUse">
           <path
             d="M7 0 Q1 6 7 12 T7 24"
             fill="none"
@@ -313,7 +313,7 @@ function NauticalOrnateFrame({
             strokeWidth="1.6"
           />
         </pattern>
-        <g id="corner-ornament">
+        <g id={cornerId}>
           <path
             d="M14 14 L120 14 L120 26 L44 26 L26 44 L26 120 L14 120 Z"
             fill="#e2e8f0"
@@ -343,60 +343,87 @@ function NauticalOrnateFrame({
         </g>
       </defs>
 
-      {/* Outer classic frame */}
+      {/* Outer classic frame (equal margin m on all 4 sides) */}
       <rect
-        x="14"
-        y="14"
-        width={sheetWidth - 28}
-        height={sheetHeight - 28}
+        x={m}
+        y={m}
+        width={sheetWidth - m * 2}
+        height={sheetHeight - m * 2}
         fill="none"
         stroke={borderColor}
         strokeWidth="4"
       />
       <rect
-        x="22"
-        y="22"
-        width={sheetWidth - 44}
-        height={sheetHeight - 44}
+        x={m + 8}
+        y={m + 8}
+        width={sheetWidth - (m + 8) * 2}
+        height={sheetHeight - (m + 8) * 2}
         fill="none"
         stroke="#94a3b8"
         strokeWidth="1.5"
       />
 
-      {/* Braided rope bands */}
-      <rect x="40" y="28" width={sheetWidth - 80} height="14" fill="url(#nautical-rope-h)" />
-      <rect x="40" y={sheetHeight - 42} width={sheetWidth - 80} height="14" fill="url(#nautical-rope-h)" />
-      <rect x="28" y="40" width="14" height={sheetHeight - 80} fill="url(#nautical-rope-v)" />
-      <rect x={sheetWidth - 42} y="40" width="14" height={sheetHeight - 80} fill="url(#nautical-rope-v)" />
-
-      {/* Inner hairline border */}
+      {/* Braided rope bands (equal width 14px on all 4 sides) */}
+      <rect x={m + 26} y={m + 14} width={sheetWidth - (m + 26) * 2} height="14" fill={`url(#${ropeHId})`} />
       <rect
-        x="48"
-        y="48"
-        width={sheetWidth - 96}
-        height={sheetHeight - 96}
+        x={m + 26}
+        y={sheetHeight - m - 28}
+        width={sheetWidth - (m + 26) * 2}
+        height="14"
+        fill={`url(#${ropeHId})`}
+      />
+      <rect x={m + 14} y={m + 26} width="14" height={sheetHeight - (m + 26) * 2} fill={`url(#${ropeVId})`} />
+      <rect
+        x={sheetWidth - m - 28}
+        y={m + 26}
+        width="14"
+        height={sheetHeight - (m + 26) * 2}
+        fill={`url(#${ropeVId})`}
+      />
+
+      {/* Inner hairline border (exact 40px total border thickness on all 4 sides) */}
+      <rect
+        x={m + 34}
+        y={m + 34}
+        width={sheetWidth - (m + 34) * 2}
+        height={sheetHeight - (m + 34) * 2}
         fill="none"
         stroke={borderColor}
         strokeWidth="2"
       />
       <rect
-        x="54"
-        y="54"
-        width={sheetWidth - 108}
-        height={sheetHeight - 108}
+        x={m + 40}
+        y={m + 40}
+        width={sheetWidth - (m + 40) * 2}
+        height={sheetHeight - (m + 40) * 2}
         fill="none"
         stroke="#cbd5e1"
         strokeWidth="1"
       />
 
-      {/* Four ornate corners */}
-      <use href="#corner-ornament" x="0" y="0" />
-      <use href="#corner-ornament" x="0" y="0" transform={`translate(${sheetWidth}, 0) scale(-1, 1)`} />
-      <use href="#corner-ornament" x="0" y="0" transform={`translate(0, ${sheetHeight}) scale(1, -1)`} />
-      <use href="#corner-ornament" x="0" y="0" transform={`translate(${sheetWidth}, ${sheetHeight}) scale(-1, -1)`} />
+      {/* Four ornate corners positioned identically at inset m */}
+      <use href={`#${cornerId}`} x="0" y="0" transform={`translate(${cornerDelta}, ${cornerDelta})`} />
+      <use
+        href={`#${cornerId}`}
+        x="0"
+        y="0"
+        transform={`translate(${sheetWidth - cornerDelta}, ${cornerDelta}) scale(-1, 1)`}
+      />
+      <use
+        href={`#${cornerId}`}
+        x="0"
+        y="0"
+        transform={`translate(${cornerDelta}, ${sheetHeight - cornerDelta}) scale(1, -1)`}
+      />
+      <use
+        href={`#${cornerId}`}
+        x="0"
+        y="0"
+        transform={`translate(${sheetWidth - cornerDelta}, ${sheetHeight - cornerDelta}) scale(-1, -1)`}
+      />
 
       {/* Classic Bottom Center Nautical Knot */}
-      <g transform={`translate(${sheetWidth / 2}, ${sheetHeight - 38})`}>
+      <g transform={`translate(${sheetWidth / 2}, ${sheetHeight - (m + 24)})`}>
         <ellipse cx="0" cy="0" rx="52" ry="20" fill="#f8fafc" stroke={borderColor} strokeWidth="2.5" />
         <path
           d="M-38 0 C-26 -16, -6 -16, 0 0 C6 16, 26 16, 38 0 C26 -16, 6 -16, 0 0 C-6 16, -26 16, -38 0 Z"
@@ -499,7 +526,7 @@ export function CertificateSheet({
   const [activeCustomBoxDragId, setActiveCustomBoxDragId] = useState<string | null>(null);
   const [activeCustomImageDragId, setActiveCustomImageDragId] = useState<string | null>(null);
   const [hoveredObject, setHoveredObject] = useState<CertificateSelectableObject | null>(null);
-  const [transparentFrameMap, setTransparentFrameMap] = useState<Record<string, string>>({});
+  const [uniformFrameMap, setUniformFrameMap] = useState<Record<string, UniformFrameResult>>({});
   const [alignmentGuides, setAlignmentGuides] = useState<{
     horizontal: HorizontalAlignmentGuide[];
     vertical: VerticalAlignmentGuide[];
@@ -519,12 +546,30 @@ export function CertificateSheet({
     template.estiloMolduraFrente ??
     (template.usarMolduraOriginal !== false ? 'original' : 'vetorial');
   const shouldProcessFrontFrame = side === 'front' && resolvedFrontFrameStyle === 'original';
+  const hasFrontOuterMargin = template.margemExternaMolduraCm !== undefined;
+  const frontOuterMarginPx =
+    resolvedFrontFrameStyle === 'nenhuma'
+      ? 0
+      : hasFrontOuterMargin
+        ? cmToPx(template.margemExternaMolduraCm!)
+        : 22;
+  const frontFrameBoxW = Math.max(100, Math.round(sheetWidth - frontOuterMarginPx * 2));
+  const frontFrameBoxH = Math.max(100, Math.round(sheetHeight - frontOuterMarginPx * 2));
 
   const rawBackFrameSrc = resolveAssetCacheSrc(
     template.molduraVersoUrl || template.molduraFrenteUrl || '/assets/certificado-moldura-frente.png'
   );
   const resolvedBackFrameStyle = template.estiloMolduraVerso ?? 'classica';
   const shouldProcessBackFrame = side === 'back' && resolvedBackFrameStyle === 'original';
+  const hasBackOuterMargin = template.margemExternaMolduraVersoCm !== undefined;
+  const backOuterMarginPx =
+    resolvedBackFrameStyle === 'nenhuma'
+      ? 0
+      : hasBackOuterMargin
+        ? cmToPx(template.margemExternaMolduraVersoCm!)
+        : 22;
+  const backFrameBoxW = Math.max(100, Math.round(sheetWidth - backOuterMarginPx * 2));
+  const backFrameBoxH = Math.max(100, Math.round(sheetHeight - backOuterMarginPx * 2));
 
   useEffect(() => {
     const srcToProcess = shouldProcessFrontFrame
@@ -532,28 +577,45 @@ export function CertificateSheet({
       : shouldProcessBackFrame
         ? rawBackFrameSrc
         : '';
+    const boxW = shouldProcessFrontFrame ? frontFrameBoxW : backFrameBoxW;
+    const boxH = shouldProcessFrontFrame ? frontFrameBoxH : backFrameBoxH;
     if (!srcToProcess) return;
-    if (getCachedTransparentFrameSrc(srcToProcess)) return;
+    if (getCachedUniformFrame(srcToProcess, boxW, boxH)) return;
+    const cacheKey = `${srcToProcess}::${boxW}x${boxH}`;
     let active = true;
-    void makeFrameCenterTransparent(srcToProcess).then((processed) => {
-      if (!active || !processed || processed === srcToProcess) return;
-      setTransparentFrameMap((prev) =>
-        prev[srcToProcess] === processed ? prev : { ...prev, [srcToProcess]: processed }
+    void buildUniformFrameDataUrl(srcToProcess, boxW, boxH).then((processed) => {
+      if (!active || !processed.url) return;
+      setUniformFrameMap((prev) =>
+        prev[cacheKey]?.url === processed.url ? prev : { ...prev, [cacheKey]: processed }
       );
     });
     return () => {
       active = false;
     };
-  }, [shouldProcessFrontFrame, rawFrontFrameSrc, shouldProcessBackFrame, rawBackFrameSrc]);
+  }, [
+    shouldProcessFrontFrame,
+    rawFrontFrameSrc,
+    frontFrameBoxW,
+    frontFrameBoxH,
+    shouldProcessBackFrame,
+    rawBackFrameSrc,
+    backFrameBoxW,
+    backFrameBoxH,
+  ]);
 
-  const effectiveFrontFrameSrc =
-    getCachedTransparentFrameSrc(rawFrontFrameSrc) ||
-    transparentFrameMap[rawFrontFrameSrc] ||
-    rawFrontFrameSrc;
-  const effectiveBackFrameSrc =
-    getCachedTransparentFrameSrc(rawBackFrameSrc) ||
-    transparentFrameMap[rawBackFrameSrc] ||
-    rawBackFrameSrc;
+  const frontFrameCacheKey = `${rawFrontFrameSrc}::${frontFrameBoxW}x${frontFrameBoxH}`;
+  const frontUniformFrame =
+    getCachedUniformFrame(rawFrontFrameSrc, frontFrameBoxW, frontFrameBoxH) ||
+    uniformFrameMap[frontFrameCacheKey];
+  const effectiveFrontFrameSrc = frontUniformFrame?.url || rawFrontFrameSrc;
+  const frontOriginalBorderPx = frontUniformFrame?.borderPx ?? 64;
+
+  const backFrameCacheKey = `${rawBackFrameSrc}::${backFrameBoxW}x${backFrameBoxH}`;
+  const backUniformFrame =
+    getCachedUniformFrame(rawBackFrameSrc, backFrameBoxW, backFrameBoxH) ||
+    uniformFrameMap[backFrameCacheKey];
+  const effectiveBackFrameSrc = backUniformFrame?.url || rawBackFrameSrc;
+  const backOriginalBorderPx = backUniformFrame?.borderPx ?? 64;
 
   const dragToSelectMap: Record<DraggableCertificateElement, CertificateSelectableObject> = {
     logoEsquerda: 'brasaoEsquerdo',
@@ -2738,53 +2800,42 @@ export function CertificateSheet({
       frontWmScaleW === 100 &&
       frontWmScaleH === 100;
 
-    const hasFormalOuterMargin = template.margemExternaMolduraCm !== undefined;
     const hasFormalInnerMargin = template.margemInternaLateralCm !== undefined;
     const hasFormalVertMargin = template.margemInternaVerticalCm !== undefined;
-    const outerFrameMarginPx = hasFormalOuterMargin
-      ? cmToPx(template.margemExternaMolduraCm!)
-      : 22;
+    const outerFrameMarginPx = frontOuterMarginPx;
+    const frontFrameThicknessPx =
+      frontFrameStyle === 'nenhuma'
+        ? 0
+        : frontFrameStyle === 'simples'
+          ? 8
+          : frontFrameStyle === 'vetorial'
+            ? 40
+            : frontOriginalBorderPx;
+    const defaultFrontInnerGapPx =
+      frontFrameStyle === 'nenhuma'
+        ? 48
+        : frontFrameStyle === 'simples'
+          ? 24
+          : 18;
     const contentPadHorizPx =
-      hasFormalOuterMargin || hasFormalInnerMargin
-        ? (hasFormalOuterMargin
-            ? outerFrameMarginPx
-            : frontFrameStyle === 'nenhuma'
-              ? 0
-              : 22) +
-          (hasFormalInnerMargin
-            ? cmToPx(template.margemInternaLateralCm!)
-            : isPortrait
-              ? 52
-              : 82)
-        : isPortrait
-          ? 70
-          : 104;
+      outerFrameMarginPx +
+      frontFrameThicknessPx +
+      (hasFormalInnerMargin
+        ? cmToPx(template.margemInternaLateralCm!)
+        : defaultFrontInnerGapPx);
     const contentPadTopPx =
-      hasFormalOuterMargin || hasFormalVertMargin
-        ? (hasFormalOuterMargin
-            ? outerFrameMarginPx
-            : frontFrameStyle === 'nenhuma'
-              ? 0
-              : 22) +
-          (hasFormalVertMargin ? cmToPx(template.margemInternaVerticalCm!) : isPortrait ? 72 : 56)
-        : isPortrait
-          ? 92
-          : 84;
+      outerFrameMarginPx +
+      frontFrameThicknessPx +
+      (hasFormalVertMargin
+        ? cmToPx(template.margemInternaVerticalCm!)
+        : defaultFrontInnerGapPx);
     const contentPadBottomPx =
-      hasFormalOuterMargin || hasFormalVertMargin
-        ? (hasFormalOuterMargin
-            ? outerFrameMarginPx
-            : frontFrameStyle === 'nenhuma'
-              ? 0
-              : 22) +
-          (hasFormalVertMargin ? cmToPx(template.margemInternaVerticalCm!) : isPortrait ? 72 : 56)
-        : isPortrait
-          ? 92
-          : 86;
-    const frameHitThreshold = Math.max(62, outerFrameMarginPx + 18);
-    const vetorialInsetPx = hasFormalOuterMargin
-      ? Math.max(0, outerFrameMarginPx - 14)
-      : 0;
+      outerFrameMarginPx +
+      frontFrameThicknessPx +
+      (hasFormalVertMargin
+        ? cmToPx(template.margemInternaVerticalCm!)
+        : defaultFrontInnerGapPx);
+    const frameHitThreshold = outerFrameMarginPx + Math.max(24, frontFrameThicknessPx);
     const frontFrameZ = 1;
     const maxFrontImageZ = Math.max(
       frontFrameZ,
@@ -2843,7 +2894,7 @@ export function CertificateSheet({
           }}
           className="shadow-xl"
         >
-          {/* Front Frame (original ornate PNG, nautical SVG, clean simple line, or none) */}
+          {/* Front Frame (uniform 4-sided borders and equal margins in Landscape & Portrait) */}
           {frontFrameStyle === 'original' ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -2852,14 +2903,10 @@ export function CertificateSheet({
               crossOrigin="anonymous"
               style={{
                 position: 'absolute',
-                top: hasFormalOuterMargin ? `${outerFrameMarginPx}px` : '18px',
-                left: hasFormalOuterMargin ? `${outerFrameMarginPx}px` : '16px',
-                width: hasFormalOuterMargin
-                  ? `${sheetWidth - outerFrameMarginPx * 2}px`
-                  : `${sheetWidth - 32}px`,
-                height: hasFormalOuterMargin
-                  ? `${sheetHeight - outerFrameMarginPx * 2}px`
-                  : `${sheetHeight - 36}px`,
+                top: `${outerFrameMarginPx}px`,
+                left: `${outerFrameMarginPx}px`,
+                width: `${frontFrameBoxW}px`,
+                height: `${frontFrameBoxH}px`,
                 objectFit: 'fill',
                 pointerEvents: 'none',
                 mixBlendMode: 'multiply',
@@ -2867,33 +2914,13 @@ export function CertificateSheet({
               }}
             />
           ) : frontFrameStyle === 'vetorial' ? (
-            hasFormalOuterMargin ? (
-              <div
-                style={{
-                  position: 'absolute',
-                  top: `${vetorialInsetPx}px`,
-                  left: `${vetorialInsetPx}px`,
-                  width: `${sheetWidth - vetorialInsetPx * 2}px`,
-                  height: `${sheetHeight - vetorialInsetPx * 2}px`,
-                  pointerEvents: 'none',
-                  zIndex: frontFrameZ,
-                }}
-              >
-                <NauticalOrnateFrame
-                  borderColor={template.corBordaFrente || '#52525b'}
-                  zIndex={frontFrameZ}
-                  sheetWidth={sheetWidth}
-                  sheetHeight={sheetHeight}
-                />
-              </div>
-            ) : (
-              <NauticalOrnateFrame
-                borderColor={template.corBordaFrente || '#52525b'}
-                zIndex={frontFrameZ}
-                sheetWidth={sheetWidth}
-                sheetHeight={sheetHeight}
-              />
-            )
+            <NauticalOrnateFrame
+              borderColor={template.corBordaFrente || '#52525b'}
+              zIndex={frontFrameZ}
+              sheetWidth={sheetWidth}
+              sheetHeight={sheetHeight}
+              outerMarginPx={outerFrameMarginPx}
+            />
           ) : frontFrameStyle === 'simples' ? (
             <div
               style={{
@@ -3038,7 +3065,7 @@ export function CertificateSheet({
                 display: 'flex',
                 alignItems: 'flex-start',
                 justifyContent: 'space-between',
-                padding: hasFormalInnerMargin ? '0px' : '0 24px',
+                padding: '0px',
                 minHeight:
                   showLeftLogo || showCenterLogo || showRightLogo
                     ? hasFormalVertMargin
@@ -3303,7 +3330,7 @@ export function CertificateSheet({
                 flexDirection: 'column',
                 alignItems: 'center',
                 gap: template.espacamentoDataTextoPx !== undefined ? '18px' : '24px',
-                marginTop: hasFormalOuterMargin || hasFormalInnerMargin ? '0px' : '-10px',
+                marginTop: '0px',
               }}
             >
               {(() => {
@@ -4575,11 +4602,7 @@ export function CertificateSheet({
                     alignItems: 'flex-end',
                     justifyContent: sigJustify,
                     flexWrap: 'nowrap',
-                    padding: hasFormalInnerMargin
-                      ? '0 0 4px 0'
-                      : hasSecondSig
-                        ? '0 14px 6px 14px'
-                        : '0 20px 6px 20px',
+                    padding: '0px',
                     gap: isPortrait && hasSecondSig ? '16px' : '24px',
                   }}
                 >
@@ -4735,51 +4758,44 @@ export function CertificateSheet({
   // BACK (VERSO)
   const navyBorder = template.corBordaVerso || '#071b3b';
   const gridLine = '1px solid #1e293b';
-  const backFrameStyle = template.estiloMolduraVerso ?? 'classica';
-  const hasBackOuterMargin = template.margemExternaMolduraVersoCm !== undefined;
+  const backFrameStyle = resolvedBackFrameStyle;
   const hasBackInnerLat = template.margemInternaLateralVersoCm !== undefined;
   const hasBackInnerVert = template.margemInternaVerticalVersoCm !== undefined;
-  const backOuterMarginPx = hasBackOuterMargin
-    ? cmToPx(template.margemExternaMolduraVersoCm!)
-    : 18;
   const backFrameThickness =
-    backFrameStyle === 'classica' ? 18 : backFrameStyle === 'simples' ? 8 : 0;
+    backFrameStyle === 'nenhuma'
+      ? 0
+      : backFrameStyle === 'classica'
+        ? 18
+        : backFrameStyle === 'simples'
+          ? 8
+          : backFrameStyle === 'vetorial'
+            ? 40
+            : backOriginalBorderPx;
+  const defaultBackInnerGapPx =
+    backFrameStyle === 'nenhuma'
+      ? 40
+      : backFrameStyle === 'simples'
+        ? 20
+        : 16;
   const backPadLeftRight =
     backOuterMarginPx +
     backFrameThickness +
     (hasBackInnerLat
       ? cmToPx(template.margemInternaLateralVersoCm!)
-      : backFrameStyle === 'classica'
-        ? 16
-        : backFrameStyle === 'nenhuma'
-          ? 28
-          : isPortrait
-            ? 30
-            : 44);
+      : defaultBackInnerGapPx);
   const backPadTop =
     backOuterMarginPx +
     backFrameThickness +
     (hasBackInnerVert
       ? cmToPx(template.margemInternaVerticalVersoCm!)
-      : backFrameStyle === 'classica'
-        ? 9
-        : backFrameStyle === 'nenhuma'
-          ? 24
-          : 40);
+      : defaultBackInnerGapPx);
   const backPadBottom =
     backOuterMarginPx +
     backFrameThickness +
     (hasBackInnerVert
       ? cmToPx(template.margemInternaVerticalVersoCm!)
-      : backFrameStyle === 'classica'
-        ? 12
-        : backFrameStyle === 'nenhuma'
-          ? 24
-          : 40);
-  const backFrameHitThreshold = Math.max(42, backOuterMarginPx + 20);
-  const backVetorialInsetPx = hasBackOuterMargin
-    ? Math.max(0, backOuterMarginPx - 14)
-    : 0;
+      : defaultBackInnerGapPx);
+  const backFrameHitThreshold = backOuterMarginPx + Math.max(24, backFrameThickness);
 
   // Back Crests (inherit Front defaults when Verso override is undefined)
   const showLeftLogoBack =
@@ -4935,8 +4951,8 @@ export function CertificateSheet({
               position: 'absolute',
               top: `${backOuterMarginPx}px`,
               left: `${backOuterMarginPx}px`,
-              width: `${sheetWidth - backOuterMarginPx * 2}px`,
-              height: `${sheetHeight - backOuterMarginPx * 2}px`,
+              width: `${backFrameBoxW}px`,
+              height: `${backFrameBoxH}px`,
               objectFit: 'fill',
               pointerEvents: 'none',
               mixBlendMode: 'multiply',
@@ -4944,33 +4960,13 @@ export function CertificateSheet({
             }}
           />
         ) : backFrameStyle === 'vetorial' ? (
-          hasBackOuterMargin ? (
-            <div
-              style={{
-                position: 'absolute',
-                top: `${backVetorialInsetPx}px`,
-                left: `${backVetorialInsetPx}px`,
-                width: `${sheetWidth - backVetorialInsetPx * 2}px`,
-                height: `${sheetHeight - backVetorialInsetPx * 2}px`,
-                pointerEvents: 'none',
-                zIndex: backFrameZ,
-              }}
-            >
-              <NauticalOrnateFrame
-                borderColor={navyBorder}
-                zIndex={backFrameZ}
-                sheetWidth={sheetWidth}
-                sheetHeight={sheetHeight}
-              />
-            </div>
-          ) : (
-            <NauticalOrnateFrame
-              borderColor={navyBorder}
-              zIndex={backFrameZ}
-              sheetWidth={sheetWidth}
-              sheetHeight={sheetHeight}
-            />
-          )
+          <NauticalOrnateFrame
+            borderColor={navyBorder}
+            zIndex={backFrameZ}
+            sheetWidth={sheetWidth}
+            sheetHeight={sheetHeight}
+            outerMarginPx={backOuterMarginPx}
+          />
         ) : backFrameStyle === 'simples' ? (
           <div
             style={{
@@ -5015,7 +5011,7 @@ export function CertificateSheet({
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 marginBottom: '6px',
-                padding: '2px 8px 4px 8px',
+                padding: '0px',
                 gap: '16px',
                 backgroundColor: 'transparent',
               }}

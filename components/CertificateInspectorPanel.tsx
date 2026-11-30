@@ -4364,35 +4364,62 @@ export function CertificateInspectorPanel({
                       )}
                     </div>
 
-                    {/* Margens da Folha A4 Paisagem */}
+                    {/* Margens da Folha A4 (4 lados iguais) */}
                     <div className="p-3 rounded-lg bg-white border border-slate-200 space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
                         <span className="text-[11px] font-bold text-slate-800">
                           Margens da Folha e Moldura (A4 {template.orientacao === 'portrait' ? 'Retrato' : 'Paisagem'})
                         </span>
-                        {(template.margemExternaMolduraCm !== undefined ||
-                          template.margemInternaLateralCm !== undefined ||
-                          template.margemInternaVerticalCm !== undefined) && (
+                        <div className="flex items-center gap-2">
                           <button
                             type="button"
                             onClick={() =>
-                              setTemplate((prev) => ({
-                                ...prev,
-                                margemExternaMolduraCm: undefined,
-                                margemInternaLateralCm: undefined,
-                                margemInternaVerticalCm: undefined,
-                              }))
+                              setTemplate((prev) => {
+                                const eq = Number(
+                                  (
+                                    prev.margemInternaLateralCm ??
+                                    prev.margemInternaVerticalCm ??
+                                    0.5
+                                  ).toFixed(1)
+                                );
+                                return {
+                                  ...prev,
+                                  margemExternaMolduraCm: Number(
+                                    (prev.margemExternaMolduraCm ?? 0.6).toFixed(1)
+                                  ),
+                                  margemInternaLateralCm: eq,
+                                  margemInternaVerticalCm: eq,
+                                };
+                              })
                             }
-                            className="text-[10px] text-blue-700 hover:text-blue-900 underline cursor-pointer font-semibold"
+                            className="text-[10px] text-emerald-700 hover:text-emerald-900 underline cursor-pointer font-semibold"
                           >
-                            Restaurar padrão
+                            Igualar (4 lados)
                           </button>
-                        )}
+                          {(template.margemExternaMolduraCm !== undefined ||
+                            template.margemInternaLateralCm !== undefined ||
+                            template.margemInternaVerticalCm !== undefined) && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setTemplate((prev) => ({
+                                  ...prev,
+                                  margemExternaMolduraCm: undefined,
+                                  margemInternaLateralCm: undefined,
+                                  margemInternaVerticalCm: undefined,
+                                }))
+                              }
+                              className="text-[10px] text-blue-700 hover:text-blue-900 underline cursor-pointer font-semibold"
+                            >
+                              Restaurar padrão
+                            </button>
+                          )}
+                        </div>
                       </div>
 
                       <div>
                         <div className="flex justify-between text-[10px] font-bold text-slate-600 mb-0.5">
-                          <span>Margem Externa (borda até moldura: 1,5–2 cm)</span>
+                          <span>Margem Externa (4 lados — folha até moldura)</span>
                           <span className="font-mono text-blue-900">
                             {template.margemExternaMolduraCm !== undefined
                               ? `${template.margemExternaMolduraCm.toFixed(1)} cm`
@@ -4401,7 +4428,7 @@ export function CertificateInspectorPanel({
                         </div>
                         <input
                           type="range"
-                          min={0.4}
+                          min={0.2}
                           max={2.5}
                           step={0.1}
                           value={template.margemExternaMolduraCm ?? 0.6}
@@ -4418,19 +4445,19 @@ export function CertificateInspectorPanel({
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <div>
                           <div className="flex justify-between text-[10px] font-bold text-slate-600 mb-0.5">
-                            <span>Interna Lateral (2–3 cm)</span>
+                            <span>Interna Lateral (além da moldura)</span>
                             <span className="font-mono text-blue-900">
                               {template.margemInternaLateralCm !== undefined
                                 ? `${template.margemInternaLateralCm.toFixed(1)} cm`
-                                : '2,2 cm'}
+                                : 'Padrão (0,5 cm)'}
                             </span>
                           </div>
                           <input
                             type="range"
-                            min={1.0}
-                            max={4.0}
+                            min={0.0}
+                            max={3.5}
                             step={0.1}
-                            value={template.margemInternaLateralCm ?? 2.2}
+                            value={template.margemInternaLateralCm ?? 0.5}
                             onChange={(e) =>
                               setTemplate((prev) => ({
                                 ...prev,
@@ -4442,19 +4469,19 @@ export function CertificateInspectorPanel({
                         </div>
                         <div>
                           <div className="flex justify-between text-[10px] font-bold text-slate-600 mb-0.5">
-                            <span>Interna Vertical</span>
+                            <span>Interna Vertical (além da moldura)</span>
                             <span className="font-mono text-blue-900">
                               {template.margemInternaVerticalCm !== undefined
                                 ? `${template.margemInternaVerticalCm.toFixed(1)} cm`
-                                : '1,5 cm'}
+                                : 'Padrão (0,5 cm)'}
                             </span>
                           </div>
                           <input
                             type="range"
-                            min={0.6}
-                            max={3.0}
+                            min={0.0}
+                            max={3.5}
                             step={0.1}
-                            value={template.margemInternaVerticalCm ?? 1.5}
+                            value={template.margemInternaVerticalCm ?? 0.5}
                             onChange={(e) =>
                               setTemplate((prev) => ({
                                 ...prev,
@@ -5869,47 +5896,74 @@ export function CertificateInspectorPanel({
                       )}
                     </div>
 
-                    {/* Margens da Folha A4 Paisagem (Verso) */}
+                    {/* Margens da Folha A4 (Verso — 4 lados iguais) */}
                     <div className="p-3 rounded-lg bg-white border border-slate-200 space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
                         <span className="text-[11px] font-bold text-slate-800">
                           Margens da Folha e Moldura (Verso — A4 {template.orientacao === 'portrait' ? 'Retrato' : 'Paisagem'})
                         </span>
-                        {(template.margemExternaMolduraVersoCm !== undefined ||
-                          template.margemInternaLateralVersoCm !== undefined ||
-                          template.margemInternaVerticalVersoCm !== undefined) && (
+                        <div className="flex items-center gap-2">
                           <button
                             type="button"
                             onClick={() =>
-                              setTemplate((prev) => ({
-                                ...prev,
-                                margemExternaMolduraVersoCm: undefined,
-                                margemInternaLateralVersoCm: undefined,
-                                margemInternaVerticalVersoCm: undefined,
-                              }))
+                              setTemplate((prev) => {
+                                const eq = Number(
+                                  (
+                                    prev.margemInternaLateralVersoCm ??
+                                    prev.margemInternaVerticalVersoCm ??
+                                    0.4
+                                  ).toFixed(1)
+                                );
+                                return {
+                                  ...prev,
+                                  margemExternaMolduraVersoCm: Number(
+                                    (prev.margemExternaMolduraVersoCm ?? 0.6).toFixed(1)
+                                  ),
+                                  margemInternaLateralVersoCm: eq,
+                                  margemInternaVerticalVersoCm: eq,
+                                };
+                              })
                             }
-                            className="text-[10px] text-blue-700 hover:text-blue-900 underline cursor-pointer font-semibold"
+                            className="text-[10px] text-emerald-700 hover:text-emerald-900 underline cursor-pointer font-semibold"
                           >
-                            Restaurar padrão
+                            Igualar (4 lados)
                           </button>
-                        )}
+                          {(template.margemExternaMolduraVersoCm !== undefined ||
+                            template.margemInternaLateralVersoCm !== undefined ||
+                            template.margemInternaVerticalVersoCm !== undefined) && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setTemplate((prev) => ({
+                                  ...prev,
+                                  margemExternaMolduraVersoCm: undefined,
+                                  margemInternaLateralVersoCm: undefined,
+                                  margemInternaVerticalVersoCm: undefined,
+                                }))
+                              }
+                              className="text-[10px] text-blue-700 hover:text-blue-900 underline cursor-pointer font-semibold"
+                            >
+                              Restaurar padrão
+                            </button>
+                          )}
+                        </div>
                       </div>
 
                       <div>
                         <div className="flex justify-between text-[10px] font-bold text-slate-600 mb-0.5">
-                          <span>Margem Externa (borda até moldura)</span>
+                          <span>Margem Externa (4 lados — folha até moldura)</span>
                           <span className="font-mono text-blue-900">
                             {template.margemExternaMolduraVersoCm !== undefined
                               ? `${template.margemExternaMolduraVersoCm.toFixed(1)} cm`
-                              : 'Padrão (0,5 cm)'}
+                              : 'Padrão (0,6 cm)'}
                           </span>
                         </div>
                         <input
                           type="range"
-                          min={0.4}
+                          min={0.2}
                           max={2.5}
                           step={0.1}
-                          value={template.margemExternaMolduraVersoCm ?? 0.5}
+                          value={template.margemExternaMolduraVersoCm ?? 0.6}
                           onChange={(e) =>
                             setTemplate((prev) => ({
                               ...prev,
@@ -5923,19 +5977,19 @@ export function CertificateInspectorPanel({
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <div>
                           <div className="flex justify-between text-[10px] font-bold text-slate-600 mb-0.5">
-                            <span>Interna Lateral</span>
+                            <span>Interna Lateral (além da moldura)</span>
                             <span className="font-mono text-blue-900">
                               {template.margemInternaLateralVersoCm !== undefined
                                 ? `${template.margemInternaLateralVersoCm.toFixed(1)} cm`
-                                : 'Padrão'}
+                                : 'Padrão (0,4 cm)'}
                             </span>
                           </div>
                           <input
                             type="range"
-                            min={0.4}
-                            max={4.0}
+                            min={0.0}
+                            max={3.5}
                             step={0.1}
-                            value={template.margemInternaLateralVersoCm ?? 0.8}
+                            value={template.margemInternaLateralVersoCm ?? 0.4}
                             onChange={(e) =>
                               setTemplate((prev) => ({
                                 ...prev,
@@ -5947,19 +6001,19 @@ export function CertificateInspectorPanel({
                         </div>
                         <div>
                           <div className="flex justify-between text-[10px] font-bold text-slate-600 mb-0.5">
-                            <span>Interna Vertical</span>
+                            <span>Interna Vertical (além da moldura)</span>
                             <span className="font-mono text-blue-900">
                               {template.margemInternaVerticalVersoCm !== undefined
                                 ? `${template.margemInternaVerticalVersoCm.toFixed(1)} cm`
-                                : 'Padrão'}
+                                : 'Padrão (0,4 cm)'}
                             </span>
                           </div>
                           <input
                             type="range"
-                            min={0.2}
-                            max={3.0}
+                            min={0.0}
+                            max={3.5}
                             step={0.1}
-                            value={template.margemInternaVerticalVersoCm ?? 0.5}
+                            value={template.margemInternaVerticalVersoCm ?? 0.4}
                             onChange={(e) =>
                               setTemplate((prev) => ({
                                 ...prev,
@@ -6855,8 +6909,8 @@ export function CertificateInspectorPanel({
               </div>
               <p className="text-[10px] text-slate-600 leading-snug">
                 {template.orientacao === 'portrait'
-                  ? 'Aplica margens proporcionais ao modo Retrato (1,5 cm externa / 1,8 cm lateral), bloco de texto centralizado em 84%, hierarquia tipográfica equilibrada e assinaturas simétricas.'
-                  : 'Aplica margens amplas (1,7 cm externa / 2,5 cm interna), bloco de texto centralizado em 70%, hierarquia tipográfica (título 34pt, nome em destaque 28pt, corpo 13pt entrelinha 1,4) e assinaturas simétricas (10pt/9pt).'}
+                  ? 'Aplica margens proporcionais e iguais nos 4 lados ao modo Retrato (1,5 cm externa / 1,8 cm interna), bloco de texto centralizado em 84%, hierarquia tipográfica equilibrada e assinaturas simétricas.'
+                  : 'Aplica margens amplas e iguais nos 4 lados (1,5 cm externa / 1,8 cm interna), bloco de texto centralizado em 70%, hierarquia tipográfica equilibrada e assinaturas simétricas.'}
               </p>
               <div className="flex flex-wrap gap-2">
                 <button

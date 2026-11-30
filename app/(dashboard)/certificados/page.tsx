@@ -2747,6 +2747,18 @@ export default function CertificadosPage() {
     const el = document.getElementById(elementId);
     if (!el) throw new Error(`Elemento ${elementId} não encontrado`);
 
+    const imgs = Array.from(el.querySelectorAll('img'));
+    await Promise.all(
+      imgs.map((img) =>
+        img.complete && img.naturalWidth > 0
+          ? Promise.resolve()
+          : new Promise<void>((resolve) => {
+              img.addEventListener('load', () => resolve(), { once: true });
+              img.addEventListener('error', () => resolve(), { once: true });
+            })
+      )
+    );
+
     const canvas = await html2canvas(el, {
       scale: 2,
       useCORS: true,
