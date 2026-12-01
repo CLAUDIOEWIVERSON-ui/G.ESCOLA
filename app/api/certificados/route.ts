@@ -145,8 +145,16 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { id, turma_id, curso_id, aluno_id, template_data, isAssetLibrary, asset_data } =
-      body || {};
+    const {
+      id,
+      turma_id,
+      curso_id,
+      aluno_id,
+      template_data,
+      isAssetLibrary,
+      asset_data,
+      replace_turma_template,
+    } = body || {};
 
     if (isAssetLibrary && asset_data && typeof asset_data === 'object') {
       const libraryPayloadData = {
@@ -258,12 +266,13 @@ export async function POST(req: NextRequest) {
         .is('deleted_at', null)
         .select('*')
         .maybeSingle();
-    } else if (turma_id) {
+    } else if (replace_turma_template === true && turma_id) {
       const existingByTurma = await supabaseAdmin
         .from('certificados')
         .select('id')
         .eq('turma_id', turma_id)
         .is('deleted_at', null)
+        .order('data_emissao', { ascending: false })
         .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle();

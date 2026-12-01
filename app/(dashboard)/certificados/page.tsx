@@ -222,6 +222,14 @@ export default function CertificadosPage() {
   const [showSaveAsNewModal, setShowSaveAsNewModal] = useState(false);
   const [saveAsNewName, setSaveAsNewName] = useState('');
   const [savingAsNewModel, setSavingAsNewModel] = useState(false);
+  const [modelSearchQuery, setModelSearchQuery] = useState('');
+  const [modelFilterMode, setModelFilterMode] = useState<
+    'all' | 'linked' | 'general' | 'portrait' | 'landscape'
+  >('all');
+  const [editingActiveModelName, setEditingActiveModelName] = useState(false);
+  const [activeModelNameDraft, setActiveModelNameDraft] = useState('');
+  const [renamingModelId, setRenamingModelId] = useState<string | null>(null);
+  const [renamingModelValue, setRenamingModelValue] = useState('');
   const [associateTurmaId, setAssociateTurmaId] = useState<string>('');
   const [showAssociatePanel, setShowAssociatePanel] = useState<boolean>(false);
   const [associatingTurma, setAssociatingTurma] = useState(false);
@@ -230,11 +238,11 @@ export default function CertificadosPage() {
   const [templatesHydrated, setTemplatesHydrated] = useState(false);
   const [lastAutoSavedAt, setLastAutoSavedAt] = useState<string | null>(null);
   const skipNextTurmaAutoLoadRef = useRef(false);
-  const prevSelectedTurmaIdRef = useRef<string>('');
   const restoredFromWorkspaceRef = useRef<boolean>(false);
   const restoredTurmaIdRef = useRef<string | null>(null);
   const preferredStudentIdRef = useRef<string | null>(null);
   const autoAppliedLatestServerRef = useRef<boolean>(false);
+  const userEditedCurrentSessionRef = useRef<boolean>(false);
   const lastSavedSignatureRef = useRef<string>('');
   const initializedAutoSaveBaselineRef = useRef<boolean>(false);
   const autoSaveInFlightRef = useRef<boolean>(false);
@@ -1027,31 +1035,8 @@ export default function CertificadosPage() {
     );
   }, [courseModuleStructureRows]);
 
-  // Keep template back modules/disciplines synchronized with the course of the selected turma
-  useEffect(() => {
-    if (!selectedTurmaObj || !useTurmaStudentGrades || !courseModuleStructureRows) {
-      return;
-    }
-    setTemplate((prev) => {
-      const currentSig = JSON.stringify(
-        (prev.disciplinas || []).map((r) => ({
-          id: r.id,
-          m: r.modulo ?? null,
-          n: r.nome,
-          ch: r.carga_horaria,
-        }))
-      );
-      if (currentSig === courseModuleSyncSignature && prev.agruparPorModulos !== false) {
-        return prev;
-      }
-      return {
-        ...prev,
-        agruparPorModulos: true,
-        disciplinas: courseModuleStructureRows.map((r) => ({ ...r })),
-      };
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedTurmaObj?.id, useTurmaStudentGrades, courseModuleSyncSignature]);
+  // NOTE: Turma grades/disciplines for the live preview are computed non-destructively in buildStudentContext()
+  // so selecting a turma to preview students never silently overwrites the open certificate template.
 
   // Build discipline/grade rows for any student in the selected turma faithfully matching Boletim Individual
   const buildStudentRowsFromGrades = useCallback(
@@ -1181,12 +1166,14 @@ export default function CertificadosPage() {
     }
   }, [selectedTurmaId]);
 
-  // If opening in a clean browser with no local workspace yet, auto-open the latest saved model & its turma
+  // If opening in a clean browser with no local workspace yet, auto-open the latest saved model once
   useEffect(() => {
     if (
       !workspaceHydrated ||
       restoredFromWorkspaceRef.current ||
       autoAppliedLatestServerRef.current ||
+      userEditedCurrentSessionRef.current ||
+      template.id ||
       loadingTemplates ||
       loadingTurmas ||
       savedTemplates.length === 0
@@ -1227,6 +1214,7 @@ export default function CertificadosPage() {
     loadingTurmas,
     savedTemplates,
     allActiveTurmas,
+    template.id,
   ]);
 
   // Clear restored selectedTurmaId only if that turma no longer exists among active turmas
@@ -1239,105 +1227,97 @@ export default function CertificadosPage() {
     }
   }, [workspaceHydrated, selectedTurmaId, turmas, allActiveTurmas]);
 
-  // Auto-adapt template dates & course scope when switching to another turma
+  // Keep preview course name in sync when switching turma — NEVER silently overwrite or switch the active template
   useEffect(() => {
-    if (!selectedTurmaObj) {
-      prevSelectedTurmaIdRef.current = '';
-      return;
-    }
-
-    const courseDisplay = selectedCourseObj?.nome || getCleanTurmaName(selectedTurmaObj.nome);
-    const formattedCourseTitleCase = formatCourseTitleCasePT(courseDisplay);
-
-    // When restoring the last opened workspace or latest saved template on reopen, preserve the restored model untouched
+    if (!selectedTurmaObj) return;
     if (restoredTurmaIdRef.current && selectedTurmaObj.id === restoredTurmaIdRef.current) {
       restoredTurmaIdRef.current = null;
-      prevSelectedTurmaIdRef.current = selectedTurmaObj.id;
-      setCustomCourseName((prev) => prev || formattedCourseTitleCase);
-      return;
     }
-
-    const turmaChanged = prevSelectedTurmaIdRef.current !== selectedTurmaObj.id;
-    prevSelectedTurmaIdRef.current = selectedTurmaObj.id;
-
-    if (skipNextTurmaAutoLoadRef.current) {
-      skipNextTurmaAutoLoadRef.current = false;
-      setCustomCourseName((prev) => (prev === formattedCourseTitleCase ? prev : formattedCourseTitleCase));
-      return;
-    }
-
-    // Avoid resetting current editor state when savedTemplates refreshes after saving for the same turma
-    if (!turmaChanged && template.turmaId === selectedTurmaObj.id) {
-      return;
-    }
-
-    const tCat = String(selectedTurmaObj.categoria || '').toLowerCase();
-    const cCat = String(selectedCourseObj?.categoria || '').toLowerCase();
-    const cName = String(selectedCourseObj?.nome || selectedTurmaObj.nome || '').toLowerCase();
-    const isExpedito = tCat === 'expedito' || cCat === 'expedito' || cName.includes('expedito');
-    const targetScope: CertificateCourseScope = isExpedito ? 'expedito' : 'formacao_marinheiros';
-
-    const period = formatPeriodStartEndPT(
-      selectedTurmaObj.data_inicio,
-      selectedTurmaObj.data_fim
+    const courseDisplay = selectedCourseObj?.nome || getCleanTurmaName(selectedTurmaObj.nome);
+    const formattedCourseTitleCase = formatCourseTitleCasePT(courseDisplay);
+    setCustomCourseName((prev) =>
+      prev === formattedCourseTitleCase ? prev : formattedCourseTitleCase
     );
+  }, [selectedTurmaObj, selectedCourseObj]);
 
-    // Check if there is already a saved template specifically for this turma
-    const matchingSaved = savedTemplates.find((st) => st.turma_id === selectedTurmaObj.id);
-    if (matchingSaved?.template_data) {
-      if (!turmaChanged && template.id === matchingSaved.id) {
-        return;
-      }
-      const loadedTurmaTemplate: CertificateTemplateConfig = {
-        ...matchingSaved.template_data,
-        id: matchingSaved.id,
-        turmaId: selectedTurmaObj.id,
+  const activeSavedRecord = useMemo(
+    () => (template.id ? savedTemplates.find((st) => st.id === template.id) || null : null),
+    [savedTemplates, template.id]
+  );
+
+  const turmaLinkedSavedModel = useMemo(() => {
+    if (!selectedTurmaId) return null;
+    return (
+      savedTemplates.find(
+        (st) => (st.turma_id || st.template_data?.turmaId) === selectedTurmaId
+      ) || null
+    );
+  }, [savedTemplates, selectedTurmaId]);
+
+  const filteredSavedTemplates = useMemo(() => {
+    const q = modelSearchQuery.trim().toLowerCase();
+    return savedTemplates.filter((rec) => {
+      const td = rec.template_data;
+      const linkedTurmaId = rec.turma_id || td?.turmaId || null;
+      const ori = td?.orientacao === 'portrait' ? 'portrait' : 'landscape';
+
+      if (modelFilterMode === 'linked' && !linkedTurmaId) return false;
+      if (modelFilterMode === 'general' && linkedTurmaId) return false;
+      if (modelFilterMode === 'portrait' && ori !== 'portrait') return false;
+      if (modelFilterMode === 'landscape' && ori !== 'landscape') return false;
+
+      if (!q) return true;
+      const linkedLabel = getTurmaDisplayLabel(linkedTurmaId).toLowerCase();
+      const nomeModelo = String(td?.nomeModelo || '').toLowerCase();
+      const titulo = String(td?.titulo || '').toLowerCase();
+      const versoTitulo = String(td?.versoTituloCurso || '').toLowerCase();
+      return (
+        nomeModelo.includes(q) ||
+        titulo.includes(q) ||
+        versoTitulo.includes(q) ||
+        linkedLabel.includes(q)
+      );
+    });
+  }, [savedTemplates, modelSearchQuery, modelFilterMode, getTurmaDisplayLabel]);
+
+  const handleLoadSavedTemplateRecord = useCallback(
+    (rec: SavedTemplateRecord, options?: { syncPreviewTurma?: boolean; closeModal?: boolean }) => {
+      const td = rec.template_data;
+      if (!td) return;
+      const linkedTurmaId = rec.turma_id || td.turmaId || null;
+      const basePreset = createPresetTemplate(td.scope || 'formacao_marinheiros');
+      const loaded: CertificateTemplateConfig = {
+        ...basePreset,
+        ...td,
+        id: rec.id,
+        turmaId: linkedTurmaId,
       };
       if (autoSaveTimerRef.current) {
         clearTimeout(autoSaveTimerRef.current);
         autoSaveTimerRef.current = null;
       }
-      lastSavedSignatureRef.current = getTemplateSaveSignature(loadedTurmaTemplate);
+      lastSavedSignatureRef.current = getTemplateSaveSignature(loaded);
       initializedAutoSaveBaselineRef.current = true;
-      setTemplate(loadedTurmaTemplate);
-      setCustomCourseName((prev) => (prev === formattedCourseTitleCase ? prev : formattedCourseTitleCase));
-      return;
-    }
+      userEditedCurrentSessionRef.current = true;
 
-    if (!turmaChanged) return;
+      if (options?.syncPreviewTurma && linkedTurmaId) {
+        const isStillActive = allActiveTurmas.some((t: any) => t.id === linkedTurmaId);
+        if (isStillActive) {
+          skipNextTurmaAutoLoadRef.current = true;
+          setSelectedTurmaId(linkedTurmaId);
+          setAssociateTurmaId(linkedTurmaId);
+        }
+      }
 
-    setCustomCourseName((prev) => (prev === formattedCourseTitleCase ? prev : formattedCourseTitleCase));
-    setTemplate((prev) => {
-      const groupedRows = groupCourseDisciplinesByModule(
-        turmaCourseDisciplines,
-        [],
-        turmaCourseTopics,
-        courseTotalModules
-      );
-
-      return {
-        ...prev,
-        scope: targetScope,
-        turmaId: selectedTurmaObj.id,
-        cursoId: selectedTurmaObj.curso_id || null,
-        agruparPorModulos: true,
-        textoCorpoPorAluno: {},
-        textoPeriodoInicio: period.inicio,
-        textoPeriodoFim: period.fim,
-        dataEmissaoExtenso: period.fim || formatDateExtensoPT(new Date()),
-        versoTituloCurso: courseDisplay.toUpperCase(),
-        disciplinas: groupedRows.length > 0 ? groupedRows : prev.disciplinas,
-      };
-    });
-  }, [
-    selectedTurmaObj,
-    selectedCourseObj,
-    turmaCourseDisciplines,
-    turmaCourseTopics,
-    courseTotalModules,
-    savedTemplates,
-    template.turmaId,
-  ]);
+      setTemplate(loaded);
+      setSelectedObject(null);
+      if (options?.closeModal) {
+        setEditorTab('frente');
+      }
+      toast.success(`Modelo "${td.nomeModelo || 'Certificado'}" carregado!`);
+    },
+    [allActiveTurmas]
+  );
 
   const filteredTurmaStudents = useMemo(() => {
     if (!studentSearch.trim()) return turmaStudents;
@@ -2079,7 +2059,7 @@ export default function CertificadosPage() {
               ...prev,
               estiloMolduraFrente: asset.frameStyle,
               usarMolduraOriginal: false,
-              corBorda: prev.corBorda || asset.defaultBorderColor || '#071b3b',
+              corBordaFrente: prev.corBordaFrente || asset.defaultBorderColor || '#071b3b',
             };
           }
           return {
@@ -2115,7 +2095,7 @@ export default function CertificadosPage() {
   const persistTemplateRecord = useCallback(
     async (
       targetTemplate: CertificateTemplateConfig,
-      options?: { silent?: boolean }
+      options?: { silent?: boolean; forceNew?: boolean }
     ) => {
       if (!canEdit) {
         if (!options?.silent) {
@@ -2135,29 +2115,27 @@ export default function CertificadosPage() {
 
       try {
         const currentTurmas = turmasRef.current;
-        const currentSaved = savedTemplatesRef.current;
-        const targetTurmaId =
-          targetTemplate.turmaId !== undefined
-            ? targetTemplate.turmaId
-            : selectedTurmaIdRef.current || null;
+        // Preserve explicit turmaId on the model (never silently bind to preview turma)
+        const targetTurmaId = targetTemplate.turmaId ?? null;
         const targetTurmaForCourse = targetTurmaId
           ? currentTurmas.find((t: any) => t.id === targetTurmaId)
           : null;
 
-        const existingForTarget = targetTurmaId
-          ? currentSaved.find((st) => st.turma_id === targetTurmaId)
-          : null;
-        const existingById = targetTemplate.id
-          ? currentSaved.find((st) => st.id === targetTemplate.id)
-          : null;
-        const safeId =
-          existingById && existingById.turma_id && existingById.turma_id !== targetTurmaId
-            ? existingForTarget?.id
-            : targetTemplate.id || existingForTarget?.id;
+        // Only update the exact model ID being edited; never hijack another saved model's ID
+        const safeId = options?.forceNew
+          ? undefined
+          : targetTemplate.id && !String(targetTemplate.id).startsWith('preset_')
+            ? targetTemplate.id
+            : undefined;
+
+        const resolvedModelName =
+          (targetTemplate.nomeModelo || '').trim() ||
+          `Modelo de Certificado (${targetTemplate.orientacao === 'portrait' ? 'Retrato' : 'Paisagem'})`;
 
         const payloadToSave: CertificateTemplateConfig = {
           ...targetTemplate,
           id: safeId,
+          nomeModelo: resolvedModelName,
           turmaId: targetTurmaId,
           cursoId: targetTurmaForCourse?.curso_id || targetTemplate.cursoId || null,
         };
@@ -2189,13 +2167,15 @@ export default function CertificadosPage() {
           curso_id: payloadToSave.cursoId,
           template_data: finalSavedPayload,
           created_at: json.data?.created_at || new Date().toISOString(),
+          data_emissao: json.data?.data_emissao || new Date().toISOString(),
         };
 
-        lastSavedSignatureRef.current = targetSignature;
+        lastSavedSignatureRef.current = getTemplateSaveSignature(finalSavedPayload);
 
         setTemplate((prev) => {
           if (
             prev.id === savedId &&
+            prev.nomeModelo === resolvedModelName &&
             prev.turmaId === payloadToSave.turmaId &&
             prev.cursoId === payloadToSave.cursoId
           ) {
@@ -2204,17 +2184,15 @@ export default function CertificadosPage() {
           return {
             ...prev,
             id: savedId,
+            nomeModelo: resolvedModelName,
             turmaId: payloadToSave.turmaId,
             cursoId: payloadToSave.cursoId,
           };
         });
 
         setSavedTemplates((prev) => {
-          const filtered = prev.filter(
-            (item) =>
-              item.id !== savedId &&
-              (!payloadToSave.turmaId || item.turma_id !== payloadToSave.turmaId)
-          );
+          // Never remove unrelated saved models that share a turmaId
+          const filtered = prev.filter((item) => item.id !== savedId);
           const updated = [record, ...filtered];
           try {
             localStorage.setItem(LOCAL_TEMPLATES_KEY, JSON.stringify(updated));
@@ -2232,7 +2210,7 @@ export default function CertificadosPage() {
         );
 
         if (!options?.silent) {
-          toast.success('Modelo de certificado salvo com sucesso!');
+          toast.success(`Modelo "${resolvedModelName}" salvo em Modelos Salvos!`);
         }
       } catch (err: any) {
         console.error('Erro ao salvar certificado:', err);
@@ -2255,6 +2233,170 @@ export default function CertificadosPage() {
     [canEdit]
   );
 
+  // Explicit Save button handler: persists current model immediately and confirms to the user
+  const handleSaveActiveModelNow = async () => {
+    if (autoSaveTimerRef.current) {
+      clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+    }
+    userEditedCurrentSessionRef.current = true;
+    await persistTemplateRecord(template, { silent: false });
+  };
+
+  // Rename any saved model (or active model) cleanly
+  const handleRenameSavedModel = async (recId: string, nextRawName: string) => {
+    const trimmed = nextRawName.trim();
+    if (!trimmed) {
+      toast.error('Informe um nome válido para o modelo.');
+      return;
+    }
+
+    const targetRec = savedTemplates.find((r) => r.id === recId);
+    if (!targetRec) {
+      if (template.id === recId || !template.id) {
+        const updatedTpl = { ...template, nomeModelo: trimmed };
+        setTemplate(updatedTpl);
+        if (canEdit) {
+          await persistTemplateRecord(updatedTpl, { silent: false });
+        }
+      }
+      setRenamingModelId(null);
+      setEditingActiveModelName(false);
+      return;
+    }
+
+    const updatedData: CertificateTemplateConfig = {
+      ...targetRec.template_data,
+      id: targetRec.id,
+      nomeModelo: trimmed,
+    };
+
+    if (template.id === recId) {
+      setTemplate((prev) => ({ ...prev, nomeModelo: trimmed }));
+    }
+
+    if (canEdit) {
+      try {
+        await fetchWithAuth('/api/certificados', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: targetRec.id,
+            turma_id: targetRec.turma_id ?? updatedData.turmaId ?? null,
+            curso_id: targetRec.curso_id ?? updatedData.cursoId ?? null,
+            template_data: updatedData,
+          }),
+        });
+      } catch {
+        // local state update still proceeds
+      }
+    }
+
+    setSavedTemplates((prev) => {
+      const updated = prev.map((item) =>
+        item.id === recId
+          ? {
+              ...item,
+              template_data: updatedData,
+              data_emissao: new Date().toISOString(),
+            }
+          : item
+      );
+      try {
+        localStorage.setItem(LOCAL_TEMPLATES_KEY, JSON.stringify(updated));
+      } catch {
+        // ignore quota errors
+      }
+      return updated;
+    });
+
+    if (template.id === recId) {
+      lastSavedSignatureRef.current = getTemplateSaveSignature(updatedData);
+    }
+
+    setRenamingModelId(null);
+    setRenamingModelValue('');
+    setEditingActiveModelName(false);
+    toast.success(`Modelo renomeado para "${trimmed}"!`);
+  };
+
+  // Duplicate a saved model without replacing the original
+  const handleDuplicateSavedModel = async (rec: SavedTemplateRecord) => {
+    const td = rec.template_data;
+    if (!td) return;
+    const baseName = (td.nomeModelo || 'Modelo de Certificado').trim();
+    const copyName = `${baseName} (Cópia)`;
+    const cloned: CertificateTemplateConfig = {
+      ...td,
+      disciplinas: (td.disciplinas || []).map((d) => ({ ...d })),
+      textoCorpoPorAluno: { ...(td.textoCorpoPorAluno || {}) },
+      caixasTextoExtra: (td.caixasTextoExtra || []).map((b) => ({ ...b })),
+      imagensExtra: (td.imagensExtra || []).map((img) => ({ ...img })),
+      id: undefined,
+      templateKey: `custom_${Date.now()}`,
+      nomeModelo: copyName,
+      turmaId: null,
+      cursoId: null,
+    };
+
+    if (!canEdit) {
+      const localRec: SavedTemplateRecord = {
+        id: `local-${Date.now()}`,
+        turma_id: null,
+        curso_id: null,
+        template_data: cloned,
+        created_at: new Date().toISOString(),
+        data_emissao: new Date().toISOString(),
+      };
+      setSavedTemplates((prev) => {
+        const updated = [localRec, ...prev];
+        try {
+          localStorage.setItem(LOCAL_TEMPLATES_KEY, JSON.stringify(updated));
+        } catch {
+          // ignore
+        }
+        return updated;
+      });
+      toast.success(`Cópia "${copyName}" criada em Modelos Salvos!`);
+      return;
+    }
+
+    try {
+      const res = await fetchWithAuth('/api/certificados', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          turma_id: null,
+          curso_id: null,
+          template_data: cloned,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Erro ao duplicar.');
+      const savedId = json.data?.id || `local-${Date.now()}`;
+      const record: SavedTemplateRecord = {
+        id: savedId,
+        turma_id: null,
+        curso_id: null,
+        template_data: { ...cloned, id: savedId },
+        created_at: json.data?.created_at || new Date().toISOString(),
+        data_emissao: json.data?.data_emissao || new Date().toISOString(),
+      };
+      setSavedTemplates((prev) => {
+        const updated = [record, ...prev];
+        try {
+          localStorage.setItem(LOCAL_TEMPLATES_KEY, JSON.stringify(updated));
+        } catch {
+          // ignore
+        }
+        return updated;
+      });
+      toast.success(`Cópia "${copyName}" criada em Modelos Salvos!`);
+    } catch (err: any) {
+      toast.error(err?.message || 'Erro ao duplicar modelo.');
+    }
+  };
+
   // Automatic debounced saving whenever certificate template is edited
   useEffect(() => {
     if (!workspaceHydrated || !templatesHydrated) return;
@@ -2267,15 +2409,11 @@ export default function CertificadosPage() {
       const matchingById = template.id
         ? currentSaved.find((st) => st.id === template.id)
         : undefined;
-      const matchingByTurma = template.turmaId
-        ? currentSaved.find((st) => st.turma_id === template.turmaId)
-        : undefined;
-      const serverMatch = matchingById || matchingByTurma;
 
       if (
-        (serverMatch?.template_data &&
-          getTemplateSaveSignature(serverMatch.template_data) === currentSig) ||
-        (!restoredFromWorkspaceRef.current && currentSaved.length === 0 && !template.id)
+        (matchingById?.template_data &&
+          getTemplateSaveSignature(matchingById.template_data) === currentSig) ||
+        (!restoredFromWorkspaceRef.current && !template.id)
       ) {
         lastSavedSignatureRef.current = currentSig;
         return;
@@ -2283,6 +2421,7 @@ export default function CertificadosPage() {
     }
 
     if (currentSig === lastSavedSignatureRef.current) return;
+    userEditedCurrentSessionRef.current = true;
 
     if (autoSaveTimerRef.current) {
       clearTimeout(autoSaveTimerRef.current);
@@ -2560,15 +2699,10 @@ export default function CertificadosPage() {
 
     setAssociatingTurma(true);
     try {
-      const existingForTarget = savedTemplates.find((st) => st.turma_id === targetTurmaId);
-      const existingById = baseTemplate.id
-        ? savedTemplates.find((st) => st.id === baseTemplate.id)
-        : null;
       const targetRecordId =
-        existingForTarget?.id ||
-        (existingById && (!existingById.turma_id || existingById.turma_id === targetTurmaId)
-          ? existingById.id
-          : undefined);
+        baseTemplate.id && !String(baseTemplate.id).startsWith('preset_')
+          ? baseTemplate.id
+          : undefined;
 
       const payloadToSave: CertificateTemplateConfig = {
         ...associatedTemplate,
@@ -2602,6 +2736,7 @@ export default function CertificadosPage() {
         curso_id: targetTurmaObj.curso_id || null,
         template_data: finalTemplate,
         created_at: json.data?.created_at || new Date().toISOString(),
+        data_emissao: json.data?.data_emissao || new Date().toISOString(),
       };
 
       skipNextTurmaAutoLoadRef.current = true;
@@ -2609,9 +2744,11 @@ export default function CertificadosPage() {
         clearTimeout(autoSaveTimerRef.current);
         autoSaveTimerRef.current = null;
       }
-      lastSavedSignatureRef.current = getTemplateSaveSignature(finalTemplate);
-      initializedAutoSaveBaselineRef.current = true;
-      setTemplate(finalTemplate);
+      if (!overrideTemplate || template.id === savedId) {
+        lastSavedSignatureRef.current = getTemplateSaveSignature(finalTemplate);
+        initializedAutoSaveBaselineRef.current = true;
+        setTemplate(finalTemplate);
+      }
       setLastAutoSavedAt(
         new Date().toLocaleTimeString('pt-BR', {
           hour: '2-digit',
@@ -2619,9 +2756,7 @@ export default function CertificadosPage() {
         })
       );
       setSavedTemplates((prev) => {
-        const filtered = prev.filter(
-          (item) => item.id !== savedId && item.turma_id !== targetTurmaId
-        );
+        const filtered = prev.filter((item) => item.id !== savedId);
         const updated = [record, ...filtered];
         try {
           localStorage.setItem(LOCAL_TEMPLATES_KEY, JSON.stringify(updated));
@@ -3043,41 +3178,204 @@ export default function CertificadosPage() {
 
   return (
     <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
-        <div className="flex items-start gap-3.5">
-          <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-blue-900 to-indigo-700 text-white flex items-center justify-center shadow-md shrink-0">
-            <Award size={22} />
+      {/* Page Header & Active Model Identity Bar */}
+      <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-start gap-3.5">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-blue-900 to-indigo-700 text-white flex items-center justify-center shadow-md shrink-0">
+              <Award size={22} />
+            </div>
+            <div>
+              <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+                Editor e Emissor de Certificados
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                Personalize frente, verso, brasões, assinaturas e notas. O modelo em edição permanece fixo até você escolher outro.
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              Editor e Emissor de Certificados
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-              Personalize frente, verso, brasões, assinaturas e notas para Cursos Expeditos e Curso de Formação de Marinheiros.
-            </p>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {canEdit && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleSaveActiveModelNow}
+                  disabled={savingTemplate}
+                  className="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+                  title="Salvar imediatamente todas as alterações deste modelo em Modelos Salvos"
+                >
+                  {savingTemplate ? (
+                    <Loader2 size={14} className="animate-spin" />
+                  ) : (
+                    <Save size={14} />
+                  )}
+                  <span>
+                    {savingTemplate
+                      ? 'Salvando...'
+                      : activeSavedRecord
+                        ? 'Salvar Alterações'
+                        : 'Salvar em Modelos'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={openSaveAsNewModal}
+                  className="px-3 py-2 rounded-xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 transition-all cursor-pointer flex items-center gap-1.5"
+                  title="Salvar uma cópia com outro nome sem alterar este modelo"
+                >
+                  <Copy size={13} />
+                  <span>Salvar como Novo</span>
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedObject(null);
+                setEditorTab((prev) => (prev === 'modelos' ? 'frente' : 'modelos'));
+              }}
+              className="px-3 py-2 rounded-xl text-xs font-bold bg-blue-900 hover:bg-blue-950 text-white shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
+              title="Abrir catálogo de Modelos Salvos para localizar, renomear, duplicar ou trocar modelos"
+            >
+              <BookmarkCheck size={14} />
+              <span>Modelos Salvos ({savedTemplates.length})</span>
+            </button>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {canEdit && (
-            <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl">
-              {savingTemplate ? (
-                <>
-                  <Loader2 size={14} className="animate-spin text-blue-700" />
-                  <span>Salvando alterações...</span>
-                </>
-              ) : (
-                <>
-                  <Save size={14} className="text-emerald-600" />
-                  <span>
-                    {lastAutoSavedAt
-                      ? `Salvo automaticamente às ${lastAutoSavedAt}`
-                      : 'Salvamento automático ativo'}
-                  </span>
-                </>
-              )}
-            </div>
-          )}
+
+        {/* Active Model Bar: Identity, Quick Switcher, Rename & Save Status */}
+        <div className="pt-3 border-t border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-slate-50/80 px-3.5 py-2.5 rounded-xl border border-slate-200/80">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 shrink-0">
+              Modelo Ativo:
+            </span>
+
+            {editingActiveModelName ? (
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  autoFocus
+                  value={activeModelNameDraft}
+                  onChange={(e) => setActiveModelNameDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      if (template.id) {
+                        void handleRenameSavedModel(template.id, activeModelNameDraft);
+                      } else if (activeModelNameDraft.trim()) {
+                        setTemplate((prev) => ({
+                          ...prev,
+                          nomeModelo: activeModelNameDraft.trim(),
+                        }));
+                        setEditingActiveModelName(false);
+                      }
+                    } else if (e.key === 'Escape') {
+                      setEditingActiveModelName(false);
+                    }
+                  }}
+                  placeholder="Nome deste modelo..."
+                  className="px-2.5 py-1 bg-white border border-blue-300 rounded-lg text-xs font-bold text-slate-900 w-56 focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (template.id) {
+                      void handleRenameSavedModel(template.id, activeModelNameDraft);
+                    } else if (activeModelNameDraft.trim()) {
+                      setTemplate((prev) => ({
+                        ...prev,
+                        nomeModelo: activeModelNameDraft.trim(),
+                      }));
+                      setEditingActiveModelName(false);
+                    }
+                  }}
+                  className="px-2 py-1 rounded-lg bg-blue-900 text-white text-[11px] font-bold cursor-pointer"
+                >
+                  OK
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditingActiveModelName(false)}
+                  className="p-1 rounded-lg hover:bg-slate-200 text-slate-500 cursor-pointer"
+                >
+                  <X size={13} />
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="text-xs sm:text-sm font-black text-slate-900 truncate max-w-[260px] sm:max-w-[340px]">
+                  {template.nomeModelo || 'Modelo de Certificado'}
+                </span>
+                {canEdit && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveModelNameDraft(template.nomeModelo || 'Modelo de Certificado');
+                      setEditingActiveModelName(true);
+                    }}
+                    className="p-1 rounded-md hover:bg-slate-200/80 text-slate-500 hover:text-slate-800 cursor-pointer shrink-0"
+                    title="Renomear modelo atual"
+                  >
+                    <Pencil size={12} />
+                  </button>
+                )}
+              </div>
+            )}
+
+            <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[10px] font-bold text-slate-700 shrink-0">
+              A4 {isPortraitSheet ? 'Retrato' : 'Paisagem'}
+            </span>
+
+            {activeSavedRecord ? (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-[10px] font-bold text-emerald-800 shrink-0">
+                <CheckCircle2 size={11} />
+                <span>
+                  {lastAutoSavedAt
+                    ? `Salvo às ${lastAutoSavedAt}`
+                    : 'Salvo em Modelos'}
+                </span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-[10px] font-bold text-amber-800 shrink-0">
+                <span>Rascunho — clique em &ldquo;Salvar em Modelos&rdquo;</span>
+              </span>
+            )}
+          </div>
+
+          {/* Quick Saved-Model Switcher Dropdown */}
+          <div className="flex items-center gap-2 shrink-0">
+            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">
+              Abrir Salvo:
+            </label>
+            <select
+              value={activeSavedRecord?.id || ''}
+              onChange={(e) => {
+                const chosen = savedTemplates.find((st) => st.id === e.target.value);
+                if (chosen) {
+                  handleLoadSavedTemplateRecord(chosen, { syncPreviewTurma: !selectedTurmaId });
+                }
+              }}
+              className="px-2.5 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 max-w-[260px] focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            >
+              <option value="">
+                {savedTemplates.length === 0
+                  ? '-- Nenhum modelo salvo ainda --'
+                  : '-- Trocar para outro modelo salvo... --'}
+              </option>
+              {savedTemplates.map((rec, idx) => {
+                const td = rec.template_data;
+                const oriLabel = td?.orientacao === 'portrait' ? 'Retrato' : 'Paisagem';
+                const linkedLabel = getTurmaDisplayLabel(rec.turma_id || td?.turmaId);
+                return (
+                  <option key={rec.id} value={rec.id}>
+                    {idx + 1}. {td?.nomeModelo || 'Modelo'} ({oriLabel}
+                    {linkedLabel ? ` • ${linkedLabel}` : ' • Geral'})
+                  </option>
+                );
+              })}
+            </select>
+          </div>
         </div>
       </div>
 
@@ -3090,14 +3388,14 @@ export default function CertificadosPage() {
         </div>
       )}
 
-      {/* Turma & Alunos Bar (Resumo intuitivo: Filtro + Turma + Vínculo + Emissão) */}
+      {/* Turma & Alunos Bar (Pré-visualização de Alunos + Vínculo opcional do Modelo) */}
       <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-xs space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 flex-1 min-w-0">
             {/* Filtro de Curso */}
             <div className="sm:col-span-3 space-y-1">
               <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                Categoria
+                Categoria da Turma
               </label>
               <select
                 value={turmaScopeFilter}
@@ -3116,10 +3414,13 @@ export default function CertificadosPage() {
               </select>
             </div>
 
-            {/* Turma Principal */}
+            {/* Turma Principal (Apenas Alunos/Notas — não troca o modelo aberto) */}
             <div className="sm:col-span-5 space-y-1">
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                Turma Ativa / Alunos
+              <label
+                className="block text-[10px] font-bold uppercase tracking-wider text-slate-500"
+                title="Seleciona os alunos e notas para visualizar/emitir usando o modelo aberto acima, sem trocar seu certificado"
+              >
+                Turma para Alunos e Notas (Pré-visualização)
               </label>
               <select
                 value={selectedTurmaId}
@@ -3213,6 +3514,26 @@ export default function CertificadosPage() {
             </div>
           </div>
         </div>
+
+        {/* Non-destructive prompt if selected Turma already has a linked saved model */}
+        {turmaLinkedSavedModel && turmaLinkedSavedModel.id !== template.id && (
+          <div className="px-3 py-2 rounded-xl bg-blue-50/80 border border-blue-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 text-blue-950 font-semibold min-w-0">
+              <BookmarkCheck size={14} className="text-blue-700 shrink-0" />
+              <span className="truncate">
+                Esta turma possui um modelo vinculado:{' '}
+                <strong>{turmaLinkedSavedModel.template_data?.nomeModelo || 'Modelo da Turma'}</strong>
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleLoadSavedTemplateRecord(turmaLinkedSavedModel)}
+              className="px-2.5 py-1 rounded-lg bg-blue-900 hover:bg-blue-950 text-white text-[11px] font-bold cursor-pointer shrink-0"
+            >
+              Abrir modelo desta turma
+            </button>
+          </div>
+        )}
 
         {/* Painel compacto sob demanda para escolher turma de associação */}
         {showAssociatePanel && (
@@ -3596,10 +3917,10 @@ export default function CertificadosPage() {
                         </div>
                         <div>
                           <h2 className="text-xs font-black uppercase tracking-wider text-slate-900">
-                            Modelos Salvos
+                            Modelos Salvos ({savedTemplates.length})
                           </h2>
                           <p className="text-[10px] text-slate-500">
-                            Crie, carregue ou vincule modelos às turmas
+                            Localize pelo nome, filtre por turma ou orientação, renomeie e gerencie seus modelos
                           </p>
                         </div>
                       </div>
@@ -3743,61 +4064,74 @@ export default function CertificadosPage() {
                   )}
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200 space-y-2.5">
-                  <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-blue-900">
-                    <Link2 size={14} />
-                    <span>Associar Modelo em Edição a uma Turma</span>
-                  </div>
-                  <p className="text-[11px] text-slate-600">
-                    Vincule o modelo que você está editando agora a qualquer turma para que ele carregue automaticamente ao selecioná-la.
-                  </p>
-                  <div className="flex flex-col sm:flex-row gap-2">
-                    <select
-                      value={associateTurmaId}
-                      onChange={(e) => setAssociateTurmaId(e.target.value)}
-                      className="flex-1 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-800"
-                    >
-                      <option value="">-- Selecione a turma desejada --</option>
-                      {allActiveTurmas.map((turma: any, idx: number) => (
-                        <option key={turma.id} value={turma.id}>
-                          {idx + 1}. {getCleanTurmaName(turma.nome)} —{' '}
-                          {turma.curso?.nome || 'Curso'} ({turma.ano || ''})
-                        </option>
-                      ))}
-                    </select>
+                {/* Search & Filters for Saved Models */}
+                <div className="space-y-2.5 pt-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-xs font-black uppercase tracking-wider text-slate-800">
+                        Localizar Modelos Salvos ({filteredSavedTemplates.length}/{savedTemplates.length})
+                      </h3>
+                      <p className="text-[11px] text-slate-500">
+                        Busque por nome, título, turma ou filtre por tipo e orientação.
+                      </p>
+                    </div>
                     <button
                       type="button"
-                      onClick={() => handleAssociateTemplateToTurma()}
-                      disabled={associatingTurma || !associateTurmaId}
-                      className="px-3 py-1.5 rounded-lg bg-blue-900 hover:bg-blue-950 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
+                      onClick={loadSavedTemplates}
+                      className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 cursor-pointer shrink-0"
+                      title="Atualizar lista"
                     >
-                      {associatingTurma ? (
-                        <Loader2 size={13} className="animate-spin" />
-                      ) : (
-                        <Link2 size={13} />
-                      )}
-                      <span>Associar Agora</span>
+                      <RefreshCw size={14} />
                     </button>
                   </div>
-                </div>
 
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="text-xs font-black uppercase tracking-wider text-slate-800">
-                      Modelos Salvos no Sistema
-                    </h3>
-                    <p className="text-[11px] text-slate-500">
-                      Carregue, vincule a uma turma ou gerencie layouts salvos.
-                    </p>
+                  <div className="relative">
+                    <Search
+                      size={14}
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                    />
+                    <input
+                      type="text"
+                      value={modelSearchQuery}
+                      onChange={(e) => setModelSearchQuery(e.target.value)}
+                      placeholder="Buscar modelo por nome, título ou turma..."
+                      className="w-full pl-8 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    />
+                    {modelSearchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setModelSearchQuery('')}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                        title="Limpar busca"
+                      >
+                        <X size={13} />
+                      </button>
+                    )}
                   </div>
-                  <button
-                    type="button"
-                    onClick={loadSavedTemplates}
-                    className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 cursor-pointer"
-                    title="Atualizar lista"
-                  >
-                    <RefreshCw size={14} />
-                  </button>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {[
+                      { id: 'all' as const, label: 'Todos' },
+                      { id: 'linked' as const, label: 'Com Turma' },
+                      { id: 'general' as const, label: 'Gerais' },
+                      { id: 'portrait' as const, label: 'Retrato' },
+                      { id: 'landscape' as const, label: 'Paisagem' },
+                    ].map((flt) => (
+                      <button
+                        key={flt.id}
+                        type="button"
+                        onClick={() => setModelFilterMode(flt.id)}
+                        className={cn(
+                          'px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer',
+                          modelFilterMode === flt.id
+                            ? 'bg-blue-900 text-white border-blue-950'
+                            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                        )}
+                      >
+                        {flt.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 {loadingTemplates ? (
@@ -3810,7 +4144,7 @@ export default function CertificadosPage() {
                     <BookmarkCheck size={24} className="mx-auto text-slate-400" />
                     <p>Nenhum modelo personalizado salvo ainda.</p>
                     <p className="text-[11px]">
-                      Todas as alterações feitas nos modelos são salvas automaticamente.
+                      Clique em &ldquo;Salvar em Modelos&rdquo; no topo ou crie um novo modelo abaixo.
                     </p>
                     <button
                       type="button"
@@ -3821,31 +4155,46 @@ export default function CertificadosPage() {
                       <span>Inserir Novo Modelo do Zero</span>
                     </button>
                   </div>
+                ) : filteredSavedTemplates.length === 0 ? (
+                  <div className="p-6 text-center rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500 space-y-2">
+                    <p>Nenhum modelo encontrado para o filtro atual.</p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setModelSearchQuery('');
+                        setModelFilterMode('all');
+                      }}
+                      className="px-3 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 text-[11px] font-bold hover:bg-slate-100 cursor-pointer"
+                    >
+                      Limpar filtros
+                    </button>
+                  </div>
                 ) : (
                   <div className="space-y-2.5">
-                    {savedTemplates.map((rec, idx) => {
+                    {filteredSavedTemplates.map((rec, idx) => {
                       const td = rec.template_data;
                       const linkedTurmaId = rec.turma_id || td?.turmaId || null;
                       const linkedTurmaLabel = getTurmaDisplayLabel(linkedTurmaId);
-                      const isActiveModel = Boolean(
-                        (template.id && rec.id === template.id) ||
-                          (!template.id && td?.templateKey && td.templateKey === template.templateKey)
-                      );
+                      const isActiveModel = Boolean(template.id && rec.id === template.id);
+                      const isPortraitModel = td?.orientacao === 'portrait';
+                      const savedTimestamp = rec.data_emissao || rec.created_at;
+                      const isRenamingThis = renamingModelId === rec.id;
+
                       return (
                         <div
                           key={rec.id}
                           className={cn(
                             'p-3 rounded-xl border space-y-2 transition-colors',
                             isActiveModel
-                              ? 'bg-blue-50/70 border-blue-300'
-                              : 'bg-slate-50 border-slate-200'
+                              ? 'bg-blue-50/80 border-blue-400 shadow-2xs'
+                              : 'bg-slate-50 border-slate-200 hover:border-slate-300'
                           )}
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2 min-w-0">
+                          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                            <div className="flex items-start gap-2.5 min-w-0 flex-1">
                               <span
                                 className={cn(
-                                  'w-6 h-6 rounded-lg text-[11px] font-black flex items-center justify-center shrink-0',
+                                  'w-6 h-6 rounded-lg text-[11px] font-black flex items-center justify-center shrink-0 mt-0.5',
                                   isActiveModel
                                     ? 'bg-blue-900 text-white'
                                     : 'bg-slate-200 text-slate-700'
@@ -3853,47 +4202,95 @@ export default function CertificadosPage() {
                               >
                                 {idx + 1}
                               </span>
-                              <div className="min-w-0">
-                                <p className="text-xs font-bold text-slate-800 truncate">
-                                  {idx + 1}. {td?.nomeModelo || 'Modelo de Certificado'}
-                                </p>
-                                <p className="text-[10px] text-slate-500">
-                                  {td?.scope === 'expedito'
-                                    ? 'Cursos Expeditos'
-                                    : td?.scope === 'geral'
-                                      ? 'Modelo Personalizado'
-                                      : 'Formação de Marinheiros'}
-                                  {rec.created_at
-                                    ? ` • ${new Date(rec.created_at).toLocaleDateString('pt-BR')}`
-                                    : ''}
-                                </p>
+                              <div className="min-w-0 flex-1 space-y-1">
+                                {isRenamingThis ? (
+                                  <div className="flex items-center gap-1.5">
+                                    <input
+                                      type="text"
+                                      autoFocus
+                                      value={renamingModelValue}
+                                      onChange={(e) => setRenamingModelValue(e.target.value)}
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter') {
+                                          e.preventDefault();
+                                          void handleRenameSavedModel(rec.id, renamingModelValue);
+                                        } else if (e.key === 'Escape') {
+                                          setRenamingModelId(null);
+                                        }
+                                      }}
+                                      className="flex-1 px-2 py-1 bg-white border border-blue-300 rounded-lg text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        void handleRenameSavedModel(rec.id, renamingModelValue)
+                                      }
+                                      className="px-2 py-1 rounded-lg bg-blue-900 text-white text-[10px] font-bold cursor-pointer"
+                                    >
+                                      Salvar
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setRenamingModelId(null)}
+                                      className="p-1 rounded-lg hover:bg-slate-200 text-slate-500 cursor-pointer"
+                                    >
+                                      <X size={12} />
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <p className="text-xs font-black text-slate-900 truncate">
+                                      {td?.nomeModelo || 'Modelo de Certificado'}
+                                    </p>
+                                    {isActiveModel && (
+                                      <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[9px] font-black uppercase">
+                                        Editando agora
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
+
+                                <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-600">
+                                  <span className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-bold text-slate-700">
+                                    {isPortraitModel ? 'Retrato' : 'Paisagem'}
+                                  </span>
+                                  <span>
+                                    {td?.scope === 'expedito'
+                                      ? 'Cursos Expeditos'
+                                      : td?.scope === 'geral'
+                                        ? 'Modelo Geral'
+                                        : 'Formação de Marinheiros'}
+                                  </span>
+                                  {savedTimestamp && (
+                                    <span>
+                                      • Salvo em{' '}
+                                      {new Date(savedTimestamp).toLocaleDateString('pt-BR')}{' '}
+                                      às{' '}
+                                      {new Date(savedTimestamp).toLocaleTimeString('pt-BR', {
+                                        hour: '2-digit',
+                                        minute: '2-digit',
+                                      })}
+                                    </span>
+                                  )}
+                                </div>
+
+                                {td?.titulo && (
+                                  <p className="text-[10px] text-slate-500 truncate">
+                                    Título: &ldquo;{td.titulo}&rdquo;
+                                  </p>
+                                )}
                               </div>
                             </div>
-                            <div className="flex items-center gap-1.5 shrink-0">
+
+                            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                               <button
                                 type="button"
-                                onClick={() => {
-                                  const loaded: CertificateTemplateConfig = {
-                                    ...td,
-                                    id: rec.id,
-                                    turmaId: linkedTurmaId,
-                                  };
-                                  if (autoSaveTimerRef.current) {
-                                    clearTimeout(autoSaveTimerRef.current);
-                                    autoSaveTimerRef.current = null;
-                                  }
-                                  lastSavedSignatureRef.current = getTemplateSaveSignature(loaded);
-                                  initializedAutoSaveBaselineRef.current = true;
-                                  if (linkedTurmaId) {
-                                    skipNextTurmaAutoLoadRef.current = true;
-                                    setSelectedTurmaId(linkedTurmaId);
-                                    setAssociateTurmaId(linkedTurmaId);
-                                  } else if (selectedTurmaIdRef.current) {
-                                    skipNextTurmaAutoLoadRef.current = true;
-                                  }
-                                  setTemplate(loaded);
-                                  toast.success('Modelo carregado na visualização ao lado!');
-                                }}
+                                onClick={() =>
+                                  handleLoadSavedTemplateRecord(rec, {
+                                    syncPreviewTurma: !selectedTurmaId,
+                                    closeModal: true,
+                                  })
+                                }
                                 className={cn(
                                   'px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors',
                                   isActiveModel
@@ -3901,17 +4298,43 @@ export default function CertificadosPage() {
                                     : 'bg-blue-900 hover:bg-blue-950 text-white'
                                 )}
                               >
-                                {isActiveModel ? 'Em uso' : 'Usar'}
+                                {isActiveModel ? 'Em uso' : 'Abrir'}
                               </button>
-                              {associateTurmaId && associateTurmaId !== linkedTurmaId && (
+                              {canEdit && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setRenamingModelId(rec.id);
+                                      setRenamingModelValue(td?.nomeModelo || 'Modelo de Certificado');
+                                    }}
+                                    className="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-600 cursor-pointer"
+                                    title="Renomear modelo"
+                                  >
+                                    <Pencil size={12} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDuplicateSavedModel(rec)}
+                                    className="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-indigo-50 text-indigo-700 cursor-pointer"
+                                    title="Duplicar modelo"
+                                  >
+                                    <Copy size={12} />
+                                  </button>
+                                </>
+                              )}
+                              {associateTurmaId && associateTurmaId !== linkedTurmaId && canEdit && (
                                 <button
                                   type="button"
                                   onClick={() =>
-                                    handleAssociateTemplateToTurma(associateTurmaId, td)
+                                    handleAssociateTemplateToTurma(associateTurmaId, {
+                                      ...td,
+                                      id: rec.id,
+                                    })
                                   }
                                   disabled={associatingTurma}
                                   className="px-2 py-1 rounded-lg bg-white border border-blue-200 hover:bg-blue-50 text-blue-800 text-[10px] font-bold flex items-center gap-1 cursor-pointer"
-                                  title="Associar este modelo salvo à turma selecionada acima"
+                                  title="Associar este modelo salvo à turma selecionada"
                                 >
                                   <Link2 size={11} />
                                   <span>Vincular</span>
@@ -3924,14 +4347,17 @@ export default function CertificadosPage() {
                                   className="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-rose-50 text-rose-600 cursor-pointer"
                                   title="Excluir modelo"
                                 >
-                                  <Trash2 size={13} />
+                                  <Trash2 size={12} />
                                 </button>
                               )}
                             </div>
                           </div>
 
                           <div className="flex items-center gap-1.5 text-[10px]">
-                            <Link2 size={11} className={linkedTurmaLabel ? 'text-emerald-700' : 'text-slate-400'} />
+                            <Link2
+                              size={11}
+                              className={linkedTurmaLabel ? 'text-emerald-700' : 'text-slate-400'}
+                            />
                             <span
                               className={
                                 linkedTurmaLabel
@@ -3940,8 +4366,8 @@ export default function CertificadosPage() {
                               }
                             >
                               {linkedTurmaLabel
-                                ? `Turma associada: ${linkedTurmaLabel}`
-                                : 'Sem turma associada (modelo geral)'}
+                                ? `Turma vinculada: ${linkedTurmaLabel}`
+                                : 'Sem turma vinculada (modelo geral)'}
                             </span>
                           </div>
                         </div>

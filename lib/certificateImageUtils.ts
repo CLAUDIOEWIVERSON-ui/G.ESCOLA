@@ -48,6 +48,27 @@ function knockoutWhiteFrameToCanvas(
   }
   seeds.push([0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]);
 
+  // Add pure-white exterior midpoint edge seeds so pockets beside protruding knots are cleared safely
+  const edgeSeedCandidates: Array<[number, number]> = [
+    [Math.round(w * 0.25), 0],
+    [Math.round(w * 0.5), 0],
+    [Math.round(w * 0.75), 0],
+    [Math.round(w * 0.25), h - 1],
+    [Math.round(w * 0.5), h - 1],
+    [Math.round(w * 0.75), h - 1],
+    [0, Math.round(h * 0.5)],
+    [w - 1, Math.round(h * 0.5)],
+  ];
+  for (const [ex, ey] of edgeSeedCandidates) {
+    const idx = (ey * w + ex) * 4;
+    const a = data[idx + 3];
+    const minC = Math.min(data[idx], data[idx + 1], data[idx + 2]);
+    const maxC = Math.max(data[idx], data[idx + 1], data[idx + 2]);
+    if (a <= 15 || (minC >= 248 && maxC - minC <= 8)) {
+      seeds.push([ex, ey]);
+    }
+  }
+
   let hasOpaqueWhiteSeed = false;
   for (const [sx, sy] of seeds) {
     const idx = (sy * w + sx) * 4;
@@ -202,13 +223,24 @@ export function getCachedUniformFrame(
   return uniformFrameCache.get(getUniformFrameCacheKey(src, targetBoxW, targetBoxH));
 }
 
+interface DetectedCenterOrnament {
+  minX: number;
+  maxX: number;
+  cleanLeftEndX: number;
+  cleanRightStartX: number;
+  inwardDepth: number;
+  outwardOverhang: number;
+}
+
 /**
  * Rebuilds any rectangular frame asset (PNG, JPEG, or SVG data URL) onto an exact
  * 2x-resolution target box using 9-slice reconstruction so that:
  * - Outer whitespace is trimmed cleanly (margins are controlled solely by CSS inset)
- * - All 4 straight borders (top, bottom, left, right) have IDENTICAL thickness
+ * - Straight borders are measured per-side (ignoring protruding center knots) so all 4
+ *   straight borders (top, bottom, left, right) have IDENTICAL thickness and alignment
  * - All 4 corner ornaments keep 1:1 unstretched proportions
- * - Optional center ornaments (like the bottom nautical knot) stay 1:1 and centered
+ * - Optional protruding center ornaments (like the bottom nautical knot) render 1:1 on top
+ *   of a continuous straight border, preventing white notches or bottom clipping/distortion
  * - Works reliably in live preview, print iframe, and html2canvas PDF export
  */
 export function buildUniformFrameDataUrl(
@@ -251,7 +283,7 @@ export function buildUniformFrameDataUrl(
           return data[(y * w + x) * 4 + 3];
         };
 
-        // 1. Tight non-transparent bounding box to remove any uneven baked outer whitespace
+        // 1. Tight non-transparent bounding box across all pixels
         let bx0 = w - 1;
         let by0 = h - 1;
         let bx1 = 0;
@@ -274,13 +306,18 @@ export function buildUniformFrameDataUrl(
           return;
         }
 
-        // 2. Measure straight border thicknesses by scanning outward from the hollow interior
-        // along scanlines that avoid corner ornaments (<20%) and center knots (40%-60%).
-        const scanFracs = [0.24, 0.31, 0.69, 0.76];
-        const leftSamples: number[] = [];
-        const rightSamples: number[] = [];
-        const topSamples: number[] = [];
-        const bottomSamples: number[] = [];
+        // 2. Measure BOTH local outer edge AND inner edge on each straight side
+        // (away from corners <20% and center ornaments 34%-66%) so an outward-hanging
+        // center knot NEVER inflates bBottom or shifts the straight border upward.
+        const scanFracs = [0.22, 0.28, 0.72, 0.78];
+        const leftOuterSamples: number[] = [];
+        const rightOuterSamples: number[] = [];
+        const topOuterSamples: number[] = [];
+        const bottomOuterSamples: number[] = [];
+        const leftThicknessSamples: number[] = [];
+        const rightThicknessSamples: number[] = [];
+        const topThicknessSamples: number[] = [];
+        const bottomThicknessSamples: number[] = [];
 
         const midXStart = bx0 + Math.floor(bw * 0.42);
         const midXEnd = bx0 + Math.ceil(bw * 0.58);
@@ -289,46 +326,106 @@ export function buildUniformFrameDataUrl(
 
         for (const f of scanFracs) {
           const sy = by0 + Math.round((bh - 1) * f);
+          let ol = -1;
+          let il = -1;
+          for (let x = bx0; x <= midXStart; x++) {
+            if (alphaAt(x, sy) > 20) {
+              ol = x;
+              break;
+            }
+          }
           for (let x = midXStart; x >= bx0; x--) {
             if (alphaAt(x, sy) > 20) {
-              leftSamples.push(x - bx0 + 1);
+              il = x;
+              break;
+            }
+          }
+          if (ol !== -1 && il >= ol) {
+            leftOuterSamples.push(ol);
+            leftThicknessSamples.push(il - ol + 1);
+          }
+
+          let or = -1;
+          let ir = -1;
+          for (let x = bx1; x >= midXEnd; x--) {
+            if (alphaAt(x, sy) > 20) {
+              or = x;
               break;
             }
           }
           for (let x = midXEnd; x <= bx1; x++) {
             if (alphaAt(x, sy) > 20) {
-              rightSamples.push(bx1 - x + 1);
+              ir = x;
               break;
             }
           }
+          if (or !== -1 && or >= ir && ir !== -1) {
+            rightOuterSamples.push(or);
+            rightThicknessSamples.push(or - ir + 1);
+          }
 
           const sx = bx0 + Math.round((bw - 1) * f);
+          let ot = -1;
+          let it = -1;
+          for (let y = by0; y <= midYStart; y++) {
+            if (alphaAt(sx, y) > 20) {
+              ot = y;
+              break;
+            }
+          }
           for (let y = midYStart; y >= by0; y--) {
             if (alphaAt(sx, y) > 20) {
-              topSamples.push(y - by0 + 1);
+              it = y;
+              break;
+            }
+          }
+          if (ot !== -1 && it >= ot) {
+            topOuterSamples.push(ot);
+            topThicknessSamples.push(it - ot + 1);
+          }
+
+          let ob = -1;
+          let ib = -1;
+          for (let y = by1; y >= midYEnd; y--) {
+            if (alphaAt(sx, y) > 20) {
+              ob = y;
               break;
             }
           }
           for (let y = midYEnd; y <= by1; y++) {
             if (alphaAt(sx, y) > 20) {
-              bottomSamples.push(by1 - y + 1);
+              ib = y;
               break;
             }
           }
+          if (ob !== -1 && ob >= ib && ib !== -1) {
+            bottomOuterSamples.push(ob);
+            bottomThicknessSamples.push(ob - ib + 1);
+          }
         }
 
-        const bLeft = medianNumber(leftSamples);
-        const bRight = medianNumber(rightSamples);
-        const bTop = medianNumber(topSamples);
-        const bBottom = medianNumber(bottomSamples);
+        const edgeOuterLeft = leftOuterSamples.length > 0 ? medianNumber(leftOuterSamples) : bx0;
+        const edgeOuterRight = rightOuterSamples.length > 0 ? medianNumber(rightOuterSamples) : bx1;
+        const edgeOuterTop = topOuterSamples.length > 0 ? medianNumber(topOuterSamples) : by0;
+        const edgeOuterBottom = bottomOuterSamples.length > 0 ? medianNumber(bottomOuterSamples) : by1;
+
+        const bLeft = medianNumber(leftThicknessSamples);
+        const bRight = medianNumber(rightThicknessSamples);
+        const bTop = medianNumber(topThicknessSamples);
+        const bBottom = medianNumber(bottomThicknessSamples);
+
+        const straightW = edgeOuterRight - edgeOuterLeft + 1;
+        const straightH = edgeOuterBottom - edgeOuterTop + 1;
 
         if (
+          straightW < 40 ||
+          straightH < 40 ||
           bLeft <= 1 ||
           bRight <= 1 ||
           bTop <= 1 ||
           bBottom <= 1 ||
-          Math.max(bLeft, bRight) > bw * 0.34 ||
-          Math.max(bTop, bBottom) > bh * 0.34
+          Math.max(bLeft, bRight) > straightW * 0.34 ||
+          Math.max(bTop, bBottom) > straightH * 0.34
         ) {
           const fallbackUrl = srcCanvas.toDataURL('image/png');
           const res = { url: fallbackUrl, borderPx: fallbackBorder };
@@ -337,19 +434,23 @@ export function buildUniformFrameDataUrl(
           return;
         }
 
+        const edgeInnerLeft = edgeOuterLeft + bLeft - 1;
+        const edgeInnerRight = edgeOuterRight - bRight + 1;
+        const edgeInnerTop = edgeOuterTop + bTop - 1;
+        const edgeInnerBottom = edgeOuterBottom - bBottom + 1;
+
         // 3. Detect corner ornament extents beyond the straight border bands
-        const maxCornerScanX = Math.floor(bw * 0.34);
-        const maxCornerScanY = Math.floor(bh * 0.34);
+        const maxCornerScanX = Math.floor(straightW * 0.33);
+        const maxCornerScanY = Math.floor(straightH * 0.33);
         let ornX = Math.max(bLeft, bRight);
         let ornY = Math.max(bTop, bBottom);
 
-        // Scan inward from each corner along the straight border interior edge
         for (let dy = bTop + 4; dy < maxCornerScanY; dy++) {
           for (let dx = bLeft + 4; dx < maxCornerScanX; dx++) {
-            const tl = alphaAt(bx0 + dx, by0 + dy) > 20;
-            const tr = alphaAt(bx1 - dx, by0 + dy) > 20;
-            const bl = alphaAt(bx0 + dx, by1 - dy) > 20;
-            const br = alphaAt(bx1 - dx, by1 - dy) > 20;
+            const tl = alphaAt(edgeOuterLeft + dx, edgeOuterTop + dy) > 20;
+            const tr = alphaAt(edgeOuterRight - dx, edgeOuterTop + dy) > 20;
+            const bl = alphaAt(edgeOuterLeft + dx, edgeOuterBottom - dy) > 20;
+            const br = alphaAt(edgeOuterRight - dx, edgeOuterBottom - dy) > 20;
             if (tl || tr || bl || br) {
               if (dx + 1 > ornX) ornX = dx + 1;
               if (dy + 1 > ornY) ornY = dy + 1;
@@ -357,34 +458,102 @@ export function buildUniformFrameDataUrl(
           }
         }
 
-        const cornerSrcW = Math.min(Math.floor(bw * 0.35), Math.max(bLeft, bRight, ornX + 8));
-        const cornerSrcH = Math.min(Math.floor(bh * 0.35), Math.max(bTop, bBottom, ornY + 8));
+        const cornerSrcW = Math.min(Math.floor(straightW * 0.34), Math.max(bLeft, bRight, ornX + 8));
+        const cornerSrcH = Math.min(Math.floor(straightH * 0.34), Math.max(bTop, bBottom, ornY + 8));
 
-        // 4. Detect optional top-center or bottom-center ornament (e.g., nautical knot)
-        const detectCenterOrnament = (isTop: boolean, straightDepth: number) => {
-          const scanX0 = bx0 + Math.floor(bw * 0.36);
-          const scanX1 = bx0 + Math.ceil(bw * 0.64);
+        // 4. Detect optional top-center or bottom-center ornament (e.g. protruding nautical knot)
+        const detectCenterOrnament = (
+          isTop: boolean,
+          straightDepth: number
+        ): DetectedCenterOrnament | null => {
+          const scanX0 = Math.max(
+            edgeOuterLeft + cornerSrcW + 2,
+            edgeOuterLeft + Math.floor(straightW * 0.34)
+          );
+          const scanX1 = Math.min(
+            edgeOuterRight - cornerSrcW - 2,
+            edgeOuterLeft + Math.ceil(straightW * 0.66)
+          );
+          if (scanX1 <= scanX0) return null;
+
           let minX = scanX1 + 1;
           let maxX = scanX0 - 1;
-          let maxDepth = straightDepth;
+          let maxInwardDepth = straightDepth;
+          let maxOutwardOverhang = 0;
+
+          const maxInwardScan = Math.floor(straightH * 0.28);
+          const maxOutwardScan = isTop
+            ? Math.max(0, edgeOuterTop - by0)
+            : Math.max(0, by1 - edgeOuterBottom);
 
           for (let x = scanX0; x <= scanX1; x++) {
-            for (let d = straightDepth + 8; d < Math.floor(bh * 0.25); d++) {
-              const y = isTop ? by0 + d : by1 - d;
+            let colProtrudes = false;
+            for (let d = straightDepth + 7; d < maxInwardScan; d++) {
+              const y = isTop ? edgeOuterTop + d : edgeOuterBottom - d;
               if (alphaAt(x, y) > 20) {
-                if (x < minX) minX = x;
-                if (x > maxX) maxX = x;
-                if (d + 1 > maxDepth) maxDepth = d + 1;
+                colProtrudes = true;
+                if (d + 1 > maxInwardDepth) maxInwardDepth = d + 1;
               }
+            }
+            for (let od = 3; od <= maxOutwardScan; od++) {
+              const y = isTop ? edgeOuterTop - od : edgeOuterBottom + od;
+              if (alphaAt(x, y) > 20) {
+                colProtrudes = true;
+                if (od > maxOutwardOverhang) maxOutwardOverhang = od;
+              }
+            }
+            if (colProtrudes) {
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
             }
           }
 
-          if (maxX >= minX && maxDepth > straightDepth + 10) {
-            const pad = 8;
+          // Helper: check if column x has solid straight border band across [inner..outer]
+          const isSolidStraightColumn = (x: number): boolean => {
+            const margin = Math.max(2, Math.floor(straightDepth * 0.14));
+            let opaqueCount = 0;
+            let total = 0;
+            for (let d = margin; d < straightDepth - margin; d++) {
+              const y = isTop ? edgeOuterTop + d : edgeOuterBottom - d;
+              total++;
+              if (alphaAt(x, y) > 25) opaqueCount++;
+            }
+            return total > 0 && opaqueCount / total >= 0.94;
+          };
+
+          if (
+            maxX >= minX &&
+            (maxInwardDepth > straightDepth + 9 || maxOutwardOverhang > 3)
+          ) {
+            const safeLeftBound = edgeOuterLeft + cornerSrcW + 2;
+            const safeRightBound = edgeOuterRight - cornerSrcW - 2;
+            const tightMinX = Math.max(safeLeftBound, minX - 2);
+            const tightMaxX = Math.min(safeRightBound, maxX + 2);
+
+            // Walk backward from the ornament edge until we reach solid un-notched straight border
+            let cleanLeftLimit = Math.max(safeLeftBound + 16, tightMinX - 4);
+            while (
+              cleanLeftLimit > safeLeftBound + 24 &&
+              !isSolidStraightColumn(cleanLeftLimit)
+            ) {
+              cleanLeftLimit--;
+            }
+
+            let cleanRightLimit = Math.min(safeRightBound - 16, tightMaxX + 4);
+            while (
+              cleanRightLimit < safeRightBound - 24 &&
+              !isSolidStraightColumn(cleanRightLimit)
+            ) {
+              cleanRightLimit++;
+            }
+
             return {
-              kx0: Math.max(bx0 + cornerSrcW + 4, minX - pad),
-              kx1: Math.min(bx1 - cornerSrcW - 4, maxX + pad),
-              depth: Math.min(Math.floor(bh * 0.28), maxDepth + 4),
+              minX: tightMinX,
+              maxX: tightMaxX,
+              cleanLeftEndX: cleanLeftLimit,
+              cleanRightStartX: cleanRightLimit,
+              inwardDepth: Math.min(Math.floor(straightH * 0.34), maxInwardDepth + 3),
+              outwardOverhang: maxOutwardOverhang,
             };
           }
           return null;
@@ -395,7 +564,7 @@ export function buildUniformFrameDataUrl(
 
         // 5. Compute identical target border thickness across Landscape & Portrait
         const avgSrcBorder = (bLeft + bRight + bTop + bBottom) / 4;
-        const baseScale = Math.min(safeW, safeH) / Math.min(bw, bh);
+        const baseScale = Math.min(safeW, safeH) / Math.min(straightW, straightH);
         const targetBorderCssPx = Math.max(
           12,
           Math.min(
@@ -409,6 +578,19 @@ export function buildUniformFrameDataUrl(
         const outW = safeW * dpr;
         const outH = safeH * dpr;
         const dstBorder = targetBorderCssPx * dpr;
+
+        // Reserve uniform outward bleed on all 4 sides if a center knot protrudes past the straight rim
+        const rawTopOverhangDst = topCenterOrn
+          ? Math.round(topCenterOrn.outwardOverhang * (dstBorder / bTop))
+          : 0;
+        const rawBottomOverhangDst = bottomCenterOrn
+          ? Math.round(bottomCenterOrn.outwardOverhang * (dstBorder / bBottom))
+          : 0;
+        const maxOverhangDst = Math.max(rawTopOverhangDst, rawBottomOverhangDst);
+        const bleedPx =
+          maxOverhangDst > 3
+            ? Math.min(Math.round(dstBorder * 0.95), maxOverhangDst)
+            : 0;
 
         const outCanvas = document.createElement('canvas');
         outCanvas.width = outW;
@@ -432,90 +614,102 @@ export function buildUniformFrameDataUrl(
         const brW = Math.round(cornerSrcW * (dstBorder / bRight));
         const brH = Math.round(cornerSrcH * (dstBorder / bBottom));
 
-        // Four corners
-        outCtx.drawImage(srcCanvas, bx0, by0, cornerSrcW, cornerSrcH, 0, 0, tlW, tlH);
+        // Four corners anchored to the uniform straight frame inset [bleedPx .. out - bleedPx]
         outCtx.drawImage(
           srcCanvas,
-          bx1 - cornerSrcW + 1,
-          by0,
+          edgeOuterLeft,
+          edgeOuterTop,
           cornerSrcW,
           cornerSrcH,
-          outW - trW,
-          0,
+          bleedPx,
+          bleedPx,
+          tlW,
+          tlH
+        );
+        outCtx.drawImage(
+          srcCanvas,
+          edgeOuterRight - cornerSrcW + 1,
+          edgeOuterTop,
+          cornerSrcW,
+          cornerSrcH,
+          outW - bleedPx - trW,
+          bleedPx,
           trW,
           trH
         );
         outCtx.drawImage(
           srcCanvas,
-          bx0,
-          by1 - cornerSrcH + 1,
+          edgeOuterLeft,
+          edgeOuterBottom - cornerSrcH + 1,
           cornerSrcW,
           cornerSrcH,
-          0,
-          outH - blH,
+          bleedPx,
+          outH - bleedPx - blH,
           blW,
           blH
         );
         outCtx.drawImage(
           srcCanvas,
-          bx1 - cornerSrcW + 1,
-          by1 - cornerSrcH + 1,
+          edgeOuterRight - cornerSrcW + 1,
+          edgeOuterBottom - cornerSrcH + 1,
           cornerSrcW,
           cornerSrcH,
-          outW - brW,
-          outH - brH,
+          outW - bleedPx - brW,
+          outH - bleedPx - brH,
           brW,
           brH
         );
 
         // Left & Right straight bands
-        const leftMidSrcH = Math.max(1, bh - cornerSrcH * 2);
+        const leftMidSrcH = Math.max(1, straightH - cornerSrcH * 2);
         outCtx.drawImage(
           srcCanvas,
-          bx0,
-          by0 + cornerSrcH,
+          edgeOuterLeft,
+          edgeOuterTop + cornerSrcH,
           bLeft,
           leftMidSrcH,
-          0,
-          tlH,
+          bleedPx,
+          bleedPx + tlH,
           dstBorder,
-          Math.max(1, outH - tlH - blH)
+          Math.max(1, outH - bleedPx * 2 - tlH - blH)
         );
         outCtx.drawImage(
           srcCanvas,
-          bx1 - bRight + 1,
-          by0 + cornerSrcH,
+          edgeInnerRight,
+          edgeOuterTop + cornerSrcH,
           bRight,
           leftMidSrcH,
-          outW - dstBorder,
-          trH,
+          outW - bleedPx - dstBorder,
+          bleedPx + trH,
           dstBorder,
-          Math.max(1, outH - trH - brH)
+          Math.max(1, outH - bleedPx * 2 - trH - brH)
         );
 
-        // Helper for Top & Bottom straight bands (with optional 1:1 centered ornament)
+        // Helper for Top & Bottom straight bands: tiles clean un-notched straight spans at uniform
+        // horizScale from each corner toward the center, then overlays the 1:1 center ornament on top.
         const drawHorizontalEdge = (
           isTop: boolean,
           straightDepth: number,
           dstLeftX: number,
           dstRightX: number,
-          centerOrn: { kx0: number; kx1: number; depth: number } | null
+          centerOrn: DetectedCenterOrnament | null
         ) => {
-          const srcY = isTop ? by0 : by1 - straightDepth + 1;
-          const dstY = isTop ? 0 : outH - dstBorder;
-          const srcLeftX = bx0 + cornerSrcW;
-          const srcRightX = bx1 - cornerSrcW + 1;
+          const srcStraightY = isTop ? edgeOuterTop : edgeInnerBottom;
+          const dstStraightY = isTop ? bleedPx : outH - bleedPx - dstBorder;
+          const srcLeftX = edgeOuterLeft + cornerSrcW;
+          const srcRightX = edgeOuterRight - cornerSrcW + 1;
+          const fullSrcW = Math.max(1, srcRightX - srcLeftX);
           const spanDstW = Math.max(1, dstRightX - dstLeftX);
 
-          if (!centerOrn || centerOrn.kx1 <= centerOrn.kx0) {
+          if (!centerOrn || centerOrn.maxX <= centerOrn.minX) {
             outCtx.drawImage(
               srcCanvas,
               srcLeftX,
-              srcY,
-              Math.max(1, srcRightX - srcLeftX),
+              srcStraightY,
+              fullSrcW,
               straightDepth,
               dstLeftX,
-              dstY,
+              dstStraightY,
               spanDstW,
               dstBorder
             );
@@ -523,72 +717,112 @@ export function buildUniformFrameDataUrl(
           }
 
           const ornScale = dstBorder / straightDepth;
-          const ornSrcW = centerOrn.kx1 - centerOrn.kx0 + 1;
+          const ornSrcW = centerOrn.maxX - centerOrn.minX + 1;
           const ornDstW = Math.round(ornSrcW * ornScale);
-          const ornDstH = Math.round(centerOrn.depth * ornScale);
           const ornDstX = Math.round((outW - ornDstW) / 2);
 
           if (ornDstX <= dstLeftX + 4 || ornDstX + ornDstW >= dstRightX - 4) {
             outCtx.drawImage(
               srcCanvas,
               srcLeftX,
-              srcY,
-              Math.max(1, srcRightX - srcLeftX),
+              srcStraightY,
+              fullSrcW,
               straightDepth,
               dstLeftX,
-              dstY,
+              dstStraightY,
               spanDstW,
               dstBorder
             );
             return;
           }
 
-          // Left straight span
-          outCtx.drawImage(
-            srcCanvas,
-            srcLeftX,
-            srcY,
-            Math.max(1, centerOrn.kx0 - srcLeftX),
-            straightDepth,
-            dstLeftX,
-            dstY,
-            Math.max(1, ornDstX - dstLeftX),
-            dstBorder
-          );
+          // 1) Draw continuous clean straight border at the same horizontal scale (no rope stretch)
+          const horizScale = spanDstW / fullSrcW;
+          const midDstX = Math.round(outW / 2);
+          const leftCleanSrcW = Math.max(8, centerOrn.cleanLeftEndX - srcLeftX);
+          const rightCleanSrcW = Math.max(8, srcRightX - centerOrn.cleanRightStartX);
+          const leftTileDstW = Math.max(8, Math.round(leftCleanSrcW * horizScale));
+          const rightTileDstW = Math.max(8, Math.round(rightCleanSrcW * horizScale));
 
-          // Center ornament (1:1 aspect ratio)
+          // Left half clipped cleanly at [dstLeftX .. midDstX]
+          outCtx.save();
+          outCtx.beginPath();
+          outCtx.rect(dstLeftX, dstStraightY, Math.max(1, midDstX - dstLeftX), dstBorder);
+          outCtx.clip();
+          for (let curX = dstLeftX; curX < midDstX; curX += leftTileDstW) {
+            outCtx.drawImage(
+              srcCanvas,
+              srcLeftX,
+              srcStraightY,
+              leftCleanSrcW,
+              straightDepth,
+              curX,
+              dstStraightY,
+              leftTileDstW,
+              dstBorder
+            );
+          }
+          outCtx.restore();
+
+          // Right half clipped cleanly at [midDstX .. dstRightX], anchored flush at dstRightX
+          outCtx.save();
+          outCtx.beginPath();
+          outCtx.rect(midDstX, dstStraightY, Math.max(1, dstRightX - midDstX), dstBorder);
+          outCtx.clip();
+          for (let curEnd = dstRightX; curEnd > midDstX; curEnd -= rightTileDstW) {
+            outCtx.drawImage(
+              srcCanvas,
+              centerOrn.cleanRightStartX,
+              srcStraightY,
+              rightCleanSrcW,
+              straightDepth,
+              curEnd - rightTileDstW,
+              dstStraightY,
+              rightTileDstW,
+              dstBorder
+            );
+          }
+          outCtx.restore();
+
+          // 2) Overlay tightly-cropped 1:1 center ornament aligned to the straight border baseline
+          const inwardExtraSrc = Math.max(0, centerOrn.inwardDepth - straightDepth);
+          const maxOutwardSrcAllowed = Math.round(bleedPx / ornScale);
+          const outwardExtraSrc = Math.min(centerOrn.outwardOverhang, maxOutwardSrcAllowed);
+          const totalSrcH = inwardExtraSrc + straightDepth + outwardExtraSrc;
+
+          const srcOrnY = isTop
+            ? edgeOuterTop - outwardExtraSrc
+            : edgeInnerBottom - inwardExtraSrc;
+          const dstOrnY = isTop
+            ? bleedPx - Math.round(outwardExtraSrc * ornScale)
+            : outH - bleedPx - dstBorder - Math.round(inwardExtraSrc * ornScale);
+          const dstOrnH = Math.round(totalSrcH * ornScale);
+
           outCtx.drawImage(
             srcCanvas,
-            centerOrn.kx0,
-            isTop ? by0 : by1 - centerOrn.depth + 1,
+            centerOrn.minX,
+            srcOrnY,
             ornSrcW,
-            centerOrn.depth,
+            totalSrcH,
             ornDstX,
-            isTop ? 0 : outH - ornDstH,
+            dstOrnY,
             ornDstW,
-            ornDstH
-          );
-
-          // Right straight span
-          outCtx.drawImage(
-            srcCanvas,
-            centerOrn.kx1 + 1,
-            srcY,
-            Math.max(1, srcRightX - (centerOrn.kx1 + 1)),
-            straightDepth,
-            ornDstX + ornDstW,
-            dstY,
-            Math.max(1, dstRightX - (ornDstX + ornDstW)),
-            dstBorder
+            dstOrnH
           );
         };
 
-        drawHorizontalEdge(true, bTop, tlW, outW - trW, topCenterOrn);
-        drawHorizontalEdge(false, bBottom, blW, outW - brW, bottomCenterOrn);
+        drawHorizontalEdge(true, bTop, bleedPx + tlW, outW - bleedPx - trW, topCenterOrn);
+        drawHorizontalEdge(
+          false,
+          bBottom,
+          bleedPx + blW,
+          outW - bleedPx - brW,
+          bottomCenterOrn
+        );
 
         const result: UniformFrameResult = {
           url: outCanvas.toDataURL('image/png'),
-          borderPx: targetBorderCssPx,
+          borderPx: Math.round((bleedPx + dstBorder) / dpr),
         };
         uniformFrameCache.set(cacheKey, result);
         resolve(result);
