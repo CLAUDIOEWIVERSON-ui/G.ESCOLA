@@ -155,7 +155,9 @@ const FONT_OPTIONS_BACK: { value: CertificateFontKey; label: string }[] = [
   { value: 'script', label: 'Caligráfica Formal' },
 ];
 
-const FONT_PT_PRESETS = [12, 14, 16, 18, 20, 22, 24, 26, 28, 32, 36, 40, 44, 48, 56, 64, 72];
+const FONT_PT_PRESETS = [
+  12, 14, 16, 18, 20, 22, 24, 26, 28, 32, 36, 40, 44, 48, 56, 64, 72, 84, 96, 108, 120,
+];
 
 function renderFontPtPresetSelect(
   valuePx: number,
@@ -163,22 +165,24 @@ function renderFontPtPresetSelect(
   min = 12,
   max = 96
 ) {
+  const maxPt = Math.floor(max / 1.3333333 + 0.5);
+  const availablePresets = FONT_PT_PRESETS.filter((pt) => pt <= Math.max(72, maxPt));
   const currentPt = pxToPtNumber(valuePx);
-  const closestPreset = FONT_PT_PRESETS.reduce((best, p) =>
+  const closestPreset = availablePresets.reduce((best, p) =>
     Math.abs(p - currentPt) < Math.abs(best - currentPt) ? p : best
   );
   return (
     <select
-      value={FONT_PT_PRESETS.includes(Math.round(currentPt)) ? Math.round(currentPt) : closestPreset}
+      value={availablePresets.includes(Math.round(currentPt)) ? Math.round(currentPt) : closestPreset}
       onChange={(e) => {
         const pt = Number(e.target.value);
         const pxVal = Math.max(min, Math.min(max, Math.round(pt * 1.3333333 * 2) / 2));
         onChangePx(pxVal);
       }}
-      title="Selecionar tamanho da fonte (12 a 72 pt)"
+      title={`Selecionar tamanho da fonte (12 a ${availablePresets[availablePresets.length - 1]} pt)`}
       className="px-1.5 py-0.5 rounded border border-slate-300 bg-white text-[10px] font-bold text-blue-900 cursor-pointer"
     >
-      {FONT_PT_PRESETS.map((pt) => (
+      {availablePresets.map((pt) => (
         <option key={pt} value={pt}>
           {pt} pt
         </option>
@@ -1645,20 +1649,48 @@ export function CertificateInspectorPanel({
                 </span>
                 <span className="font-mono text-slate-800">{valSize}px</span>
               </div>
-              <input
-                type="range"
-                min={isBack ? 28 : 36}
-                max={isBack ? 150 : 220}
-                step={2}
-                value={valSize}
-                onChange={(e) =>
-                  setTemplate((prev) => ({
-                    ...prev,
-                    [sizeKey]: Number(e.target.value),
-                  }))
-                }
-                className="w-full accent-blue-800"
-              />
+              <div className="flex items-center gap-1.5 mt-1">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setTemplate((prev) => ({
+                      ...prev,
+                      [sizeKey]: Math.max(16, valSize - 4),
+                    }))
+                  }
+                  className="px-2 py-0.5 rounded border border-slate-200 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700 cursor-pointer"
+                  title="Diminuir brasão"
+                >
+                  −
+                </button>
+                <input
+                  type="range"
+                  min={16}
+                  max={isBack ? 360 : 480}
+                  step={2}
+                  value={Math.max(16, Math.min(isBack ? 360 : 480, valSize))}
+                  onChange={(e) =>
+                    setTemplate((prev) => ({
+                      ...prev,
+                      [sizeKey]: Number(e.target.value),
+                    }))
+                  }
+                  className="flex-1 accent-blue-800"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setTemplate((prev) => ({
+                      ...prev,
+                      [sizeKey]: Math.min(isBack ? 360 : 480, valSize + 4),
+                    }))
+                  }
+                  className="px-2 py-0.5 rounded border border-slate-200 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700 cursor-pointer"
+                  title="Aumentar brasão"
+                >
+                  +
+                </button>
+              </div>
             </div>
             {backSizeKey && (
               <div>
@@ -1686,20 +1718,48 @@ export function CertificateInspectorPanel({
                     )}
                   </div>
                 </div>
-                <input
-                  type="range"
-                  min={28}
-                  max={150}
-                  step={2}
-                  value={valBackSize ?? backDefaultSize}
-                  onChange={(e) =>
-                    setTemplate((prev) => ({
-                      ...prev,
-                      [backSizeKey]: Number(e.target.value),
-                    }))
-                  }
-                  className="w-full accent-blue-800"
-                />
+                <div className="flex items-center gap-1.5 mt-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setTemplate((prev) => ({
+                        ...prev,
+                        [backSizeKey]: Math.max(16, (valBackSize ?? backDefaultSize) - 4),
+                      }))
+                    }
+                    className="px-2 py-0.5 rounded border border-slate-200 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700 cursor-pointer"
+                    title="Diminuir brasão no verso"
+                  >
+                    −
+                  </button>
+                  <input
+                    type="range"
+                    min={16}
+                    max={360}
+                    step={2}
+                    value={Math.max(16, Math.min(360, valBackSize ?? backDefaultSize))}
+                    onChange={(e) =>
+                      setTemplate((prev) => ({
+                        ...prev,
+                        [backSizeKey]: Number(e.target.value),
+                      }))
+                    }
+                    className="flex-1 accent-blue-800"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setTemplate((prev) => ({
+                        ...prev,
+                        [backSizeKey]: Math.min(360, (valBackSize ?? backDefaultSize) + 4),
+                      }))
+                    }
+                    className="px-2 py-0.5 rounded border border-slate-200 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700 cursor-pointer"
+                    title="Aumentar brasão no verso"
+                  >
+                    +
+                  </button>
+                </div>
               </div>
             )}
             <div>
@@ -1962,8 +2022,11 @@ export function CertificateInspectorPanel({
                   <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-slate-700 mb-1">
                     <span>Tamanho do Título</span>
                     <div className="flex items-center gap-1.5">
-                      {renderFontPtPresetSelect(template.tamanhoFonteTitulo ?? 42, (px) =>
-                        setTemplate((prev) => ({ ...prev, tamanhoFonteTitulo: px }))
+                      {renderFontPtPresetSelect(
+                        template.tamanhoFonteTitulo ?? 42,
+                        (px) => setTemplate((prev) => ({ ...prev, tamanhoFonteTitulo: px })),
+                        10,
+                        160
                       )}
                       <span className="font-mono text-blue-900">
                         {template.tamanhoFonteTitulo ?? 42}px ({pxToPtNumber(template.tamanhoFonteTitulo ?? 42)}pt)
@@ -1972,10 +2035,10 @@ export function CertificateInspectorPanel({
                   </div>
                   <input
                     type="range"
-                    min={12}
-                    max={96}
+                    min={10}
+                    max={160}
                     step={1}
-                    value={Math.max(12, Math.min(96, template.tamanhoFonteTitulo ?? 42))}
+                    value={Math.max(10, Math.min(160, template.tamanhoFonteTitulo ?? 42))}
                     onChange={(e) =>
                       setTemplate((prev) => ({
                         ...prev,
@@ -2009,61 +2072,123 @@ export function CertificateInspectorPanel({
                 </div>
               </div>
 
-              <div className="pt-2 border-t border-slate-200">
-                <div className="flex items-center justify-between text-[11px] font-bold text-slate-700 mb-1">
-                  <span>Largura do Bloco do Título</span>
-                  <div className="flex items-center gap-2">
-                    {template.larguraBlocoTituloPct !== undefined && (
+              <div className="pt-2 border-t border-slate-200 space-y-3">
+                <div>
+                  <div className="flex items-center justify-between text-[11px] font-bold text-slate-700 mb-1">
+                    <span>Largura da Caixa do Título</span>
+                    <div className="flex items-center gap-2">
+                      {template.larguraBlocoTituloPct !== undefined && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setTemplate((prev) => ({
+                              ...prev,
+                              larguraBlocoTituloPct: undefined,
+                            }))
+                          }
+                          className="text-[10px] font-semibold text-blue-700 hover:text-blue-900 underline cursor-pointer"
+                        >
+                          Padrão
+                        </button>
+                      )}
+                      <span className="font-mono text-blue-900">
+                        {template.larguraBlocoTituloPct ?? 100}%
+                      </span>
+                    </div>
+                  </div>
+                  <input
+                    type="range"
+                    min={30}
+                    max={200}
+                    step={1}
+                    value={Math.max(30, Math.min(200, template.larguraBlocoTituloPct ?? 100))}
+                    onChange={(e) =>
+                      setTemplate((prev) => ({
+                        ...prev,
+                        larguraBlocoTituloPct: Number(e.target.value),
+                      }))
+                    }
+                    className="w-full accent-blue-800"
+                  />
+                  <div className="flex flex-wrap gap-1 mt-1">
+                    {[60, 80, 100, 120, 150, 180, 200].map((pct) => (
                       <button
+                        key={pct}
                         type="button"
                         onClick={() =>
-                          setTemplate((prev) => ({
-                            ...prev,
-                            larguraBlocoTituloPct: undefined,
-                          }))
+                          setTemplate((prev) => ({ ...prev, larguraBlocoTituloPct: pct }))
                         }
-                        className="text-[10px] font-semibold text-blue-700 hover:text-blue-900 underline cursor-pointer"
+                        className={cn(
+                          'px-1.5 py-0.5 rounded border text-[10px] font-bold cursor-pointer',
+                          (template.larguraBlocoTituloPct ?? 100) === pct
+                            ? 'bg-blue-900 text-white border-blue-900'
+                            : 'bg-white text-slate-700 border-slate-200 hover:bg-blue-50'
+                        )}
                       >
-                        Padrão
+                        {pct}%
                       </button>
-                    )}
-                    <span className="font-mono text-blue-900">
-                      {template.larguraBlocoTituloPct ?? 100}%
-                    </span>
+                    ))}
                   </div>
                 </div>
-                <input
-                  type="range"
-                  min={50}
-                  max={140}
-                  step={1}
-                  value={template.larguraBlocoTituloPct ?? 100}
-                  onChange={(e) =>
-                    setTemplate((prev) => ({
-                      ...prev,
-                      larguraBlocoTituloPct: Number(e.target.value),
-                    }))
-                  }
-                  className="w-full accent-blue-800"
-                />
-                <div className="flex flex-wrap gap-1 mt-1">
-                  {[70, 85, 100, 115, 130, 140].map((pct) => (
-                    <button
-                      key={pct}
-                      type="button"
-                      onClick={() =>
-                        setTemplate((prev) => ({ ...prev, larguraBlocoTituloPct: pct }))
-                      }
-                      className={cn(
-                        'px-1.5 py-0.5 rounded border text-[10px] font-bold cursor-pointer',
-                        (template.larguraBlocoTituloPct ?? 100) === pct
-                          ? 'bg-blue-900 text-white border-blue-900'
-                          : 'bg-white text-slate-700 border-slate-200 hover:bg-blue-50'
+
+                <div>
+                  <div className="flex items-center justify-between text-[11px] font-bold text-slate-700 mb-1">
+                    <span>Altura da Caixa do Título</span>
+                    <div className="flex items-center gap-2">
+                      {template.alturaBlocoTituloPx !== undefined && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setTemplate((prev) => ({
+                              ...prev,
+                              alturaBlocoTituloPx: undefined,
+                            }))
+                          }
+                          className="text-[10px] font-semibold text-blue-700 hover:text-blue-900 underline cursor-pointer"
+                        >
+                          Automática
+                        </button>
                       )}
-                    >
-                      {pct}%
-                    </button>
-                  ))}
+                      <span className="font-mono text-blue-900">
+                        {template.alturaBlocoTituloPx !== undefined
+                          ? `${template.alturaBlocoTituloPx}px`
+                          : 'Auto'}
+                      </span>
+                    </div>
+                  </div>
+                  <input
+                    type="range"
+                    min={40}
+                    max={360}
+                    step={2}
+                    value={Math.max(40, Math.min(360, template.alturaBlocoTituloPx ?? 64))}
+                    onChange={(e) =>
+                      setTemplate((prev) => ({
+                        ...prev,
+                        alturaBlocoTituloPx: Number(e.target.value),
+                      }))
+                    }
+                    className="w-full accent-blue-800"
+                  />
+                  <div className="flex flex-wrap gap-1 mt-1">
+                    {[60, 90, 120, 160, 220].map((hPx) => (
+                      <button
+                        key={hPx}
+                        type="button"
+                        onClick={() =>
+                          setTemplate((prev) => ({ ...prev, alturaBlocoTituloPx: hPx }))
+                        }
+                        className={cn(
+                          'px-1.5 py-0.5 rounded border text-[10px] font-bold cursor-pointer',
+                          template.alturaBlocoTituloPx === hPx
+                            ? 'bg-blue-900 text-white border-blue-900'
+                            : 'bg-white text-slate-700 border-slate-200 hover:bg-blue-50'
+                        )}
+                      >
+                        {hPx}px
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
@@ -4669,8 +4794,12 @@ export function CertificateInspectorPanel({
                   <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-slate-700 mb-1">
                     <span>Tamanho do Título</span>
                     <div className="flex items-center gap-1.5">
-                      {renderFontPtPresetSelect(template.versoTamanhoFonteTitulo ?? 30, (px) =>
-                        setTemplate((prev) => ({ ...prev, versoTamanhoFonteTitulo: px }))
+                      {renderFontPtPresetSelect(
+                        template.versoTamanhoFonteTitulo ?? 30,
+                        (px) =>
+                          setTemplate((prev) => ({ ...prev, versoTamanhoFonteTitulo: px })),
+                        10,
+                        160
                       )}
                       <span className="font-mono text-blue-900">
                         {template.versoTamanhoFonteTitulo ?? 30}px (
@@ -4694,10 +4823,10 @@ export function CertificateInspectorPanel({
                   </div>
                   <input
                     type="range"
-                    min={12}
-                    max={96}
+                    min={10}
+                    max={160}
                     step={1}
-                    value={Math.max(12, Math.min(96, template.versoTamanhoFonteTitulo ?? 30))}
+                    value={Math.max(10, Math.min(160, template.versoTamanhoFonteTitulo ?? 30))}
                     onChange={(e) =>
                       setTemplate((prev) => ({
                         ...prev,
@@ -4728,6 +4857,126 @@ export function CertificateInspectorPanel({
                     }
                     className="w-full accent-blue-800"
                   />
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-slate-200 space-y-3">
+                <div>
+                  <div className="flex items-center justify-between text-[11px] font-bold text-slate-700 mb-1">
+                    <span>Largura da Caixa do Título (Verso)</span>
+                    <div className="flex items-center gap-2">
+                      {template.versoLarguraBlocoTituloPct !== undefined && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setTemplate((prev) => ({
+                              ...prev,
+                              versoLarguraBlocoTituloPct: undefined,
+                            }))
+                          }
+                          className="text-[10px] font-semibold text-blue-700 hover:text-blue-900 underline cursor-pointer"
+                        >
+                          Padrão
+                        </button>
+                      )}
+                      <span className="font-mono text-blue-900">
+                        {template.versoLarguraBlocoTituloPct ?? 100}%
+                      </span>
+                    </div>
+                  </div>
+                  <input
+                    type="range"
+                    min={30}
+                    max={200}
+                    step={1}
+                    value={Math.max(30, Math.min(200, template.versoLarguraBlocoTituloPct ?? 100))}
+                    onChange={(e) =>
+                      setTemplate((prev) => ({
+                        ...prev,
+                        versoLarguraBlocoTituloPct: Number(e.target.value),
+                      }))
+                    }
+                    className="w-full accent-blue-800"
+                  />
+                  <div className="flex flex-wrap gap-1 mt-1">
+                    {[70, 85, 100, 125, 150, 180].map((pct) => (
+                      <button
+                        key={pct}
+                        type="button"
+                        onClick={() =>
+                          setTemplate((prev) => ({ ...prev, versoLarguraBlocoTituloPct: pct }))
+                        }
+                        className={cn(
+                          'px-1.5 py-0.5 rounded border text-[10px] font-bold cursor-pointer',
+                          (template.versoLarguraBlocoTituloPct ?? 100) === pct
+                            ? 'bg-blue-900 text-white border-blue-900'
+                            : 'bg-white text-slate-700 border-slate-200 hover:bg-blue-50'
+                        )}
+                      >
+                        {pct}%
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between text-[11px] font-bold text-slate-700 mb-1">
+                    <span>Altura da Caixa do Título (Verso)</span>
+                    <div className="flex items-center gap-2">
+                      {template.versoAlturaBlocoTituloPx !== undefined && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setTemplate((prev) => ({
+                              ...prev,
+                              versoAlturaBlocoTituloPx: undefined,
+                            }))
+                          }
+                          className="text-[10px] font-semibold text-blue-700 hover:text-blue-900 underline cursor-pointer"
+                        >
+                          Automática
+                        </button>
+                      )}
+                      <span className="font-mono text-blue-900">
+                        {template.versoAlturaBlocoTituloPx !== undefined
+                          ? `${template.versoAlturaBlocoTituloPx}px`
+                          : 'Auto'}
+                      </span>
+                    </div>
+                  </div>
+                  <input
+                    type="range"
+                    min={30}
+                    max={280}
+                    step={2}
+                    value={Math.max(30, Math.min(280, template.versoAlturaBlocoTituloPx ?? 48))}
+                    onChange={(e) =>
+                      setTemplate((prev) => ({
+                        ...prev,
+                        versoAlturaBlocoTituloPx: Number(e.target.value),
+                      }))
+                    }
+                    className="w-full accent-blue-800"
+                  />
+                  <div className="flex flex-wrap gap-1 mt-1">
+                    {[44, 64, 90, 120, 160].map((hPx) => (
+                      <button
+                        key={hPx}
+                        type="button"
+                        onClick={() =>
+                          setTemplate((prev) => ({ ...prev, versoAlturaBlocoTituloPx: hPx }))
+                        }
+                        className={cn(
+                          'px-1.5 py-0.5 rounded border text-[10px] font-bold cursor-pointer',
+                          template.versoAlturaBlocoTituloPx === hPx
+                            ? 'bg-blue-900 text-white border-blue-900'
+                            : 'bg-white text-slate-700 border-slate-200 hover:bg-blue-50'
+                        )}
+                      >
+                        {hPx}px
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
@@ -6518,8 +6767,11 @@ export function CertificateInspectorPanel({
                           <div className="flex justify-between items-center gap-2 text-[11px] font-bold text-slate-700 mb-1">
                             <span>Tamanho</span>
                             <div className="flex items-center gap-1.5">
-                              {renderFontPtPresetSelect(activeBox.tamanhoFontePx, (px) =>
-                                updateBox(activeBox.id, (b) => ({ ...b, tamanhoFontePx: px }))
+                              {renderFontPtPresetSelect(
+                                activeBox.tamanhoFontePx,
+                                (px) => updateBox(activeBox.id, (b) => ({ ...b, tamanhoFontePx: px })),
+                                10,
+                                160
                               )}
                               <span className="font-mono text-blue-900">
                                 {activeBox.tamanhoFontePx}px ({pxToPtNumber(activeBox.tamanhoFontePx)}pt)
@@ -6528,10 +6780,10 @@ export function CertificateInspectorPanel({
                           </div>
                           <input
                             type="range"
-                            min={12}
-                            max={96}
+                            min={10}
+                            max={160}
                             step={0.5}
-                            value={Math.max(12, Math.min(96, activeBox.tamanhoFontePx))}
+                            value={Math.max(10, Math.min(160, activeBox.tamanhoFontePx))}
                             onChange={(e) =>
                               updateBox(activeBox.id, (b) => ({
                                 ...b,
@@ -6746,7 +6998,7 @@ export function CertificateInspectorPanel({
                           </div>
                           <input
                             type="range"
-                            min={80}
+                            min={60}
                             max={sheetWidth}
                             step={5}
                             value={activeBox.larguraPx || 280}
@@ -6989,6 +7241,9 @@ export function CertificateInspectorPanel({
                       margemInternaVerticalCm: undefined,
                       larguraBlocoTextoPct: undefined,
                       larguraBlocoTituloPct: undefined,
+                      alturaBlocoTituloPx: undefined,
+                      versoLarguraBlocoTituloPct: undefined,
+                      versoAlturaBlocoTituloPx: undefined,
                       margemTextoEsquerdaPx: 0,
                       margemTextoDireitaPx: 0,
                       margemTextoSuperiorPx: 0,

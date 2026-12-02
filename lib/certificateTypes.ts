@@ -277,6 +277,7 @@ export interface CertificateTemplateConfig {
   margemInternaVerticalCm?: number;
   larguraBlocoTextoPct?: number;
   larguraBlocoTituloPct?: number;
+  alturaBlocoTituloPx?: number;
   margemTextoEsquerdaPx?: number;
   margemTextoDireitaPx?: number;
   margemTextoSuperiorPx?: number;
@@ -306,6 +307,8 @@ export interface CertificateTemplateConfig {
   fonteVersoTitulo?: CertificateFontKey;
   fonteVersoNumeros?: CertificateFontKey;
   versoTamanhoFonteTitulo?: number;
+  versoLarguraBlocoTituloPct?: number;
+  versoAlturaBlocoTituloPx?: number;
   versoTamanhoFonteCabecalho?: number;
   versoTamanhoFonteDisciplinas?: number;
   versoTamanhoFonteNumeros?: number;

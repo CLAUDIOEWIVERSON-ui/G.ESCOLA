@@ -11,6 +11,7 @@ interface LogoProps {
   collapsed?: boolean;
   dark?: boolean;
   size?: 'sm' | 'md' | 'lg';
+  compact?: boolean;
   orientation?: 'horizontal' | 'vertical';
   userRole?: string;
   isInternal?: boolean;
@@ -21,6 +22,7 @@ export function Logo({
   collapsed = false, 
   dark = false,
   size = 'lg',
+  compact = false,
   orientation = 'vertical',
   userRole,
   isInternal = false
@@ -39,12 +41,16 @@ export function Logo({
   const isVertical = finalOrientation === 'vertical';
   const finalSizeClass = collapsed 
     ? (isInternal ? 'w-[54px] h-[54px]' : 'w-[42px] h-[42px]') 
-    : iconSizes[finalSize];
+    : compact
+      ? (isVertical ? 'w-14 h-14' : 'w-12 h-12')
+      : iconSizes[finalSize];
 
   return (
     <div className={cn(
       "flex items-center",
-      isVertical ? "flex-col justify-center gap-3" : "flex-row gap-2 w-full",
+      isVertical
+        ? cn("flex-col justify-center", compact ? "gap-1.5" : "gap-3")
+        : cn("flex-row w-full", compact ? "gap-2.5" : "gap-2"),
       className
     )}>
       <div className={cn("relative shrink-0 group [perspective:900px]", finalSizeClass)}>
@@ -93,24 +99,24 @@ export function Logo({
         <motion.div
           initial={{ opacity: 0, x: isVertical ? 0 : -8, y: isVertical ? 8 : 0 }}
           animate={{ opacity: 1, x: 0, y: 0 }}
-          className={cn("flex flex-col justify-center", isVertical ? "items-center text-center w-full" : "items-start flex-1")}
+          className={cn("flex flex-col justify-center", isVertical ? "items-center text-center w-full" : "items-start flex-1 min-w-0")}
         >
           <span className={cn(
             "font-bold tracking-tight leading-none transition-colors",
-            finalSize === 'lg' ? "text-2xl" : "text-sm",
+            compact ? "text-xs" : finalSize === 'lg' ? "text-2xl" : "text-sm",
             dark ? "text-black" : "text-white"
           )}>
             SISTEMA DE
           </span>
           <span className={cn(
-            "font-black uppercase tracking-wider mt-1 leading-none whitespace-normal break-words transition-colors",
-            finalSize === 'lg' ? "text-sm" : "text-[10px]",
+            "font-black uppercase tracking-wider leading-none whitespace-normal break-words transition-colors",
+            compact ? "text-[9.5px] mt-0.5" : finalSize === 'lg' ? "text-sm mt-1" : "text-[10px] mt-1",
             dark ? "text-black" : "text-white"
           )}>
             GESTÃO ESCOLAR
           </span>
           {userRole && (
-            <div className="mt-2 shrink-0">
+            <div className={cn("shrink-0", compact ? "mt-1" : "mt-2")}>
               <span className={cn(
                 "inline-flex items-center px-2.5 py-0.5 text-[9px] font-black tracking-widest rounded-full uppercase transition-all duration-300 select-none",
                 userRole.toLowerCase() === 'administrador' || userRole.toLowerCase() === 'administrator' || userRole.toLowerCase() === 'admin'

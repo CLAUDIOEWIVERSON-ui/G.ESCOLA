@@ -612,25 +612,37 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       >
         <div className="flex flex-col h-full">
           <div className={cn(
-            "px-4 py-5 flex flex-col items-center justify-center border-b overflow-hidden transition-all duration-300",
+            "flex flex-col items-center justify-center border-b overflow-hidden transition-all duration-300 shrink-0",
             isStudentUser ? "border-slate-200 bg-white" : "border-white/5 bg-white/[0.02]",
-            sidebarOpen ? "h-[268px]" : "h-20"
+            isStudentUser
+              ? sidebarOpen
+                ? "px-3 py-2.5 h-auto"
+                : "px-2 py-2 h-16"
+              : cn("px-4 py-5", sidebarOpen ? "h-[268px]" : "h-20")
           )}>
-            <Logo collapsed={!sidebarOpen} dark={isStudentUser} size="md" orientation="vertical" userRole={roleName} isInternal={true} />
+            <Logo
+              collapsed={!sidebarOpen}
+              dark={isStudentUser}
+              size={isStudentUser ? "sm" : "md"}
+              compact={isStudentUser}
+              orientation={isStudentUser ? "horizontal" : "vertical"}
+              userRole={roleName}
+              isInternal={true}
+            />
           </div>
 
           <div className="flex-1 flex flex-col min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar">
-            <nav id="sidebar-nav" className="px-4 py-6 space-y-6">
+            <nav id="sidebar-nav" className={cn(isStudentUser ? "px-3 py-2 space-y-2" : "px-4 py-6 space-y-6")}>
               <div>
                 <div className={cn(
-                  "text-[10px] font-black uppercase tracking-[0.2em] mb-4 px-3 flex items-center gap-2",
-                  isStudentUser ? "text-black" : "text-slate-500",
-                  !sidebarOpen && "opacity-0 invisible h-0"
+                  "text-[10px] font-black uppercase tracking-[0.2em] flex items-center gap-2",
+                  isStudentUser ? "text-black mb-1.5 px-2" : "text-slate-500 mb-4 px-3",
+                  !sidebarOpen && "opacity-0 invisible h-0 mb-0"
                 )}>
                   <div className={cn("w-1 h-1 rounded-full", isStudentUser ? "bg-black" : "bg-blue-500")} />
                   {language === 'pt' ? 'Módulos' : 'Modules'}
                 </div>
-                <div className={cn(isStudentUser ? "space-y-2.5" : "space-y-1.5")}>
+                <div className={cn(isStudentUser ? "space-y-1" : "space-y-1.5")}>
                   {navItems.map((item: any, idx: number) => {
                     const subItemPaths = item.subItems?.map((s: any) => s.path) || [];
                     const isAnySubActive = subItemPaths.some((p: string) => (pathname + (typeof window !== 'undefined' ? window.location.search : '')) === p);
@@ -642,7 +654,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     const needsPasswordChange = isSettings && profile && !profile.has_changed_password;
                     const Content = (
                       <div className={cn(
-                        "flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-xl transition-all group relative overflow-hidden",
+                        "flex items-center rounded-xl transition-all group relative overflow-hidden",
+                        isStudentUser
+                          ? "gap-2.5 px-2.5 py-1.5 min-h-[34px]"
+                          : "gap-3 px-3 py-2.5 min-h-[44px]",
                         isStudentUser && !sidebarOpen && "justify-center px-2",
                         isStudentUser
                           ? isActive
@@ -687,9 +702,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                         )}
                         
                         <span className={cn(
-                          "transition-opacity flex-1 leading-tight",
+                          "transition-opacity flex-1 leading-tight min-w-0",
                           isStudentUser
-                            ? cn("text-[13px] whitespace-normal break-words", isActive ? "font-black text-white" : "font-bold text-black")
+                            ? cn("text-[12px] whitespace-nowrap truncate", isActive ? "font-black text-white" : "font-bold text-black")
                             : "text-sm font-medium whitespace-normal break-words",
                           !sidebarOpen && (isStudentUser ? "hidden" : "opacity-0 invisible w-0 whitespace-nowrap"),
                           !isStudentUser && needsPasswordChange && "text-amber-500 font-bold"
@@ -782,12 +797,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   })}
 
                   {/* Botão de Sair do Sistema na barra de módulos */}
-                  <div className={cn("pt-2.5 mt-2 border-t", isStudentUser ? "border-slate-200" : "border-white/5")}>
+                  <div className={cn(isStudentUser ? "pt-1.5 mt-1.5 border-t border-slate-200" : "pt-2.5 mt-2 border-t border-white/5")}>
                     <button
                       onClick={handleLogout}
                       title={language === 'pt' ? 'Sair do Sistema' : 'Sign Out'}
                       className={cn(
-                        "w-full flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-xl transition-all group relative overflow-hidden text-left cursor-pointer border active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900",
+                        "w-full flex items-center rounded-xl transition-all group relative overflow-hidden text-left cursor-pointer border active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900",
+                        isStudentUser
+                          ? "gap-2.5 px-2.5 py-1.5 min-h-[34px]"
+                          : "gap-3 px-3 py-2.5 min-h-[44px]",
                         isStudentUser && !sidebarOpen && "justify-center px-2",
                         isStudentUser
                           ? "bg-white hover:bg-slate-100 text-black border-black font-bold mobile-only-neon-3d neon-tone-rose"
@@ -795,10 +813,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                       )}
                     >
                       {isStudentUser && <span aria-hidden="true" className="glossy-3d-sheen" />}
-                      <LogOut size={18} className={cn("shrink-0 group-hover:scale-110 group-hover:-translate-x-0.5 transition-transform", isStudentUser ? "text-black" : "text-rose-400")} />
+                      <LogOut size={isStudentUser ? 16 : 18} className={cn("shrink-0 group-hover:scale-110 group-hover:-translate-x-0.5 transition-transform", isStudentUser ? "text-black" : "text-rose-400")} />
                       <span className={cn(
-                        "text-sm font-semibold tracking-wide transition-opacity whitespace-nowrap",
-                        isStudentUser && "text-black font-bold",
+                        "font-semibold tracking-wide transition-opacity whitespace-nowrap",
+                        isStudentUser ? "text-[12px] text-black font-bold" : "text-sm",
                         !sidebarOpen && (isStudentUser ? "hidden" : "opacity-0 invisible w-0")
                       )}>
                         {language === 'pt' ? 'Sair do Sistema' : 'Sign Out'}
@@ -810,15 +828,21 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </nav>
           </div>
 
-          <div className={cn("border-t", isStudentUser ? "p-3.5 border-slate-200 bg-white" : "p-4 border-white/5 bg-white/[0.01]")}>
+          <div className={cn("border-t shrink-0", isStudentUser ? "px-3 py-2.5 pb-[80px] lg:pb-2.5 border-slate-200 bg-white" : "p-4 border-white/5 bg-white/[0.01]")}>
             <div className={cn(
-              "flex items-center px-2",
-              isStudentUser && sidebarOpen ? "flex-col justify-center text-center gap-2 mb-3" : "gap-3 mb-4"
+              "flex items-center",
+              isStudentUser
+                ? cn("gap-2.5 px-1", sidebarOpen ? "flex-row justify-start text-left" : "justify-center")
+                : "px-2 gap-3 mb-4"
             )}>
               {profile?.foto_url && profile?.role !== 'admin' ? (
                 <div className={cn(
                   "overflow-hidden border shrink-0 relative transition-transform hover:scale-105",
-                  isStudentUser && sidebarOpen ? "w-[108px] h-[108px] rounded-2xl shadow-md" : "w-9 h-9 rounded-xl",
+                  isStudentUser
+                    ? sidebarOpen
+                      ? "w-11 h-11 rounded-xl shadow-xs"
+                      : "w-9 h-9 rounded-xl"
+                    : "w-9 h-9 rounded-xl",
                   isStudentUser ? "border-slate-300 bg-white" : "border-white/20 shadow-lg shadow-black/20 bg-slate-800"
                 )}>
                   <Image 
@@ -827,14 +851,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     fill 
                     unoptimized
                     className="object-cover object-top" 
-                    sizes={isStudentUser && sidebarOpen ? "108px" : "36px"}
+                    sizes={isStudentUser && sidebarOpen ? "44px" : "36px"}
                     referrerPolicy="no-referrer"
                   />
                 </div>
               ) : (
                 <div className={cn(
                   "flex items-center justify-center border shrink-0 transition-transform hover:scale-105",
-                  isStudentUser && sidebarOpen ? "w-[108px] h-[108px] rounded-2xl text-2xl shadow-sm" : "w-9 h-9 rounded-xl text-xs",
+                  isStudentUser && sidebarOpen ? "w-11 h-11 rounded-xl text-sm shadow-xs" : "w-9 h-9 rounded-xl text-xs",
                   isStudentUser
                     ? "bg-white border-black text-black font-bold"
                     : profile?.role === 'admin' 
@@ -845,9 +869,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 </div>
               )}
               <div className={cn(
-                "overflow-hidden transition-opacity",
-                isStudentUser && sidebarOpen ? "w-full text-center" : "flex-1",
-                !sidebarOpen && "opacity-0 w-0 invisible"
+                "overflow-hidden transition-opacity min-w-0 flex-1",
+                !sidebarOpen && "opacity-0 w-0 invisible flex-none"
               )}>
                 <p className={cn("text-xs font-bold truncate uppercase tracking-tight", isStudentUser ? "text-black" : "text-white")}>
                   {profile?.posto_graduacao || profile?.nome_guerra ? `${profile.posto_graduacao || ''} ${profile.nome_guerra || profile.full_name}`.trim() : (profile?.full_name || profile?.id.slice(0, 8))}
@@ -855,23 +878,22 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 <p className={cn("text-[10px] truncate font-semibold uppercase tracking-wider", isStudentUser ? "text-black" : "text-slate-500")}>{roleName}</p>
               </div>
             </div>
-            <button
-              onClick={handleLogout}
-              className={cn(
-                "w-full flex items-center gap-3 px-3 py-2 rounded-xl transition-all group text-xs font-bold uppercase tracking-wider cursor-pointer",
-                isStudentUser
-                  ? "bg-white hover:bg-slate-100 text-black border border-black"
-                  : "text-slate-500 hover:bg-red-500/10 hover:text-red-400",
-                !sidebarOpen && "justify-center"
-              )}
-            >
-              <LogOut size={16} className={cn("shrink-0 transition-transform group-hover:-translate-x-1", isStudentUser && "text-black")} />
-              <span className={cn("transition-opacity whitespace-nowrap", isStudentUser && "text-black", !sidebarOpen && "hidden")}>{t.common.logout}</span>
-            </button>
+            {!isStudentUser && (
+              <button
+                onClick={handleLogout}
+                className={cn(
+                  "w-full flex items-center gap-3 px-3 py-2 rounded-xl transition-all group text-xs font-bold uppercase tracking-wider cursor-pointer text-slate-500 hover:bg-red-500/10 hover:text-red-400",
+                  !sidebarOpen && "justify-center"
+                )}
+              >
+                <LogOut size={16} className="shrink-0 transition-transform group-hover:-translate-x-1" />
+                <span className={cn("transition-opacity whitespace-nowrap", !sidebarOpen && "hidden")}>{t.common.logout}</span>
+              </button>
+            )}
             {sidebarOpen && (
               <div id="sidebar-footer-credit" className={cn(
-                "mt-4 pt-3 border-t text-[9px] text-center font-medium leading-normal tracking-wide normal-case",
-                isStudentUser ? "border-slate-200 text-black" : "border-white/5 text-slate-500"
+                "border-t text-center font-medium leading-snug tracking-wide normal-case",
+                isStudentUser ? "mt-2 pt-2 border-slate-200 text-black text-[8.5px]" : "mt-4 pt-3 border-white/5 text-slate-500 text-[9px] leading-normal"
               )}>
                 Made by &ldquo;an old sailor radar operator&rdquo;<br />advisory mission of 2025.
               </div>

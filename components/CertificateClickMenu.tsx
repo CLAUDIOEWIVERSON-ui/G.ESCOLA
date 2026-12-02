@@ -109,7 +109,9 @@ interface CertificateClickMenuProps {
   onStartInlineEdit?: (target: CertificateSelectableObject) => void;
 }
 
-const FONT_PT_PRESETS = [12, 14, 16, 18, 20, 22, 24, 26, 28, 32, 36, 40, 44, 48, 56, 64, 72];
+const FONT_PT_PRESETS = [
+  12, 14, 16, 18, 20, 22, 24, 26, 28, 32, 36, 40, 44, 48, 56, 64, 72, 84, 96, 108, 120,
+];
 
 function getTargetLabel(
   obj: CertificateSelectableObject,
@@ -1053,8 +1055,10 @@ export function CertificateClickMenu({
     onChange: (next: number) => void,
     isFontSize = false
   ) => {
+    const maxPt = Math.floor(max / 1.3333333 + 0.5);
+    const availablePresets = FONT_PT_PRESETS.filter((pt) => pt <= Math.max(72, maxPt));
     const currentPt = pxToPtNumber(value);
-    const closestPreset = FONT_PT_PRESETS.reduce((best, p) =>
+    const closestPreset = availablePresets.reduce((best, p) =>
       Math.abs(p - currentPt) < Math.abs(best - currentPt) ? p : best
     );
 
@@ -1065,16 +1069,20 @@ export function CertificateClickMenu({
           <div className="flex items-center gap-1.5">
             {isFontSize && (
               <select
-                value={FONT_PT_PRESETS.includes(Math.round(currentPt)) ? Math.round(currentPt) : closestPreset}
+                value={
+                  availablePresets.includes(Math.round(currentPt))
+                    ? Math.round(currentPt)
+                    : closestPreset
+                }
                 onChange={(e) => {
                   const pt = Number(e.target.value);
                   const pxVal = Math.max(min, Math.min(max, Math.round(pt * 1.3333333 * 2) / 2));
                   onChange(pxVal);
                 }}
-                title="Selecionar tamanho da fonte (12 a 72 pt)"
+                title={`Selecionar tamanho da fonte (12 a ${availablePresets[availablePresets.length - 1]} pt)`}
                 className="px-1.5 py-0.5 rounded border border-slate-300 bg-white text-[10px] font-bold text-blue-900 cursor-pointer"
               >
-                {FONT_PT_PRESETS.map((pt) => (
+                {availablePresets.map((pt) => (
                   <option key={pt} value={pt}>
                     {pt} pt
                   </option>
@@ -1082,7 +1090,7 @@ export function CertificateClickMenu({
               </select>
             )}
             <span className="font-mono text-blue-900">
-              {value}px ({currentPt}pt)
+              {isFontSize ? `${value}px (${currentPt}pt)` : `${value}px`}
             </span>
           </div>
         </div>
@@ -1223,7 +1231,7 @@ export function CertificateClickMenu({
           {renderFontSizeStepper(
             'Tamanho da Imagem',
             activeCustomImage.tamanhoPx || 90,
-            24,
+            16,
             640,
             4,
             (next) => updateCustomImage(activeCustomImage.id, (img) => ({ ...img, tamanhoPx: next }))
@@ -1516,8 +1524,8 @@ export function CertificateClickMenu({
           {renderFontSizeStepper(
             'Tamanho da Fonte',
             activeCustomBox.tamanhoFontePx,
-            12,
-            96,
+            10,
+            160,
             0.5,
             (next) =>
               updateCustomBox(activeCustomBox.id, (b) => ({ ...b, tamanhoFontePx: next })),
@@ -1628,7 +1636,7 @@ export function CertificateClickMenu({
               </div>
               <input
                 type="range"
-                min={80}
+                min={60}
                 max={sheetWidth}
                 step={5}
                 value={activeCustomBox.larguraPx || 280}
@@ -1782,8 +1790,8 @@ export function CertificateClickMenu({
           {renderFontSizeStepper(
             'Tamanho do Título',
             template.tamanhoFonteTitulo ?? 42,
-            12,
-            96,
+            10,
+            160,
             1,
             (next) => setTemplate((prev) => ({ ...prev, tamanhoFonteTitulo: next })),
             true
@@ -1810,6 +1818,82 @@ export function CertificateClickMenu({
               }
               className="w-full accent-blue-800"
             />
+          </div>
+
+          <div className="space-y-1.5 pt-1 border-t border-slate-100">
+            <div>
+              <div className="flex items-center justify-between text-[10px] font-bold text-slate-700">
+                <span>Largura da Caixa do Título</span>
+                <div className="flex items-center gap-1.5">
+                  {template.larguraBlocoTituloPct !== undefined && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setTemplate((prev) => ({ ...prev, larguraBlocoTituloPct: undefined }))
+                      }
+                      className="text-[9px] text-blue-700 hover:underline cursor-pointer font-semibold"
+                    >
+                      Padrão
+                    </button>
+                  )}
+                  <span className="font-mono text-blue-900">
+                    {template.larguraBlocoTituloPct ?? 100}%
+                  </span>
+                </div>
+              </div>
+              <input
+                type="range"
+                min={30}
+                max={200}
+                step={2}
+                value={Math.max(30, Math.min(200, template.larguraBlocoTituloPct ?? 100))}
+                onChange={(e) =>
+                  setTemplate((prev) => ({
+                    ...prev,
+                    larguraBlocoTituloPct: Number(e.target.value),
+                  }))
+                }
+                className="w-full accent-blue-800"
+              />
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between text-[10px] font-bold text-slate-700">
+                <span>Altura da Caixa do Título</span>
+                <div className="flex items-center gap-1.5">
+                  {template.alturaBlocoTituloPx !== undefined && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setTemplate((prev) => ({ ...prev, alturaBlocoTituloPx: undefined }))
+                      }
+                      className="text-[9px] text-blue-700 hover:underline cursor-pointer font-semibold"
+                    >
+                      Auto
+                    </button>
+                  )}
+                  <span className="font-mono text-blue-900">
+                    {template.alturaBlocoTituloPx !== undefined
+                      ? `${template.alturaBlocoTituloPx}px`
+                      : 'Auto'}
+                  </span>
+                </div>
+              </div>
+              <input
+                type="range"
+                min={40}
+                max={360}
+                step={2}
+                value={Math.max(40, Math.min(360, template.alturaBlocoTituloPx ?? 64))}
+                onChange={(e) =>
+                  setTemplate((prev) => ({
+                    ...prev,
+                    alturaBlocoTituloPx: Number(e.target.value),
+                  }))
+                }
+                className="w-full accent-blue-800"
+              />
+            </div>
           </div>
 
           {renderMoveControls({
@@ -2498,12 +2582,94 @@ export function CertificateClickMenu({
           {renderFontSizeStepper(
             'Tamanho do Título',
             template.versoTamanhoFonteTitulo ?? 30,
-            12,
-            96,
+            10,
+            160,
             0.5,
             (next) => setTemplate((prev) => ({ ...prev, versoTamanhoFonteTitulo: next })),
             true
           )}
+
+          <div className="space-y-1.5 pt-1 border-t border-slate-100">
+            <div>
+              <div className="flex items-center justify-between text-[10px] font-bold text-slate-700">
+                <span>Largura da Caixa do Título</span>
+                <div className="flex items-center gap-1.5">
+                  {template.versoLarguraBlocoTituloPct !== undefined && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setTemplate((prev) => ({
+                          ...prev,
+                          versoLarguraBlocoTituloPct: undefined,
+                        }))
+                      }
+                      className="text-[9px] text-blue-700 hover:underline cursor-pointer font-semibold"
+                    >
+                      Padrão
+                    </button>
+                  )}
+                  <span className="font-mono text-blue-900">
+                    {template.versoLarguraBlocoTituloPct ?? 100}%
+                  </span>
+                </div>
+              </div>
+              <input
+                type="range"
+                min={30}
+                max={200}
+                step={2}
+                value={Math.max(30, Math.min(200, template.versoLarguraBlocoTituloPct ?? 100))}
+                onChange={(e) =>
+                  setTemplate((prev) => ({
+                    ...prev,
+                    versoLarguraBlocoTituloPct: Number(e.target.value),
+                  }))
+                }
+                className="w-full accent-blue-800"
+              />
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between text-[10px] font-bold text-slate-700">
+                <span>Altura da Caixa do Título</span>
+                <div className="flex items-center gap-1.5">
+                  {template.versoAlturaBlocoTituloPx !== undefined && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setTemplate((prev) => ({
+                          ...prev,
+                          versoAlturaBlocoTituloPx: undefined,
+                        }))
+                      }
+                      className="text-[9px] text-blue-700 hover:underline cursor-pointer font-semibold"
+                    >
+                      Auto
+                    </button>
+                  )}
+                  <span className="font-mono text-blue-900">
+                    {template.versoAlturaBlocoTituloPx !== undefined
+                      ? `${template.versoAlturaBlocoTituloPx}px`
+                      : 'Auto'}
+                  </span>
+                </div>
+              </div>
+              <input
+                type="range"
+                min={30}
+                max={280}
+                step={2}
+                value={Math.max(30, Math.min(280, template.versoAlturaBlocoTituloPx ?? 48))}
+                onChange={(e) =>
+                  setTemplate((prev) => ({
+                    ...prev,
+                    versoAlturaBlocoTituloPx: Number(e.target.value),
+                  }))
+                }
+                className="w-full accent-blue-800"
+              />
+            </div>
+          </div>
 
           {renderMoveControls({
             x: template.versoTituloOffsetX ?? 0,
@@ -2897,8 +3063,8 @@ export function CertificateClickMenu({
           {renderFontSizeStepper(
             'Tamanho do Brasão',
             crestConfig.size,
-            24,
-            240,
+            16,
+            activeTarget.includes('Verso') ? 360 : 480,
             2,
             crestConfig.setSize
           )}

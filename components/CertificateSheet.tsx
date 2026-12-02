@@ -153,9 +153,9 @@ function MarinhaBrasilCrest({
     : `${Math.max(9, Math.min(16, Math.round(resolvedSize * 0.148)))}px`;
   const maxLabelWidth = compact
     ? size !== undefined
-      ? `${Math.max(90, Math.round(resolvedSize * 1.55))}px`
+      ? `${Math.max(48, Math.round(resolvedSize * 1.55))}px`
       : '95px'
-    : `${Math.max(110, Math.round(resolvedSize * 1.48))}px`;
+    : `${Math.max(56, Math.round(resolvedSize * 1.48))}px`;
 
   return (
     <div
@@ -617,6 +617,31 @@ export function CertificateSheet({
     startClientY: number;
     origX: number;
     origY: number;
+    moved: boolean;
+  } | null>(null);
+  const resizeRef = useRef<{
+    kind:
+      | 'crest'
+      | 'titleWidth'
+      | 'titleHeight'
+      | 'titleCorner'
+      | 'versoTitleWidth'
+      | 'versoTitleHeight'
+      | 'versoTitleCorner'
+      | 'customBoxWidth'
+      | 'customImageSize';
+    targetKey: string;
+    axis: 'se' | 'e' | 's';
+    startClientX: number;
+    startClientY: number;
+    origSize: number;
+    origWidth: number;
+    origHeight: number;
+    refWidth: number;
+    minVal: number;
+    maxVal: number;
+    minHeightVal?: number;
+    maxHeightVal?: number;
     moved: boolean;
   } | null>(null);
   const [activeDrag, setActiveDrag] = useState<DraggableCertificateElement | null>(null);
@@ -1627,6 +1652,284 @@ export function CertificateSheet({
     }
   };
 
+  type CrestResizeKey =
+    | 'tamanhoLogoEsquerda'
+    | 'tamanhoLogoCentro'
+    | 'tamanhoLogoDireita'
+    | 'tamanhoLogoEsquerdaVerso'
+    | 'tamanhoLogoCentroVerso'
+    | 'tamanhoLogoDireitaVerso';
+
+  const handleCrestResizeMove = (e: React.PointerEvent<HTMLElement>, crestKey: CrestResizeKey) => {
+    const r = resizeRef.current;
+    if (!r || r.kind !== 'crest' || r.targetKey !== crestKey || !onUpdateTemplate) return;
+    const effectiveScale = scale > 0 ? scale : 1;
+    const dx = Math.round((e.clientX - r.startClientX) / effectiveScale);
+    const dy = Math.round((e.clientY - r.startClientY) / effectiveScale);
+    if (!r.moved && (Math.abs(dx) > 2 || Math.abs(dy) > 2)) {
+      r.moved = true;
+    }
+    if (!r.moved) return;
+    const delta = Math.abs(dy) >= Math.abs(dx) ? dy : dx;
+    const nextSize = clamp(r.origSize + delta, r.minVal, r.maxVal);
+    onUpdateTemplate((prev) => ({
+      ...prev,
+      [crestKey]: nextSize,
+    }));
+  };
+
+  const handleResizePointerEnd = (e: React.PointerEvent<HTMLElement>) => {
+    if (!resizeRef.current) return;
+    e.stopPropagation();
+    const didMove = resizeRef.current.moved;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
+    resizeRef.current = null;
+    if (didMove) {
+      markDragJustFinished();
+    }
+  };
+
+  const renderCrestResizeHandle = (
+    selectKey: CertificateSelectableObject,
+    crestKey: CrestResizeKey,
+    currentSize: number,
+    minSize = 16,
+    maxSize = 480,
+    label = 'Brasão'
+  ) => {
+    if (!isInteractiveEditor || !onUpdateTemplate || placingTextBoxId || selectedObject !== selectKey) {
+      return null;
+    }
+    return (
+      <span
+        data-html2canvas-ignore="true"
+        title={`Arraste para aumentar ou diminuir ${label}`}
+        onClick={(e) => e.stopPropagation()}
+        onDoubleClick={(e) => e.stopPropagation()}
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          e.preventDefault();
+          e.stopPropagation();
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId);
+          } catch {
+            // ignore
+          }
+          resizeRef.current = {
+            kind: 'crest',
+            targetKey: crestKey,
+            axis: 'se',
+            startClientX: e.clientX,
+            startClientY: e.clientY,
+            origSize: currentSize,
+            origWidth: currentSize,
+            origHeight: currentSize,
+            refWidth: currentSize,
+            minVal: minSize,
+            maxVal: maxSize,
+            moved: false,
+          };
+        }}
+        onPointerMove={(e) => handleCrestResizeMove(e, crestKey)}
+        onPointerUp={handleResizePointerEnd}
+        onPointerCancel={handleResizePointerEnd}
+        style={{
+          position: 'absolute',
+          right: '-7px',
+          bottom: '-7px',
+          width: '13px',
+          height: '13px',
+          borderRadius: '3px',
+          backgroundColor: '#2563eb',
+          border: '2px solid #ffffff',
+          boxShadow: '0 1px 4px rgba(15, 23, 42, 0.35)',
+          cursor: 'nwse-resize',
+          zIndex: 90,
+          touchAction: 'none',
+          display: 'block',
+        }}
+      />
+    );
+  };
+
+  const renderTitleResizeHandles = (
+    sideKind: 'front' | 'back',
+    innerContentW: number,
+    isEditing: boolean
+  ) => {
+    const targetObj: CertificateSelectableObject =
+      sideKind === 'front' ? 'titulo' : 'versoTitulo';
+    if (
+      !isInteractiveEditor ||
+      !onUpdateTemplate ||
+      placingTextBoxId ||
+      isEditing ||
+      selectedObject !== targetObj
+    ) {
+      return null;
+    }
+
+    const startTitleResize = (
+      e: React.PointerEvent<HTMLElement>,
+      axis: 'e' | 's' | 'se'
+    ) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const parentEl = e.currentTarget.parentElement;
+      const effectiveScale = scale > 0 ? scale : 1;
+      const measuredW = parentEl
+        ? Math.round(parentEl.getBoundingClientRect().width / effectiveScale)
+        : innerContentW;
+      const measuredH = parentEl
+        ? Math.round(parentEl.getBoundingClientRect().height / effectiveScale)
+        : 60;
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore
+      }
+      const kind =
+        sideKind === 'front'
+          ? axis === 'e'
+            ? 'titleWidth'
+            : axis === 's'
+              ? 'titleHeight'
+              : 'titleCorner'
+          : axis === 'e'
+            ? 'versoTitleWidth'
+            : axis === 's'
+              ? 'versoTitleHeight'
+              : 'versoTitleCorner';
+
+      resizeRef.current = {
+        kind,
+        targetKey: targetObj,
+        axis,
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        origSize: 0,
+        origWidth: measuredW,
+        origHeight: measuredH,
+        refWidth: Math.max(180, innerContentW),
+        minVal: 30,
+        maxVal: 200,
+        minHeightVal: sideKind === 'front' ? 40 : 30,
+        maxHeightVal: sideKind === 'front' ? 360 : 280,
+        moved: false,
+      };
+    };
+
+    const moveTitleResize = (e: React.PointerEvent<HTMLElement>) => {
+      const r = resizeRef.current;
+      if (!r || r.targetKey !== targetObj || !onUpdateTemplate) return;
+      const effectiveScale = scale > 0 ? scale : 1;
+      const dx = Math.round((e.clientX - r.startClientX) / effectiveScale);
+      const dy = Math.round((e.clientY - r.startClientY) / effectiveScale);
+      if (!r.moved && (Math.abs(dx) > 2 || Math.abs(dy) > 2)) {
+        r.moved = true;
+      }
+      if (!r.moved) return;
+
+      const updateW = r.axis === 'e' || r.axis === 'se';
+      const updateH = r.axis === 's' || r.axis === 'se';
+      const nextWidthPx = Math.max(120, Math.min(sheetWidth, r.origWidth + dx * 2));
+      const nextWidthPct = clamp(Math.round((nextWidthPx / r.refWidth) * 100), r.minVal, r.maxVal);
+      const nextHeightPx = clamp(
+        r.origHeight + dy,
+        r.minHeightVal ?? 36,
+        r.maxHeightVal ?? 360
+      );
+
+      onUpdateTemplate((prev) => {
+        if (sideKind === 'front') {
+          return {
+            ...prev,
+            ...(updateW ? { larguraBlocoTituloPct: nextWidthPct } : {}),
+            ...(updateH ? { alturaBlocoTituloPx: nextHeightPx } : {}),
+          };
+        }
+        return {
+          ...prev,
+          ...(updateW ? { versoLarguraBlocoTituloPct: nextWidthPct } : {}),
+          ...(updateH ? { versoAlturaBlocoTituloPx: nextHeightPx } : {}),
+        };
+      });
+    };
+
+    const handleBaseStyle: React.CSSProperties = {
+      position: 'absolute',
+      width: '12px',
+      height: '12px',
+      borderRadius: '3px',
+      backgroundColor: '#2563eb',
+      border: '2px solid #ffffff',
+      boxShadow: '0 1px 4px rgba(15, 23, 42, 0.35)',
+      zIndex: 90,
+      touchAction: 'none',
+      display: 'block',
+    };
+
+    return (
+      <>
+        <span
+          data-html2canvas-ignore="true"
+          title="Arraste para aumentar ou diminuir a largura da caixa do título"
+          onClick={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => e.stopPropagation()}
+          onPointerDown={(e) => startTitleResize(e, 'e')}
+          onPointerMove={moveTitleResize}
+          onPointerUp={handleResizePointerEnd}
+          onPointerCancel={handleResizePointerEnd}
+          style={{
+            ...handleBaseStyle,
+            right: '-7px',
+            top: '50%',
+            transform: 'translateY(-50%)',
+            cursor: 'ew-resize',
+          }}
+        />
+        <span
+          data-html2canvas-ignore="true"
+          title="Arraste para aumentar ou diminuir a altura da caixa do título"
+          onClick={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => e.stopPropagation()}
+          onPointerDown={(e) => startTitleResize(e, 's')}
+          onPointerMove={moveTitleResize}
+          onPointerUp={handleResizePointerEnd}
+          onPointerCancel={handleResizePointerEnd}
+          style={{
+            ...handleBaseStyle,
+            left: '50%',
+            bottom: '-7px',
+            transform: 'translateX(-50%)',
+            cursor: 'ns-resize',
+          }}
+        />
+        <span
+          data-html2canvas-ignore="true"
+          title="Arraste para redimensionar largura e altura da caixa do título"
+          onClick={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => e.stopPropagation()}
+          onPointerDown={(e) => startTitleResize(e, 'se')}
+          onPointerMove={moveTitleResize}
+          onPointerUp={handleResizePointerEnd}
+          onPointerCancel={handleResizePointerEnd}
+          style={{
+            ...handleBaseStyle,
+            right: '-7px',
+            bottom: '-7px',
+            cursor: 'nwse-resize',
+          }}
+        />
+      </>
+    );
+  };
+
   const getSheetRelativeCoords = (clientX: number, clientY: number) => {
     const rect = frontSheetRef.current?.getBoundingClientRect();
     if (!rect) {
@@ -2635,6 +2938,75 @@ export function CertificateSheet({
               Caixa de texto — duplo clique para escrever
             </span>
           )}
+          {isInteractiveEditor && isSelected && !isEditingBox && !placingTextBoxId && onUpdateTemplate && (
+            <span
+              data-html2canvas-ignore="true"
+              title="Arraste para ajustar a largura da caixa de texto"
+              onClick={(e) => e.stopPropagation()}
+              onDoubleClick={(e) => e.stopPropagation()}
+              onPointerDown={(e) => {
+                if (e.button !== 0) return;
+                e.preventDefault();
+                e.stopPropagation();
+                try {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                } catch {
+                  // ignore
+                }
+                resizeRef.current = {
+                  kind: 'customBoxWidth',
+                  targetKey: box.id,
+                  axis: 'e',
+                  startClientX: e.clientX,
+                  startClientY: e.clientY,
+                  origSize: box.larguraPx || 280,
+                  origWidth: box.larguraPx || 280,
+                  origHeight: 0,
+                  refWidth: sheetWidth,
+                  minVal: 60,
+                  maxVal: sheetWidth,
+                  moved: false,
+                };
+              }}
+              onPointerMove={(e) => {
+                const r = resizeRef.current;
+                if (!r || r.kind !== 'customBoxWidth' || r.targetKey !== box.id || !onUpdateTemplate) {
+                  return;
+                }
+                const effectiveScale = scale > 0 ? scale : 1;
+                const dx = Math.round((e.clientX - r.startClientX) / effectiveScale);
+                if (!r.moved && Math.abs(dx) > 2) {
+                  r.moved = true;
+                }
+                if (!r.moved) return;
+                const nextW = clamp(r.origWidth + dx, r.minVal, r.maxVal);
+                onUpdateTemplate((prev) => ({
+                  ...prev,
+                  caixasTextoExtra: (prev.caixasTextoExtra || []).map((item) =>
+                    item.id === box.id ? { ...item, larguraPx: nextW } : item
+                  ),
+                }));
+              }}
+              onPointerUp={handleResizePointerEnd}
+              onPointerCancel={handleResizePointerEnd}
+              style={{
+                position: 'absolute',
+                right: '-7px',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                width: '12px',
+                height: '12px',
+                borderRadius: '3px',
+                backgroundColor: '#2563eb',
+                border: '2px solid #ffffff',
+                boxShadow: '0 1px 4px rgba(15, 23, 42, 0.35)',
+                cursor: 'ew-resize',
+                zIndex: 90,
+                touchAction: 'none',
+                display: 'block',
+              }}
+            />
+          )}
         </div>
       );
     });
@@ -2656,7 +3028,7 @@ export function CertificateSheet({
       const imgZ = isDragging
         ? Math.max(40, (imgBox.camadaZIndex ?? 18) + 20)
         : Math.max(2, imgBox.camadaZIndex ?? 18);
-      const baseSize = Math.max(24, imgBox.tamanhoPx || 90);
+      const baseSize = Math.max(16, imgBox.tamanhoPx || 90);
       const widthPx = Math.round(baseSize * ((imgBox.larguraPct ?? 100) / 100));
       const heightPx = Math.round(baseSize * ((imgBox.alturaPct ?? 100) / 100));
       const imgOpacity = Math.max(0.05, Math.min(1, imgBox.opacidade ?? 1));
@@ -2885,6 +3257,76 @@ export function CertificateSheet({
             >
               Imagem extra — clique para escolher
             </div>
+          )}
+          {isInteractiveEditor && isSelected && !placingTextBoxId && onUpdateTemplate && (
+            <span
+              data-html2canvas-ignore="true"
+              title="Arraste para aumentar ou diminuir a imagem"
+              onClick={(e) => e.stopPropagation()}
+              onDoubleClick={(e) => e.stopPropagation()}
+              onPointerDown={(e) => {
+                if (e.button !== 0) return;
+                e.preventDefault();
+                e.stopPropagation();
+                try {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                } catch {
+                  // ignore
+                }
+                resizeRef.current = {
+                  kind: 'customImageSize',
+                  targetKey: imgBox.id,
+                  axis: 'se',
+                  startClientX: e.clientX,
+                  startClientY: e.clientY,
+                  origSize: baseSize,
+                  origWidth: baseSize,
+                  origHeight: baseSize,
+                  refWidth: baseSize,
+                  minVal: 16,
+                  maxVal: 640,
+                  moved: false,
+                };
+              }}
+              onPointerMove={(e) => {
+                const r = resizeRef.current;
+                if (!r || r.kind !== 'customImageSize' || r.targetKey !== imgBox.id || !onUpdateTemplate) {
+                  return;
+                }
+                const effectiveScale = scale > 0 ? scale : 1;
+                const dx = Math.round((e.clientX - r.startClientX) / effectiveScale);
+                const dy = Math.round((e.clientY - r.startClientY) / effectiveScale);
+                if (!r.moved && (Math.abs(dx) > 2 || Math.abs(dy) > 2)) {
+                  r.moved = true;
+                }
+                if (!r.moved) return;
+                const delta = Math.abs(dy) >= Math.abs(dx) ? dy : dx;
+                const nextSize = clamp(r.origSize + delta, r.minVal, r.maxVal);
+                onUpdateTemplate((prev) => ({
+                  ...prev,
+                  imagensExtra: (prev.imagensExtra || []).map((item) =>
+                    item.id === imgBox.id ? { ...item, tamanhoPx: nextSize } : item
+                  ),
+                }));
+              }}
+              onPointerUp={handleResizePointerEnd}
+              onPointerCancel={handleResizePointerEnd}
+              style={{
+                position: 'absolute',
+                right: '-7px',
+                bottom: '-7px',
+                width: '13px',
+                height: '13px',
+                borderRadius: '3px',
+                backgroundColor: '#2563eb',
+                border: '2px solid #ffffff',
+                boxShadow: '0 1px 4px rgba(15, 23, 42, 0.35)',
+                cursor: 'nwse-resize',
+                zIndex: 90,
+                touchAction: 'none',
+                display: 'block',
+              }}
+            />
           )}
         </div>
       );
@@ -3199,8 +3641,8 @@ export function CertificateSheet({
                             getLayerZ('brasaoEsquerdo', 'logoEsquerda'),
                             frontFrameZ + 2
                           ),
-                          minWidth: '48px',
-                          minHeight: '48px',
+                          minWidth: `${Math.max(16, leftLogoSize)}px`,
+                          minHeight: `${Math.max(16, leftLogoSize)}px`,
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
@@ -3246,6 +3688,14 @@ export function CertificateSheet({
                               Clique p/ inserir
                             </span>
                           </div>
+                        )}
+                        {renderCrestResizeHandle(
+                          'brasaoEsquerdo',
+                          'tamanhoLogoEsquerda',
+                          leftLogoSize,
+                          16,
+                          480,
+                          'Brasão Esquerdo'
                         )}
                       </div>
                     );
@@ -3347,6 +3797,14 @@ export function CertificateSheet({
                             {centerCaptionText}
                           </div>
                         )}
+                        {renderCrestResizeHandle(
+                          'brasaoCentro',
+                          'tamanhoLogoCentro',
+                          centerLogoSize,
+                          16,
+                          480,
+                          'Brasão Central'
+                        )}
                       </div>
                     );
                   })()}
@@ -3415,6 +3873,14 @@ export function CertificateSheet({
                             </span>
                           </div>
                         )}
+                        {renderCrestResizeHandle(
+                          'brasaoDireito',
+                          'tamanhoLogoDireita',
+                          rightLogoSize,
+                          16,
+                          480,
+                          'Brasão Direito'
+                        )}
                       </div>
                     );
                   })()}
@@ -3442,10 +3908,11 @@ export function CertificateSheet({
                 const titleBlockWidthPx =
                   titleWidthPct !== undefined
                     ? Math.min(
-                        sheetWidth - 24,
-                        Math.max(180, Math.round(innerContentW * (titleWidthPct / 100)))
+                        sheetWidth,
+                        Math.max(120, Math.round(innerContentW * (titleWidthPct / 100)))
                       )
                     : undefined;
+                const titleBlockHeightPx = template.alturaBlocoTituloPx;
                 return (
                   <h1
                     {...drag}
@@ -3472,6 +3939,14 @@ export function CertificateSheet({
                       maxWidth: titleBlockWidthPx !== undefined ? `${titleBlockWidthPx}px` : '100%',
                       flexShrink: 0,
                       boxSizing: 'border-box',
+                      ...(titleBlockHeightPx !== undefined
+                        ? {
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }
+                        : {}),
                       fontSize: hasTitle || isEditingTitle ? `${titleSizePx}px` : '16px',
                       fontWeight: hasTitle || isEditingTitle ? (titleBold ? 700 : 400) : 600,
                       fontStyle: (hasTitle || isEditingTitle) && titleItalic ? 'italic' : 'normal',
@@ -3500,7 +3975,12 @@ export function CertificateSheet({
                           : undefined,
                       minWidth:
                         titleBlockWidthPx === undefined && isEditingTitle ? '340px' : undefined,
-                      minHeight: !hasTitle && !isEditingTitle && !isInteractiveEditor ? '48px' : undefined,
+                      minHeight:
+                        titleBlockHeightPx !== undefined
+                          ? `${titleBlockHeightPx}px`
+                          : !hasTitle && !isEditingTitle && !isInteractiveEditor
+                            ? '48px'
+                            : undefined,
                       textShadow: 'none',
                       boxShadow: 'none',
                       ...drag.style,
@@ -3563,6 +4043,7 @@ export function CertificateSheet({
                     ) : (
                       ''
                     )}
+                    {renderTitleResizeHandles('front', innerContentW, isEditingTitle)}
                   </h1>
                 );
               })()}
@@ -5156,11 +5637,11 @@ export function CertificateSheet({
                         height: backLeftSize === undefined ? '72px' : undefined,
                         minWidth:
                           backLeftSize !== undefined
-                            ? `${Math.max(54, backLeftSize + 4)}px`
+                            ? `${Math.max(16, backLeftSize + 4)}px`
                             : undefined,
                         minHeight:
                           backLeftSize !== undefined
-                            ? `${Math.max(54, backLeftSize + 4)}px`
+                            ? `${Math.max(16, backLeftSize + 4)}px`
                             : undefined,
                         display: 'flex',
                         alignItems: 'center',
@@ -5202,6 +5683,14 @@ export function CertificateSheet({
                         >
                           Brasão
                         </div>
+                      )}
+                      {renderCrestResizeHandle(
+                        'brasaoEsquerdoVerso',
+                        'tamanhoLogoEsquerdaVerso',
+                        backLeftSize ?? template.tamanhoLogoEsquerda ?? 66,
+                        16,
+                        360,
+                        'Brasão Esquerdo (Verso)'
                       )}
                     </div>
                   );
@@ -5304,6 +5793,14 @@ export function CertificateSheet({
                             {centerCaptionBackText}
                           </div>
                         )}
+                        {renderCrestResizeHandle(
+                          'brasaoCentroVerso',
+                          'tamanhoLogoCentroVerso',
+                          centerLogoBackSize,
+                          16,
+                          360,
+                          'Brasão Central (Verso)'
+                        )}
                       </div>
                     );
                   })()}
@@ -5313,6 +5810,16 @@ export function CertificateSheet({
                   const isEditingVersoTitle =
                     isInteractiveEditor && inlineEdit?.kind === 'versoTitulo';
                   const hasBackTitle = Boolean(backTitleResolved.trim());
+                  const backTitleInnerW = Math.max(180, sheetWidth - backPadLeftRight * 2 - 170);
+                  const backTitleWidthPct = template.versoLarguraBlocoTituloPct;
+                  const backTitleWidthPx =
+                    backTitleWidthPct !== undefined
+                      ? Math.min(
+                          sheetWidth,
+                          Math.max(120, Math.round(backTitleInnerW * (backTitleWidthPct / 100)))
+                        )
+                      : undefined;
+                  const backTitleHeightPx = template.versoAlturaBlocoTituloPx;
                   return (
                     <h2
                       {...backTitleDrag}
@@ -5330,7 +5837,20 @@ export function CertificateSheet({
                         zIndex: isEditingVersoTitle
                           ? 80
                           : Math.max(getLayerZ('versoTitulo'), maxBackImageZ + 4),
-                        width: '100%',
+                        width: backTitleWidthPx !== undefined ? `${backTitleWidthPx}px` : '100%',
+                        maxWidth: backTitleWidthPx !== undefined ? `${backTitleWidthPx}px` : '100%',
+                        minHeight:
+                          backTitleHeightPx !== undefined ? `${backTitleHeightPx}px` : undefined,
+                        flexShrink: 0,
+                        boxSizing: 'border-box',
+                        ...(backTitleHeightPx !== undefined
+                          ? {
+                              display: 'flex',
+                              flexDirection: 'column',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }
+                          : {}),
                         textAlign: 'center',
                         fontSize:
                           hasBackTitle || isEditingVersoTitle
@@ -5423,6 +5943,7 @@ export function CertificateSheet({
                       ) : (
                         ''
                       )}
+                      {renderTitleResizeHandles('back', backTitleInnerW, isEditingVersoTitle)}
                     </h2>
                   );
                 })()}
@@ -5454,11 +5975,11 @@ export function CertificateSheet({
                         flexShrink: 0,
                         minWidth:
                           backRightSize !== undefined
-                            ? `${Math.max(54, backRightSize + 12)}px`
+                            ? `${Math.max(16, backRightSize + 4)}px`
                             : '70px',
                         minHeight:
                           backRightSize !== undefined
-                            ? `${Math.max(54, backRightSize + 12)}px`
+                            ? `${Math.max(16, backRightSize + 4)}px`
                             : '72px',
                         display: 'flex',
                         alignItems: 'center',
@@ -5492,6 +6013,14 @@ export function CertificateSheet({
                         >
                           Brasão
                         </div>
+                      )}
+                      {renderCrestResizeHandle(
+                        'brasaoDireitoVerso',
+                        'tamanhoLogoDireitaVerso',
+                        backRightSize ?? template.tamanhoLogoDireita ?? 54,
+                        16,
+                        360,
+                        'Brasão Direito (Verso)'
                       )}
                     </div>
                   );
