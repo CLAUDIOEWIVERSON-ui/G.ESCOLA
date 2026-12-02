@@ -51,7 +51,7 @@ export default function DashboardThoughtWidget({ studentTheme = false }: { stude
 
   const handleCopy = async () => {
     if (!thought) return;
-    const textToCopy = formatThoughtForCopy(thought, { isPt, includePillars: true });
+    const textToCopy = formatThoughtForCopy(thought, { isPt, includePillars: false });
     const copiedOk = await copyTextToClipboard(textToCopy);
     if (copiedOk) {
       setCopied(true);

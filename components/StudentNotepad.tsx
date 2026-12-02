@@ -21,6 +21,7 @@ import { useUser } from '@/lib/auth/UserContext';
 import { useI18n } from '@/lib/i18n/LanguageContext';
 import { cn } from '@/lib/utils';
 import { EnergyLoadingBar } from '@/components/EnergyLoadingBar';
+import { Glossy3DButton } from '@/components/Glossy3DButton';
 
 export interface StudentNote {
   id: string;
@@ -303,14 +304,16 @@ export function StudentNotepad() {
           </div>
         </div>
 
-        <button
+        <Glossy3DButton
           type="button"
+          tone="emerald"
+          mobileOnly
           onClick={handleCreateNote}
-          className="inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[44px] rounded-xl text-xs sm:text-sm font-black uppercase tracking-wide text-white cursor-pointer transition-all active:scale-[0.98] shrink-0 student-solid-btn mobile-only-neon-3d neon-tone-emerald bg-black hover:bg-slate-800 border-2 border-black"
+          className="px-5 py-3 min-h-[44px] rounded-xl text-xs sm:text-sm font-black uppercase tracking-wide text-white cursor-pointer shrink-0 student-solid-btn bg-black hover:bg-slate-800 border-2 border-black"
         >
           <Plus size={18} className="text-white shrink-0" />
           <span>{isPt ? 'Nova Anotação' : 'New Note'}</span>
-        </button>
+        </Glossy3DButton>
       </div>
 
       {/* Área Principal: Lista + Editor */}
@@ -360,14 +363,16 @@ export function StudentNotepad() {
                       : 'No notes match your search.'}
                 </p>
                 {notes.length === 0 && (
-                  <button
+                  <Glossy3DButton
                     type="button"
+                    tone="blue"
+                    mobileOnly
                     onClick={handleCreateNote}
-                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-black uppercase text-white cursor-pointer student-solid-btn mobile-only-neon-3d neon-tone-blue bg-black hover:bg-slate-800 border-2 border-black"
+                    className="px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-black uppercase text-white cursor-pointer student-solid-btn bg-black hover:bg-slate-800 border-2 border-black"
                   >
                     <Plus size={15} className="text-white" />
                     <span>{isPt ? 'Criar Primeira Anotação' : 'Create First Note'}</span>
-                  </button>
+                  </Glossy3DButton>
                 )}
               </div>
             ) : (
@@ -446,14 +451,16 @@ export function StudentNotepad() {
               {/* Barra superior de ações do editor */}
               <div className="p-3.5 border-b border-slate-300 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <button
+                  <Glossy3DButton
                     type="button"
+                    tone="slate"
+                    mobileOnly
                     onClick={() => setMobileShowEditor(false)}
-                    className="md:hidden inline-flex items-center gap-1 px-3 py-2 min-h-[44px] rounded-xl border border-black bg-white text-black text-xs font-black cursor-pointer"
+                    className="md:hidden px-3 py-2 min-h-[44px] rounded-xl border border-black bg-white text-black text-xs font-black cursor-pointer"
                   >
                     <ChevronLeft size={16} />
                     <span>{isPt ? 'Anotações' : 'Notes'}</span>
-                  </button>
+                  </Glossy3DButton>
 
                   <span className="text-[11px] font-mono tabular-nums font-bold text-black">
                     {lastSavedTime
@@ -528,13 +535,15 @@ export function StudentNotepad() {
 
                   {confirmDeleteId === activeNote.id ? (
                     <div className="inline-flex items-center gap-1.5">
-                      <button
+                      <Glossy3DButton
                         type="button"
+                        tone="rose"
+                        mobileOnly
                         onClick={() => handleDeleteNote(activeNote.id)}
-                        className="px-3 py-2 min-h-[44px] rounded-xl text-xs font-black uppercase text-white cursor-pointer student-solid-btn mobile-only-neon-3d neon-tone-rose bg-black hover:bg-slate-800 border-2 border-black"
+                        className="px-3 py-2 min-h-[44px] rounded-xl text-xs font-black uppercase text-white cursor-pointer student-solid-btn bg-black hover:bg-slate-800 border-2 border-black"
                       >
                         {isPt ? 'Confirmar' : 'Confirm'}
-                      </button>
+                      </Glossy3DButton>
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteId(null)}
@@ -635,14 +644,16 @@ export function StudentNotepad() {
                     : 'Notes created here are independent per student and saved directly on your device.'}
                 </p>
               </div>
-              <button
+              <Glossy3DButton
                 type="button"
+                tone="amber"
+                mobileOnly
                 onClick={handleCreateNote}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[48px] rounded-xl text-xs sm:text-sm font-black uppercase tracking-wide text-white cursor-pointer student-solid-btn mobile-only-neon-3d neon-tone-amber bg-black hover:bg-slate-800 border-2 border-black"
+                className="px-6 py-3 min-h-[48px] rounded-xl text-xs sm:text-sm font-black uppercase tracking-wide text-white cursor-pointer student-solid-btn bg-black hover:bg-slate-800 border-2 border-black"
               >
                 <Plus size={18} className="text-white" />
                 <span>{isPt ? 'Criar Nova Anotação' : 'Create New Note'}</span>
-              </button>
+              </Glossy3DButton>
             </div>
           )}
         </section>

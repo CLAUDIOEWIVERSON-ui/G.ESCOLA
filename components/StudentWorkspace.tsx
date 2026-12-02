@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import Link from 'next/link';
 import Image from 'next/image';
 import { motion } from 'motion/react';
 import {
@@ -32,6 +31,7 @@ import { fetchWithAuth } from '@/lib/api';
 import { UserWorkspaceHeader } from '@/components/UserWorkspaceHeader';
 import DashboardThoughtWidget from '@/components/DashboardThoughtWidget';
 import { getStudentNotepadStorageKey, readStudentNotesFromDevice } from '@/components/StudentNotepad';
+import { Glossy3DButton, type Glossy3DTone } from '@/components/Glossy3DButton';
 import { cn } from '@/lib/utils';
 
 interface ScheduledExamItem {
@@ -731,7 +731,8 @@ export function StudentWorkspace() {
               ? 'Grade Atualizada'
               : 'Updated Schedule',
       cta: isPt ? 'Ver Horário Semanal' : 'View Weekly Schedule',
-      ctaClass: 'student-solid-btn mobile-only-neon-3d neon-tone-cyan bg-black hover:bg-slate-800 text-white border-2 border-black',
+      ctaTone: 'cyan' as Glossy3DTone,
+      ctaClass: 'student-solid-btn bg-black hover:bg-slate-800 text-white border-2 border-black',
     },
     {
       title: isPt ? 'Boletim Individual' : 'Individual Report Card',
@@ -742,7 +743,8 @@ export function StudentWorkspace() {
       icon: FileText,
       badgeText: isPt ? 'Notas e Frequência' : 'Grades & Attendance',
       cta: isPt ? 'Abrir Meu Boletim' : 'Open Report Card',
-      ctaClass: 'student-solid-btn mobile-only-neon-3d neon-tone-emerald bg-black hover:bg-slate-800 text-white border-2 border-black',
+      ctaTone: 'emerald' as Glossy3DTone,
+      ctaClass: 'student-solid-btn bg-black hover:bg-slate-800 text-white border-2 border-black',
     },
     {
       title: isPt ? 'Questionário de Final de Curso' : 'End-of-Course Questionnaire',
@@ -759,7 +761,8 @@ export function StudentWorkspace() {
       cta: hasSubmittedSurvey
         ? (isPt ? 'Ver Comprovante' : 'View Receipt')
         : (isPt ? 'Preencher Questionário' : 'Fill Questionnaire'),
-      ctaClass: 'student-solid-btn mobile-only-neon-3d neon-tone-purple bg-black hover:bg-slate-800 text-white border-2 border-black',
+      ctaTone: 'purple' as Glossy3DTone,
+      ctaClass: 'student-solid-btn bg-black hover:bg-slate-800 text-white border-2 border-black',
     },
     {
       title: isPt ? 'Bloco de Notas Individual' : 'Personal Notepad',
@@ -777,7 +780,8 @@ export function StudentWorkspace() {
             ? 'Salvo no Dispositivo'
             : 'Saved on Device',
       cta: isPt ? 'Abrir Bloco de Notas' : 'Open Notepad',
-      ctaClass: 'student-solid-btn mobile-only-neon-3d neon-tone-amber bg-black hover:bg-slate-800 text-white border-2 border-black',
+      ctaTone: 'amber' as Glossy3DTone,
+      ctaClass: 'student-solid-btn bg-black hover:bg-slate-800 text-white border-2 border-black',
     },
   ];
 
@@ -866,15 +870,17 @@ export function StudentWorkspace() {
                   </span>
 
                   {!rec.lido && (
-                    <button
+                    <Glossy3DButton
                       type="button"
+                      tone="lime"
+                      mobileOnly
                       disabled={markingReadId === rec.id}
                       onClick={() => handleMarkRecadoAsRead(rec.id)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-slate-100 text-black border-2 border-black text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer active:scale-95 disabled:opacity-50 mobile-only-neon-3d neon-tone-lime"
+                      className="px-3.5 py-2 rounded-lg bg-white hover:bg-slate-100 text-black border-2 border-black text-[11px] font-black uppercase tracking-wider cursor-pointer"
                     >
                       <CheckCircle2 size={12} className="text-black" />
                       <span>{markingReadId === rec.id ? (isPt ? 'Salvando...' : 'Saving...') : (isPt ? 'Marcar como lido' : 'Mark as read')}</span>
-                    </button>
+                    </Glossy3DButton>
                   )}
                 </div>
               </div>
@@ -1268,16 +1274,18 @@ export function StudentWorkspace() {
                 </div>
               </div>
 
-              <Link
+              <Glossy3DButton
                 href={mod.href}
+                tone={mod.ctaTone}
+                mobileOnly
                 className={cn(
-                  "w-full py-2.5 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-all active:scale-[0.98] group text-white",
+                  "w-full py-2.5 px-4 rounded-xl font-bold text-xs group text-white",
                   mod.ctaClass
                 )}
               >
                 <span>{mod.cta}</span>
                 <ArrowRight size={14} className="text-white transition-transform group-hover:translate-x-1" />
-              </Link>
+              </Glossy3DButton>
             </motion.div>
           );
         })}
@@ -1343,16 +1351,19 @@ export function StudentWorkspace() {
             {isPt ? 'Outros Recursos' : 'Additional Resources'}
           </h3>
           <div className="space-y-2">
-            <Link
+            <Glossy3DButton
               href="/calendario"
-              className="flex items-center justify-between p-3 rounded-xl transition-all group bg-white hover:bg-slate-100 border-2 border-black text-black mobile-only-neon-3d neon-tone-pink"
+              tone="pink"
+              mobileOnly
+              contentClassName="justify-between"
+              className="w-full p-3 rounded-xl group bg-white hover:bg-slate-100 border-2 border-black text-black"
             >
               <span className="flex items-center gap-2.5 text-xs font-bold text-black">
                 <CalendarDays size={15} className="text-black" />
                 {isPt ? 'Calendário de Eventos' : 'Events Calendar'}
               </span>
               <ArrowRight size={13} className="text-black transition-transform group-hover:translate-x-1" />
-            </Link>
+            </Glossy3DButton>
           </div>
         </div>
       </div>

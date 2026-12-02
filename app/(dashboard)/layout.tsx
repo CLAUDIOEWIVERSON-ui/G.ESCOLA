@@ -643,7 +643,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     const needsPasswordChange = isSettings && profile && !profile.has_changed_password;
                     const Content = (
                       <div className={cn(
-                        "flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all group relative overflow-hidden",
+                        "flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-xl transition-all group relative overflow-hidden",
                         isStudentUser && !sidebarOpen && "justify-center px-2",
                         isStudentUser
                           ? isActive
@@ -656,6 +656,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                               : "text-slate-400 hover:text-white hover:bg-white/[0.03]",
                         !isStudentUser && isItemExpanded && hasSubItems && "bg-slate-900 rounded-b-none"
                       )}>
+                        {isStudentUser && <span aria-hidden="true" className="glossy-3d-sheen" />}
                         {/* Indicator for active item */}
                         {isActive && (
                           <motion.div 
@@ -734,12 +735,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                         {hasSubItems ? (
                           <button 
                             onClick={(e) => toggleSubmenu(item.path, e)}
-                            className="w-full text-left outline-none"
+                            className="w-full text-left rounded-xl group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                           >
                             {Content}
                           </button>
                         ) : (
-                          <Link href={item.path} className="block rounded-xl outline-none">
+                          <Link href={item.path} className="block rounded-xl group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
                             {Content}
                           </Link>
                         )}
@@ -787,13 +788,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                       onClick={handleLogout}
                       title={language === 'pt' ? 'Sair do Sistema' : 'Sign Out'}
                       className={cn(
-                        "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all group relative overflow-hidden text-left cursor-pointer border active:scale-[0.98]",
+                        "w-full flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-xl transition-all group relative overflow-hidden text-left cursor-pointer border active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900",
                         isStudentUser && !sidebarOpen && "justify-center px-2",
                         isStudentUser
                           ? "bg-white hover:bg-slate-100 text-black border-black font-bold mobile-only-neon-3d neon-tone-rose"
                           : "text-rose-400/90 hover:text-rose-200 hover:bg-rose-500/10 border-transparent hover:border-rose-500/20"
                       )}
                     >
+                      {isStudentUser && <span aria-hidden="true" className="glossy-3d-sheen" />}
                       <LogOut size={18} className={cn("shrink-0 group-hover:scale-110 group-hover:-translate-x-0.5 transition-transform", isStudentUser ? "text-black" : "text-rose-400")} />
                       <span className={cn(
                         "text-sm font-semibold tracking-wide transition-opacity whitespace-nowrap",
@@ -1186,7 +1188,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               key={`mobile-nav-${item.path}-${idx}`} 
               href={item.path}
               title={item.name}
-              className="flex flex-col items-center justify-center gap-1 p-0.5 transition-all min-w-0 min-h-[48px] flex-1 relative group"
+              className="flex flex-col items-center justify-center gap-1 p-0.5 rounded-xl transition-all min-w-0 min-h-[48px] flex-1 relative group focus-visible:outline-none"
             >
               <div className={cn(
                 "mobile-bottom-nav-icon w-8 h-8 sm:w-10 sm:h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors mobile-only-neon-3d",
@@ -1201,6 +1203,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     : "bg-slate-100 text-slate-700 border border-slate-200",
                 !isStudentUser && needsPasswordChange && "ring-2 ring-amber-400"
               )}>
+                <span aria-hidden="true" className="glossy-3d-sheen" />
                 <item.icon size={16} className={cn(
                   isStudentUser
                     ? isActive ? "text-white" : "text-black"
@@ -1237,9 +1240,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <button
             onClick={handleLogout}
             title={language === 'pt' ? 'Sair do Sistema' : 'Sign Out'}
-            className="flex flex-col items-center justify-center gap-1 p-0.5 transition-all min-w-0 min-h-[48px] flex-1 relative group cursor-pointer text-black"
+            className="flex flex-col items-center justify-center gap-1 p-0.5 rounded-xl transition-all min-w-0 min-h-[48px] flex-1 relative group cursor-pointer text-black focus-visible:outline-none"
           >
             <div className="mobile-bottom-nav-icon w-8 h-8 sm:w-10 sm:h-9 rounded-xl flex items-center justify-center shrink-0 bg-white text-black border border-slate-300 mobile-only-neon-3d neon-tone-rose">
+              <span aria-hidden="true" className="glossy-3d-sheen" />
               <LogOut size={16} className="text-black" />
             </div>
             <span className="text-[7px] sm:text-[8px] uppercase tracking-tight sm:tracking-wider truncate w-full text-center font-bold text-black leading-none">
@@ -1250,7 +1254,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
         <button
           onClick={() => setSidebarOpen(prev => !prev)}
-          className="flex flex-col items-center justify-center gap-1 p-0.5 transition-all min-w-0 min-h-[48px] flex-1 relative group cursor-pointer"
+          aria-label={t.common.menu || 'Menu'}
+          aria-expanded={sidebarOpen}
+          className="flex flex-col items-center justify-center gap-1 p-0.5 rounded-xl transition-all min-w-0 min-h-[48px] flex-1 relative group cursor-pointer focus-visible:outline-none"
         >
           <div className={cn(
             "mobile-bottom-nav-icon w-8 h-8 sm:w-10 sm:h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors mobile-only-neon-3d",
@@ -1264,6 +1270,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 ? "bg-blue-600 text-white border border-blue-700 shadow-xs"
                 : "bg-slate-100 text-slate-700 border border-slate-200"
           )}>
+            <span aria-hidden="true" className="glossy-3d-sheen" />
             {sidebarOpen ? (
               <X size={16} className={cn(isStudentUser ? (sidebarOpen ? "text-white" : "text-black") : (sidebarOpen ? "text-white" : "text-slate-700"))} />
             ) : (

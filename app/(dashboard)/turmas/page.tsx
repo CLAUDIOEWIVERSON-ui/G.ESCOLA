@@ -649,8 +649,13 @@ function TurmasContent() {
     return result;
   };
   
-    const groupParam = searchParams ? searchParams.get('group') : null;
-  const activeGroup = (groupParam && ['GAT', 'MAN'].includes(groupParam.toUpperCase())) ? groupParam.toUpperCase() : 'GAT';
+  const groupParam = searchParams ? searchParams.get('group') : null;
+  const defaultGroup =
+    profile?.role === 'instrutor' && profile?.grupo_responsavel === 'GAT' ? 'GAT' : 'MAN';
+  const activeGroup =
+    groupParam && ['GAT', 'MAN'].includes(groupParam.toUpperCase())
+      ? groupParam.toUpperCase()
+      : defaultGroup;
 
   const setActiveGroup = (grp: string) => {
     const params = new URLSearchParams(searchParams ? searchParams.toString() : '');
@@ -1462,7 +1467,7 @@ function TurmasContent() {
         <div className="flex flex-col items-end gap-3 w-full xl:w-auto">
           <div className="flex flex-col xl:flex-row items-center gap-3 w-full">
             <div className="flex bg-white p-1 rounded-xl shadow-sm border border-slate-200">
-              {['GAT', 'MAN'].map((grp) => (
+              {['MAN', 'GAT'].map((grp) => (
                 <button
                   key={grp}
                   onClick={() => setActiveGroup(grp)}

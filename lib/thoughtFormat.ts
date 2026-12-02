@@ -47,7 +47,7 @@ export function formatThoughtForCopy(
   options: { isPt?: boolean; includePillars?: boolean } = {}
 ): string {
   const isPt = options.isPt ?? true;
-  const includePillars = options.includePillars ?? true;
+  const includePillars = options.includePillars ?? false;
 
   const formattedDate = formatThoughtDate(item.data_exibicao, isPt);
   const categoryKey = item.categoria ? String(item.categoria).toLowerCase() : '';

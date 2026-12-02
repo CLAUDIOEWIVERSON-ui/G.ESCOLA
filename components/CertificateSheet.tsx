@@ -2998,6 +2998,7 @@ export function CertificateSheet({
               src={effectiveFrontFrameSrc}
               alt=""
               crossOrigin="anonymous"
+              data-frame-processing={!frontUniformFrame ? 'true' : undefined}
               style={{
                 position: 'absolute',
                 top: `${outerFrameMarginPx}px`,
@@ -5063,6 +5064,7 @@ export function CertificateSheet({
             src={effectiveBackFrameSrc}
             alt=""
             crossOrigin="anonymous"
+            data-frame-processing={!backUniformFrame ? 'true' : undefined}
             style={{
               position: 'absolute',
               top: `${backOuterMarginPx}px`,

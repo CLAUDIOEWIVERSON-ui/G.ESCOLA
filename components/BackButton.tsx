@@ -149,15 +149,16 @@ function BackButtonInner({
       title={resolvedTitle}
       aria-label={resolvedTitle}
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition-all cursor-pointer active:scale-95 print:hidden shrink-0',
+        'inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 min-h-[44px] lg:min-h-0 lg:rounded-lg lg:px-2.5 text-xs font-bold transition-all cursor-pointer active:scale-95 print:hidden shrink-0 mobile-only-neon-3d neon-tone-slate focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2',
         isStudentUser
           ? 'bg-white text-black border-slate-300 hover:border-black hover:bg-slate-100'
           : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100 hover:text-slate-900',
         className
       )}
     >
-      <ArrowLeft size={16} className="shrink-0" />
-      <span className={showLabelAlways ? 'inline' : 'hidden sm:inline'}>{resolvedLabel}</span>
+      <span aria-hidden="true" className="glossy-3d-sheen" />
+      <ArrowLeft size={16} className="shrink-0 relative z-[2]" />
+      <span className={cn('relative z-[2]', showLabelAlways ? 'inline' : 'hidden sm:inline')}>{resolvedLabel}</span>
     </button>
   );
 }

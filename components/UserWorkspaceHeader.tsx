@@ -2,8 +2,8 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import Image from 'next/image';
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { Glossy3DButton } from '@/components/Glossy3DButton';
 import { useUser } from '@/lib/auth/UserContext';
 import { useI18n } from '@/lib/i18n/LanguageContext';
 import { supabase } from '@/lib/supabase/client';
@@ -460,14 +460,16 @@ export function UserWorkspaceHeader({ className }: UserWorkspaceHeaderProps) {
           {/* 3. AÇÕES RÁPIDAS DA ÁREA DE TRABALHO (APENAS ALUNO EM SUBPÁGINAS) */}
           {isAluno && pathname !== '/dashboard' && (
             <div className="flex flex-row flex-wrap lg:flex-col items-center lg:items-end gap-2 w-full lg:w-auto pt-3 lg:pt-0 border-t lg:border-t-0 border-slate-200 shrink-0">
-              <Link
+              <Glossy3DButton
                 href="/dashboard"
-                className="flex-1 md:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-2 bg-white hover:bg-slate-100 text-black border-2 border-black rounded-xl text-xs font-black transition-all cursor-pointer shadow-2xs active:scale-95 mobile-only-neon-3d neon-tone-blue student-solid-btn"
+                tone="blue"
+                mobileOnly
                 title={isPt ? "Ir para a Carteira Digital do Aluno" : "Go to Digital Student ID Card"}
+                className="flex-1 md:flex-initial px-3.5 py-2 bg-white hover:bg-slate-100 text-black border-2 border-black rounded-xl text-xs font-black shadow-2xs student-solid-btn"
               >
                 <LayoutDashboard size={14} className="text-black" />
                 <span>{isPt ? 'Carteira Digital' : 'Digital ID'}</span>
-              </Link>
+              </Glossy3DButton>
             </div>
           )}
         </div>

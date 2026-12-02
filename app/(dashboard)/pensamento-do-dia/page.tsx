@@ -236,7 +236,7 @@ export default function PensamentoDoDiaPage() {
 
   // Copy to clipboard
   const handleCopy = async (item: ThoughtItem, key: string) => {
-    const textToCopy = formatThoughtForCopy(item, { isPt, includePillars: true });
+    const textToCopy = formatThoughtForCopy(item, { isPt, includePillars: false });
     const copiedOk = await copyTextToClipboard(textToCopy);
     if (copiedOk) {
       setCopiedId(key);
@@ -662,53 +662,6 @@ export default function PensamentoDoDiaPage() {
                   </div>
                 </div>
               </div>
-
-              {/* Three Quick Pillars under the Hero (Admin / Instructor view only) */}
-              {canManage && (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-2xs flex flex-col gap-2">
-                    <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
-                      <ShieldCheck size={18} />
-                    </div>
-                    <h3 className="text-sm font-bold text-slate-900">
-                      {isPt ? 'Disciplina & Foco' : 'Discipline & Focus'}
-                    </h3>
-                    <p className="text-xs text-slate-500 leading-normal">
-                      {isPt 
-                        ? 'Incorpore a mensagem de hoje no cumprimento rigoroso da rotina de estudos e deveres militares.' 
-                        : 'Apply today\'s insight to maintain steadfast dedication in study routines and duties.'}
-                    </p>
-                  </div>
-
-                  <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-2xs flex flex-col gap-2">
-                    <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold">
-                      <Compass size={18} />
-                    </div>
-                    <h3 className="text-sm font-bold text-slate-900">
-                      {isPt ? 'Espírito de Corpo' : 'Comradery & Trust'}
-                    </h3>
-                    <p className="text-xs text-slate-500 leading-normal">
-                      {isPt 
-                        ? 'Compartilhe o ensinamento com seus colegas de turma para fortalecer o companheirismo e a união.' 
-                        : 'Share the reflection with classmates to bolster morale, teamwork, and collective resilience.'}
-                    </p>
-                  </div>
-
-                  <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-2xs flex flex-col gap-2">
-                    <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
-                      <Award size={18} />
-                    </div>
-                    <h3 className="text-sm font-bold text-slate-900">
-                      {isPt ? 'Superação & Vitória' : 'Growth & Excellence'}
-                    </h3>
-                    <p className="text-xs text-slate-500 leading-normal">
-                      {isPt 
-                        ? 'Cada dia é uma oportunidade de vencer desafios acadêmicos e avançar com firmeza na carreira.' 
-                        : 'Every sunrise offers an opportunity to overcome hurdles and excel in academic progression.'}
-                    </p>
-                  </div>
-                </div>
-              )}
             </div>
           ) : (
             <div className="p-12 text-center rounded-3xl border border-slate-200 bg-white">

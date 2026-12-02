@@ -2882,6 +2882,11 @@ export default function CertificadosPage() {
     const el = document.getElementById(elementId);
     if (!el) throw new Error(`Elemento ${elementId} não encontrado`);
 
+    const frameWaitStart = Date.now();
+    while (el.querySelector('[data-frame-processing="true"]') && Date.now() - frameWaitStart < 1500) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 40));
+    }
+
     const imgs = Array.from(el.querySelectorAll('img'));
     await Promise.all(
       imgs.map((img) =>
