@@ -4851,8 +4851,8 @@ export default function CertificadosPage() {
               <MousePointerClick size={15} className="text-blue-700 shrink-0" />
               <span>
                 <strong>Folha em Branco:</strong> clique com o <strong>botão esquerdo</strong>{' '}
-                em qualquer ponto da folha para inserir ou editar itens; com o{' '}
-                <strong>botão direito</strong> para selecionar.
+                em qualquer ponto da folha para abrir o popup de opções; com o{' '}
+                <strong>botão direito</strong>, selecione os itens para trabalhar direto na folha sem abrir o popup.
               </span>
             </div>
           )}

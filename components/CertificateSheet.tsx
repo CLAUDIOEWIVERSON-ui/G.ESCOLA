@@ -582,6 +582,7 @@ export function CertificateSheet({
   const clickMenuDelayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const justClosedInlineEditRef = useRef(false);
   const justClosedInlineTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastRightMouseActionAtRef = useRef<number>(0);
   const prevOffsetsOnlySigRef = useRef<string | null>(null);
 
   const inlineWrapperRef = useRef<HTMLDivElement | null>(null);
@@ -629,7 +630,9 @@ export function CertificateSheet({
       | 'versoTitleHeight'
       | 'versoTitleCorner'
       | 'customBoxWidth'
-      | 'customImageSize';
+      | 'customImageSize'
+      | 'watermarkFront'
+      | 'watermarkBack';
     targetKey: string;
     axis: 'se' | 'e' | 's';
     startClientX: number;
@@ -1264,6 +1267,285 @@ export function CertificateSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inlineEditRequest?.nonce]);
 
+  const getElementOffset = useCallback(
+    (t: CertificateTemplateConfig, el: DraggableCertificateElement): { x: number; y: number } => {
+      if (el === 'logoEsquerda') return { x: t.logoEsquerdaOffsetX ?? 0, y: t.logoEsquerdaOffsetY ?? 0 };
+      if (el === 'logoCentro') return { x: t.logoCentroOffsetX ?? 0, y: t.logoCentroOffsetY ?? 0 };
+      if (el === 'logoDireita') return { x: t.logoDireitaOffsetX ?? 0, y: t.logoDireitaOffsetY ?? 0 };
+      if (el === 'titulo') return { x: t.tituloOffsetX ?? 0, y: t.tituloOffsetY ?? 0 };
+      if (el === 'texto') return { x: t.textoOffsetX ?? 0, y: t.textoOffsetY ?? 0 };
+      if (el === 'data') return { x: t.dataOffsetX ?? 0, y: t.dataOffsetY ?? 0 };
+      if (el === 'assinaturaPrincipal') {
+        return { x: t.assinaturaPrincipalOffsetX ?? 0, y: t.assinaturaPrincipalOffsetY ?? 0 };
+      }
+      if (el === 'segundaAssinatura') {
+        return { x: t.segundaAssinaturaOffsetX ?? 0, y: t.segundaAssinaturaOffsetY ?? 0 };
+      }
+      if (el === 'marcaDaguaFrente') {
+        return { x: t.marcaDaguaFrenteOffsetX ?? 0, y: t.marcaDaguaFrenteOffsetY ?? 0 };
+      }
+      if (el === 'logoEsquerdaVerso') {
+        return { x: t.logoEsquerdaVersoOffsetX ?? 0, y: t.logoEsquerdaVersoOffsetY ?? 0 };
+      }
+      if (el === 'logoCentroVerso') {
+        return { x: t.logoCentroVersoOffsetX ?? 0, y: t.logoCentroVersoOffsetY ?? 0 };
+      }
+      if (el === 'logoDireitaVerso') {
+        return { x: t.logoDireitaVersoOffsetX ?? 0, y: t.logoDireitaVersoOffsetY ?? 0 };
+      }
+      if (el === 'versoTitulo') return { x: t.versoTituloOffsetX ?? 0, y: t.versoTituloOffsetY ?? 0 };
+      if (el === 'versoTabela') return { x: t.versoTabelaOffsetX ?? 0, y: t.versoTabelaOffsetY ?? 0 };
+      if (el === 'marcaDaguaVerso') {
+        return { x: t.marcaDaguaVersoOffsetX ?? 0, y: t.marcaDaguaVersoOffsetY ?? 0 };
+      }
+      return { x: 0, y: 0 };
+    },
+    []
+  );
+
+  const applyElementOffset = useCallback(
+    (element: DraggableCertificateElement, nextX: number, nextY: number) => {
+      if (!onUpdateTemplate) return;
+      onUpdateTemplate((prev) => {
+        if (element === 'logoEsquerda') {
+          return { ...prev, logoEsquerdaOffsetX: nextX, logoEsquerdaOffsetY: nextY };
+        }
+        if (element === 'logoCentro') {
+          return { ...prev, logoCentroOffsetX: nextX, logoCentroOffsetY: nextY };
+        }
+        if (element === 'logoDireita') {
+          return { ...prev, logoDireitaOffsetX: nextX, logoDireitaOffsetY: nextY };
+        }
+        if (element === 'titulo') {
+          return { ...prev, tituloOffsetX: nextX, tituloOffsetY: nextY };
+        }
+        if (element === 'texto') {
+          return { ...prev, textoOffsetX: nextX, textoOffsetY: nextY };
+        }
+        if (element === 'data') {
+          return { ...prev, dataOffsetX: nextX, dataOffsetY: nextY };
+        }
+        if (element === 'assinaturaPrincipal') {
+          return {
+            ...prev,
+            assinaturaPrincipalOffsetX: nextX,
+            assinaturaPrincipalOffsetY: nextY,
+          };
+        }
+        if (element === 'segundaAssinatura') {
+          return {
+            ...prev,
+            segundaAssinaturaOffsetX: nextX,
+            segundaAssinaturaOffsetY: nextY,
+          };
+        }
+        if (element === 'marcaDaguaFrente') {
+          return {
+            ...prev,
+            marcaDaguaFrenteOffsetX: nextX,
+            marcaDaguaFrenteOffsetY: nextY,
+          };
+        }
+        if (element === 'logoEsquerdaVerso') {
+          return {
+            ...prev,
+            logoEsquerdaVersoOffsetX: nextX,
+            logoEsquerdaVersoOffsetY: nextY,
+          };
+        }
+        if (element === 'logoCentroVerso') {
+          return {
+            ...prev,
+            logoCentroVersoOffsetX: nextX,
+            logoCentroVersoOffsetY: nextY,
+          };
+        }
+        if (element === 'logoDireitaVerso') {
+          return {
+            ...prev,
+            logoDireitaVersoOffsetX: nextX,
+            logoDireitaVersoOffsetY: nextY,
+          };
+        }
+        if (element === 'versoTitulo') {
+          return { ...prev, versoTituloOffsetX: nextX, versoTituloOffsetY: nextY };
+        }
+        if (element === 'versoTabela') {
+          return { ...prev, versoTabelaOffsetX: nextX, versoTabelaOffsetY: nextY };
+        }
+        if (element === 'marcaDaguaVerso') {
+          return { ...prev, marcaDaguaVersoOffsetX: nextX, marcaDaguaVersoOffsetY: nextY };
+        }
+        return prev;
+      });
+    },
+    [onUpdateTemplate]
+  );
+
+  useEffect(() => {
+    if (!isInteractiveSheet || !onUpdateTemplate || !selectedObject || inlineEdit || placingTextBoxId) {
+      return;
+    }
+
+    const belongsToThisSide = (obj: CertificateSelectableObject): boolean => {
+      if (side === 'front') {
+        if (
+          obj === 'brasaoEsquerdo' ||
+          obj === 'brasaoCentro' ||
+          obj === 'brasaoDireito' ||
+          obj === 'titulo' ||
+          obj === 'texto' ||
+          obj === 'data' ||
+          obj === 'assinaturaPrincipal' ||
+          obj === 'segundaAssinatura' ||
+          obj === 'marcaDaguaFrente'
+        ) {
+          return true;
+        }
+      } else {
+        if (
+          obj === 'brasaoEsquerdoVerso' ||
+          obj === 'brasaoCentroVerso' ||
+          obj === 'brasaoDireitoVerso' ||
+          obj === 'versoTitulo' ||
+          obj === 'versoTabela' ||
+          obj === 'marcaDaguaVerso'
+        ) {
+          return true;
+        }
+      }
+      if (obj.startsWith('caixaTexto:')) {
+        const boxId = obj.slice('caixaTexto:'.length);
+        return (template.caixasTextoExtra || []).some((b) => b.id === boxId && b.lado === side);
+      }
+      if (obj.startsWith('imagemExtra:')) {
+        const imgId = obj.slice('imagemExtra:'.length);
+        return (template.imagensExtra || []).some((img) => img.id === imgId && img.lado === side);
+      }
+      return false;
+    };
+
+    if (!belongsToThisSide(selectedObject)) return;
+
+    const handleDirectKeyboard = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const activeEl = document.activeElement as HTMLElement | null;
+      if (
+        activeEl &&
+        (activeEl.tagName === 'INPUT' ||
+          activeEl.tagName === 'TEXTAREA' ||
+          activeEl.tagName === 'SELECT' ||
+          activeEl.isContentEditable)
+      ) {
+        return;
+      }
+      if (document.querySelector('[data-certificate-click-menu="true"]')) {
+        return;
+      }
+
+      if (e.key === 'F2') {
+        if (selectedObject === 'titulo') {
+          e.preventDefault();
+          startInlineEdit({ kind: 'titulo' });
+        } else if (selectedObject === 'texto') {
+          e.preventDefault();
+          startInlineEdit({ kind: 'texto' });
+        } else if (selectedObject === 'data') {
+          e.preventDefault();
+          startInlineEdit({ kind: 'data' });
+        } else if (selectedObject === 'assinaturaPrincipal') {
+          e.preventDefault();
+          startInlineEdit({ kind: 'assinaturaPrincipal' });
+        } else if (selectedObject === 'segundaAssinatura') {
+          e.preventDefault();
+          startInlineEdit({ kind: 'segundaAssinatura' });
+        } else if (selectedObject === 'versoTitulo') {
+          e.preventDefault();
+          startInlineEdit({ kind: 'versoTitulo' });
+        } else if (selectedObject === 'versoTabela') {
+          e.preventDefault();
+          startInlineEdit({ kind: 'versoTableCell', cell: 'colDisciplina' });
+        } else if (selectedObject.startsWith('caixaTexto:')) {
+          e.preventDefault();
+          startInlineEdit({ kind: 'customBox', boxId: selectedObject.slice('caixaTexto:'.length) });
+        }
+        return;
+      }
+
+      let dx = 0;
+      let dy = 0;
+      const step = e.shiftKey ? 10 : 2;
+      if (e.key === 'ArrowLeft') dx = -step;
+      else if (e.key === 'ArrowRight') dx = step;
+      else if (e.key === 'ArrowUp') dy = -step;
+      else if (e.key === 'ArrowDown') dy = step;
+      else return;
+
+      e.preventDefault();
+
+      if (selectedObject.startsWith('caixaTexto:')) {
+        const boxId = selectedObject.slice('caixaTexto:'.length);
+        onUpdateTemplate((prev) => ({
+          ...prev,
+          caixasTextoExtra: (prev.caixasTextoExtra || []).map((item) =>
+            item.id === boxId
+              ? {
+                  ...item,
+                  x: clamp(item.x + dx, -40, sheetWidth - 40),
+                  y: clamp(item.y + dy, -20, sheetHeight - 20),
+                }
+              : item
+          ),
+        }));
+        return;
+      }
+
+      if (selectedObject.startsWith('imagemExtra:')) {
+        const imgId = selectedObject.slice('imagemExtra:'.length);
+        onUpdateTemplate((prev) => ({
+          ...prev,
+          imagensExtra: (prev.imagensExtra || []).map((item) =>
+            item.id === imgId
+              ? {
+                  ...item,
+                  x: clamp(item.x + dx, -60, sheetWidth - 30),
+                  y: clamp(item.y + dy, -60, sheetHeight - 30),
+                }
+              : item
+          ),
+        }));
+        return;
+      }
+
+      const dragKey = selectToDragMap[selectedObject];
+      if (!dragKey) return;
+      const b = elementBounds[dragKey];
+      const curr = getElementOffset(template, dragKey);
+      applyElementOffset(
+        dragKey,
+        clamp(curr.x + dx, b.minX, b.maxX),
+        clamp(curr.y + dy, b.minY, b.maxY)
+      );
+    };
+
+    window.addEventListener('keydown', handleDirectKeyboard);
+    return () => {
+      window.removeEventListener('keydown', handleDirectKeyboard);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    isInteractiveSheet,
+    onUpdateTemplate,
+    selectedObject,
+    inlineEdit,
+    placingTextBoxId,
+    side,
+    template,
+    sheetWidth,
+    sheetHeight,
+    startInlineEdit,
+  ]);
+
   const applyInlineTextareaFormat = (
     marker: '**' | '*',
     currentVal: string,
@@ -1348,54 +1630,7 @@ export function CertificateSheet({
       // ignore if capture unavailable
     }
 
-    let origX = 0;
-    let origY = 0;
-    if (element === 'logoEsquerda') {
-      origX = template.logoEsquerdaOffsetX ?? 0;
-      origY = template.logoEsquerdaOffsetY ?? 0;
-    } else if (element === 'logoCentro') {
-      origX = template.logoCentroOffsetX ?? 0;
-      origY = template.logoCentroOffsetY ?? 0;
-    } else if (element === 'logoDireita') {
-      origX = template.logoDireitaOffsetX ?? 0;
-      origY = template.logoDireitaOffsetY ?? 0;
-    } else if (element === 'titulo') {
-      origX = template.tituloOffsetX ?? 0;
-      origY = template.tituloOffsetY ?? 0;
-    } else if (element === 'texto') {
-      origX = template.textoOffsetX ?? 0;
-      origY = template.textoOffsetY ?? 0;
-    } else if (element === 'data') {
-      origX = template.dataOffsetX ?? 0;
-      origY = template.dataOffsetY ?? 0;
-    } else if (element === 'assinaturaPrincipal') {
-      origX = template.assinaturaPrincipalOffsetX ?? 0;
-      origY = template.assinaturaPrincipalOffsetY ?? 0;
-    } else if (element === 'segundaAssinatura') {
-      origX = template.segundaAssinaturaOffsetX ?? 0;
-      origY = template.segundaAssinaturaOffsetY ?? 0;
-    } else if (element === 'marcaDaguaFrente') {
-      origX = template.marcaDaguaFrenteOffsetX ?? 0;
-      origY = template.marcaDaguaFrenteOffsetY ?? 0;
-    } else if (element === 'logoEsquerdaVerso') {
-      origX = template.logoEsquerdaVersoOffsetX ?? 0;
-      origY = template.logoEsquerdaVersoOffsetY ?? 0;
-    } else if (element === 'logoCentroVerso') {
-      origX = template.logoCentroVersoOffsetX ?? 0;
-      origY = template.logoCentroVersoOffsetY ?? 0;
-    } else if (element === 'logoDireitaVerso') {
-      origX = template.logoDireitaVersoOffsetX ?? 0;
-      origY = template.logoDireitaVersoOffsetY ?? 0;
-    } else if (element === 'versoTitulo') {
-      origX = template.versoTituloOffsetX ?? 0;
-      origY = template.versoTituloOffsetY ?? 0;
-    } else if (element === 'versoTabela') {
-      origX = template.versoTabelaOffsetX ?? 0;
-      origY = template.versoTabelaOffsetY ?? 0;
-    } else if (element === 'marcaDaguaVerso') {
-      origX = template.marcaDaguaVersoOffsetX ?? 0;
-      origY = template.marcaDaguaVersoOffsetY ?? 0;
-    }
+    const { x: origX, y: origY } = getElementOffset(template, element);
 
     const boxes = measureSheetBoxes();
     const origBox = boxes[element] ?? null;
@@ -1515,114 +1750,7 @@ export function CertificateSheet({
       setAlignmentGuides(computeGuidesForBox(currentBox, siblingBoxes));
     }
 
-    onUpdateTemplate((prev) => {
-      if (element === 'logoEsquerda') {
-        return {
-          ...prev,
-          logoEsquerdaOffsetX: nextX,
-          logoEsquerdaOffsetY: nextY,
-        };
-      }
-      if (element === 'logoCentro') {
-        return {
-          ...prev,
-          logoCentroOffsetX: nextX,
-          logoCentroOffsetY: nextY,
-        };
-      }
-      if (element === 'logoDireita') {
-        return {
-          ...prev,
-          logoDireitaOffsetX: nextX,
-          logoDireitaOffsetY: nextY,
-        };
-      }
-      if (element === 'titulo') {
-        return {
-          ...prev,
-          tituloOffsetX: nextX,
-          tituloOffsetY: nextY,
-        };
-      }
-      if (element === 'texto') {
-        return {
-          ...prev,
-          textoOffsetX: nextX,
-          textoOffsetY: nextY,
-        };
-      }
-      if (element === 'data') {
-        return {
-          ...prev,
-          dataOffsetX: nextX,
-          dataOffsetY: nextY,
-        };
-      }
-      if (element === 'assinaturaPrincipal') {
-        return {
-          ...prev,
-          assinaturaPrincipalOffsetX: nextX,
-          assinaturaPrincipalOffsetY: nextY,
-        };
-      }
-      if (element === 'segundaAssinatura') {
-        return {
-          ...prev,
-          segundaAssinaturaOffsetX: nextX,
-          segundaAssinaturaOffsetY: nextY,
-        };
-      }
-      if (element === 'marcaDaguaFrente') {
-        return {
-          ...prev,
-          marcaDaguaFrenteOffsetX: nextX,
-          marcaDaguaFrenteOffsetY: nextY,
-        };
-      }
-      if (element === 'logoEsquerdaVerso') {
-        return {
-          ...prev,
-          logoEsquerdaVersoOffsetX: nextX,
-          logoEsquerdaVersoOffsetY: nextY,
-        };
-      }
-      if (element === 'logoCentroVerso') {
-        return {
-          ...prev,
-          logoCentroVersoOffsetX: nextX,
-          logoCentroVersoOffsetY: nextY,
-        };
-      }
-      if (element === 'logoDireitaVerso') {
-        return {
-          ...prev,
-          logoDireitaVersoOffsetX: nextX,
-          logoDireitaVersoOffsetY: nextY,
-        };
-      }
-      if (element === 'versoTitulo') {
-        return {
-          ...prev,
-          versoTituloOffsetX: nextX,
-          versoTituloOffsetY: nextY,
-        };
-      }
-      if (element === 'versoTabela') {
-        return {
-          ...prev,
-          versoTabelaOffsetX: nextX,
-          versoTabelaOffsetY: nextY,
-        };
-      }
-      if (element === 'marcaDaguaVerso') {
-        return {
-          ...prev,
-          marcaDaguaVersoOffsetX: nextX,
-          marcaDaguaVersoOffsetY: nextY,
-        };
-      }
-      return prev;
-    });
+    applyElementOffset(element, nextX, nextY);
   };
 
   const markDragJustFinished = () => {
@@ -1633,7 +1761,7 @@ export function CertificateSheet({
     suppressClickTimerRef.current = setTimeout(() => {
       suppressNextClickRef.current = false;
       suppressClickTimerRef.current = null;
-    }, 120);
+    }, 260);
   };
 
   const handleDragPointerEnd = (e: React.PointerEvent<HTMLElement>) => {
@@ -1743,6 +1871,83 @@ export function CertificateSheet({
           bottom: '-7px',
           width: '13px',
           height: '13px',
+          borderRadius: '3px',
+          backgroundColor: '#2563eb',
+          border: '2px solid #ffffff',
+          boxShadow: '0 1px 4px rgba(15, 23, 42, 0.35)',
+          cursor: 'nwse-resize',
+          zIndex: 90,
+          touchAction: 'none',
+          display: 'block',
+        }}
+      />
+    );
+  };
+
+  const renderWatermarkResizeHandle = (wmSide: 'front' | 'back', currentSize: number) => {
+    const selectKey: CertificateSelectableObject =
+      wmSide === 'front' ? 'marcaDaguaFrente' : 'marcaDaguaVerso';
+    const sizeKey =
+      wmSide === 'front' ? 'tamanhoMarcaDaguaFrente' : 'tamanhoMarcaDaguaVerso';
+    const resizeKind = wmSide === 'front' ? 'watermarkFront' : 'watermarkBack';
+    if (!isInteractiveEditor || !onUpdateTemplate || placingTextBoxId || selectedObject !== selectKey) {
+      return null;
+    }
+    return (
+      <span
+        data-html2canvas-ignore="true"
+        title="Arraste para aumentar ou diminuir a Marca d'Água"
+        onClick={(e) => e.stopPropagation()}
+        onDoubleClick={(e) => e.stopPropagation()}
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          e.preventDefault();
+          e.stopPropagation();
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId);
+          } catch {
+            // ignore
+          }
+          resizeRef.current = {
+            kind: resizeKind,
+            targetKey: sizeKey,
+            axis: 'se',
+            startClientX: e.clientX,
+            startClientY: e.clientY,
+            origSize: currentSize,
+            origWidth: currentSize,
+            origHeight: currentSize,
+            refWidth: currentSize,
+            minVal: 80,
+            maxVal: 1400,
+            moved: false,
+          };
+        }}
+        onPointerMove={(e) => {
+          const r = resizeRef.current;
+          if (!r || r.kind !== resizeKind || !onUpdateTemplate) return;
+          const effectiveScale = scale > 0 ? scale : 1;
+          const dx = Math.round((e.clientX - r.startClientX) / effectiveScale);
+          const dy = Math.round((e.clientY - r.startClientY) / effectiveScale);
+          if (!r.moved && (Math.abs(dx) > 2 || Math.abs(dy) > 2)) {
+            r.moved = true;
+          }
+          if (!r.moved) return;
+          const delta = Math.abs(dy) >= Math.abs(dx) ? dy : dx;
+          const nextSize = clamp(r.origSize + delta, r.minVal, r.maxVal);
+          onUpdateTemplate((prev) => ({
+            ...prev,
+            [sizeKey]: nextSize,
+          }));
+        }}
+        onPointerUp={handleResizePointerEnd}
+        onPointerCancel={handleResizePointerEnd}
+        style={{
+          position: 'absolute',
+          right: '-7px',
+          bottom: '-7px',
+          width: '14px',
+          height: '14px',
           borderRadius: '3px',
           backgroundColor: '#2563eb',
           border: '2px solid #ffffff',
@@ -1981,6 +2186,12 @@ export function CertificateSheet({
     delayForDoubleClick = false
   ) => {
     e.stopPropagation();
+    if (typeof e.button === 'number' && e.button !== 0) {
+      return;
+    }
+    if (Date.now() - lastRightMouseActionAtRef.current < 400) {
+      return;
+    }
     if (justClosedInlineEditRef.current) {
       justClosedInlineEditRef.current = false;
       if (justClosedInlineTimerRef.current) {
@@ -2036,10 +2247,15 @@ export function CertificateSheet({
   ) => {
     e.preventDefault();
     e.stopPropagation();
+    lastRightMouseActionAtRef.current = Date.now();
     if (clickMenuDelayTimerRef.current) {
       clearTimeout(clickMenuDelayTimerRef.current);
       clickMenuDelayTimerRef.current = null;
     }
+    if (inlineEdit) {
+      closeInlineEdit(true);
+    }
+    onCloseClickMenu?.();
     if (onRightClickSelectObject) {
       onRightClickSelectObject(targetObject);
     } else {
@@ -2084,13 +2300,17 @@ export function CertificateSheet({
         : textEditMode && isTextEl
           ? `Clique para digitar diretamente em ${label}`
           : isTextEl && canDrag
-            ? `Duplo clique: editar texto na folha • Clique: propriedades • Arraste: mover (${label})`
+            ? `Clique esquerdo: popup de opções • Botão direito: selecionar direto • Duplo clique/F2: editar texto • Arraste/Setas: mover (${label})`
             : canDrag
-              ? `Clique para editar ou arraste com o mouse para mover • Botão direito: selecionar (${label})`
-              : `Clique esquerdo: menu/editar • Botão direito: selecionar (${label})`,
+              ? `Clique esquerdo: popup de opções • Botão direito: selecionar direto • Arraste/Setas: mover (${label})`
+              : `Clique esquerdo: popup de opções • Botão direito: selecionar direto (${label})`,
       onClick:
         canSelect || (placingTextBoxId && onPlaceTextBoxAt)
           ? (e) => {
+              if (typeof e.button === 'number' && e.button !== 0) {
+                e.stopPropagation();
+                return;
+              }
               if (isEditingThis) {
                 e.stopPropagation();
                 return;
@@ -2113,7 +2333,16 @@ export function CertificateSheet({
       onContextMenu:
         canSelect || onRightClickSelectObject
           ? (e) => {
-              if (isEditingThis) return;
+              if (isEditingThis) {
+                const targetEl = e.target as HTMLElement | null;
+                if (targetEl && (targetEl.tagName === 'INPUT' || targetEl.tagName === 'TEXTAREA')) {
+                  e.stopPropagation();
+                  return;
+                }
+                e.preventDefault();
+                e.stopPropagation();
+                return;
+              }
               fireRightClick(e, selectKey);
             }
           : undefined,
@@ -2669,6 +2898,10 @@ export function CertificateSheet({
           onClick={
             isInteractiveEditor || onOpenClickMenu || (placingTextBoxId && onPlaceTextBoxAt)
               ? (e) => {
+                  if (typeof e.button === 'number' && e.button !== 0) {
+                    e.stopPropagation();
+                    return;
+                  }
                   if (isEditingBox) {
                     e.stopPropagation();
                     return;
@@ -2693,7 +2926,19 @@ export function CertificateSheet({
           onContextMenu={
             isInteractiveEditor || onRightClickSelectObject || onSelectObject
               ? (e) => {
-                  if (isEditingBox) return;
+                  if (isEditingBox) {
+                    const targetEl = e.target as HTMLElement | null;
+                    if (
+                      targetEl &&
+                      (targetEl.tagName === 'INPUT' || targetEl.tagName === 'TEXTAREA')
+                    ) {
+                      e.stopPropagation();
+                      return;
+                    }
+                    e.preventDefault();
+                    e.stopPropagation();
+                    return;
+                  }
                   fireRightClick(e, selectKey);
                 }
               : undefined
@@ -3390,6 +3635,28 @@ export function CertificateSheet({
           ref={frontSheetRef}
           id={elementId}
           data-certificate-side="front"
+          onMouseDown={
+            isInteractiveSheet
+              ? (e) => {
+                  if (e.button === 2) {
+                    lastRightMouseActionAtRef.current = Date.now();
+                    if (clickMenuDelayTimerRef.current) {
+                      clearTimeout(clickMenuDelayTimerRef.current);
+                      clickMenuDelayTimerRef.current = null;
+                    }
+                    onCloseClickMenu?.();
+                  }
+                }
+              : undefined
+          }
+          onAuxClick={
+            isInteractiveSheet
+              ? (e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }
+              : undefined
+          }
           onClick={
             onSelectObject || onOpenClickMenu || (placingTextBoxId && onPlaceTextBoxAt)
               ? (e) => {
@@ -3518,29 +3785,40 @@ export function CertificateSheet({
                     zIndex: frontWmZ,
                   }}
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                  <div
                     {...frontWmDrag}
-                    src={resolveAssetCacheSrc(template.marcaDaguaFrenteUrl)}
-                    alt="Marca d'água"
-                    crossOrigin="anonymous"
-                    draggable={false}
                     style={{
                       position: 'relative',
                       left: `${template.marcaDaguaFrenteOffsetX ?? 0}px`,
                       top: `${template.marcaDaguaFrenteOffsetY ?? 0}px`,
-                      width: `${frontWmWidth}px`,
-                      height: `${frontWmHeight}px`,
-                      maxWidth: 'none',
-                      maxHeight: 'none',
-                      objectFit: frontWmScaleW === frontWmScaleH ? 'contain' : 'fill',
-                      opacity: template.opacidadeMarcaDaguaFrente ?? 0.24,
-                      mixBlendMode: isFrontWmAboveContent ? 'normal' : 'multiply',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
                       pointerEvents: isInteractiveEditor ? 'auto' : 'none',
                       ...frontWmDrag.style,
                       borderRadius: frontWmShapeRadius,
                     }}
-                  />
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={resolveAssetCacheSrc(template.marcaDaguaFrenteUrl)}
+                      alt="Marca d'água"
+                      crossOrigin="anonymous"
+                      draggable={false}
+                      style={{
+                        width: `${frontWmWidth}px`,
+                        height: `${frontWmHeight}px`,
+                        maxWidth: 'none',
+                        maxHeight: 'none',
+                        objectFit: frontWmScaleW === frontWmScaleH ? 'contain' : 'fill',
+                        opacity: template.opacidadeMarcaDaguaFrente ?? 0.24,
+                        mixBlendMode: isFrontWmAboveContent ? 'normal' : 'multiply',
+                        pointerEvents: 'none',
+                        borderRadius: frontWmShapeRadius,
+                      }}
+                    />
+                    {renderWatermarkResizeHandle('front', frontWmBase)}
+                  </div>
                 </div>
               );
             })()
@@ -5464,6 +5742,28 @@ export function CertificateSheet({
         ref={frontSheetRef}
         id={elementId}
         data-certificate-side="back"
+        onMouseDown={
+          isInteractiveSheet
+            ? (e) => {
+                if (e.button === 2) {
+                  lastRightMouseActionAtRef.current = Date.now();
+                  if (clickMenuDelayTimerRef.current) {
+                    clearTimeout(clickMenuDelayTimerRef.current);
+                    clickMenuDelayTimerRef.current = null;
+                  }
+                  onCloseClickMenu?.();
+                }
+              }
+            : undefined
+        }
+        onAuxClick={
+          isInteractiveSheet
+            ? (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+              }
+            : undefined
+        }
         onClick={
           onSelectObject || onOpenClickMenu || (placingTextBoxId && onPlaceTextBoxAt)
             ? (e) => {
@@ -6073,28 +6373,38 @@ export function CertificateSheet({
                         zIndex: backWmZ,
                       }}
                     >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
+                      <div
                         {...backWmDrag}
-                        src={resolveAssetCacheSrc(template.marcaDaguaVersoUrl)}
-                        alt="Marca d'água Verso"
-                        crossOrigin="anonymous"
-                        draggable={false}
                         style={{
                           position: 'relative',
                           left: `${template.marcaDaguaVersoOffsetX ?? 0}px`,
                           top: `${template.marcaDaguaVersoOffsetY ?? 0}px`,
-                          width: `${backWmWidth}px`,
-                          height: `${backWmHeight}px`,
-                          maxWidth: 'none',
-                          maxHeight: 'none',
-                          objectFit: backWmScaleW === backWmScaleH ? 'contain' : 'fill',
-                          opacity: template.opacidadeMarcaDaguaVerso ?? 0.25,
-                          mixBlendMode: isBackWmAboveContent ? 'normal' : 'multiply',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
                           pointerEvents: isInteractiveEditor ? 'auto' : 'none',
                           ...backWmDrag.style,
                         }}
-                      />
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={resolveAssetCacheSrc(template.marcaDaguaVersoUrl)}
+                          alt="Marca d'água Verso"
+                          crossOrigin="anonymous"
+                          draggable={false}
+                          style={{
+                            width: `${backWmWidth}px`,
+                            height: `${backWmHeight}px`,
+                            maxWidth: 'none',
+                            maxHeight: 'none',
+                            objectFit: backWmScaleW === backWmScaleH ? 'contain' : 'fill',
+                            opacity: template.opacidadeMarcaDaguaVerso ?? 0.25,
+                            mixBlendMode: isBackWmAboveContent ? 'normal' : 'multiply',
+                            pointerEvents: 'none',
+                          }}
+                        />
+                        {renderWatermarkResizeHandle('back', backWmBase)}
+                      </div>
                     </div>
                   );
                 })()

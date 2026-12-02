@@ -287,9 +287,15 @@ export function CertificateClickMenu({
     const handlePointerDown = (e: MouseEvent) => {
       const targetEl = e.target as HTMLElement | null;
       if (menuRef.current && !menuRef.current.contains(targetEl)) {
-        if (targetEl?.closest('[data-certificate-side]')) {
+        if (targetEl?.closest('[data-certificate-side]') && e.button === 0) {
           return;
         }
+        onClose();
+      }
+    };
+    const handleContextMenu = (e: MouseEvent) => {
+      const targetEl = e.target as HTMLElement | null;
+      if (menuRef.current && !menuRef.current.contains(targetEl)) {
         onClose();
       }
     };
@@ -300,9 +306,11 @@ export function CertificateClickMenu({
       }
     };
     document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('contextmenu', handleContextMenu, true);
     window.addEventListener('keydown', handleKeyDown, true);
     return () => {
       document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('contextmenu', handleContextMenu, true);
       window.removeEventListener('keydown', handleKeyDown, true);
     };
   }, [onClose]);
@@ -3459,6 +3467,7 @@ export function CertificateClickMenu({
   return (
     <div
       ref={menuRef}
+      data-certificate-click-menu="true"
       style={{
         position: 'fixed',
         left: `${coords.left}px`,
