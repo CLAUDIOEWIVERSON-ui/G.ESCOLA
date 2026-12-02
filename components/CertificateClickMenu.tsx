@@ -1146,7 +1146,7 @@ export function CertificateClickMenu({
       <div className="inline-flex rounded-lg border border-slate-200 bg-white overflow-hidden">
         {(
           [
-            { id: 'none', short: 'Aa', desc: 'Normal' },
+            { id: 'none', short: 'Aa', desc: 'Teclado' },
             { id: 'uppercase', short: 'AA', desc: 'Maiúsculo' },
             { id: 'lowercase', short: 'aa', desc: 'Minúsculo' },
           ] as const
@@ -1159,7 +1159,7 @@ export function CertificateClickMenu({
               onClick={() => onChange(opt.id)}
               title={
                 opt.id === 'none'
-                  ? 'Normal (como digitado)'
+                  ? 'Obedecer ao teclado (Caixa Alta = MAIÚSCULA / Caixa Baixa = minúscula)'
                   : opt.id === 'uppercase'
                     ? 'Tudo em MAIÚSCULO'
                     : 'Tudo em minúsculo'
@@ -1618,7 +1618,7 @@ export function CertificateClickMenu({
               </button>
               {(
                 [
-                  { id: 'none', label: 'Aa', title: 'Normal (como digitado)' },
+                  { id: 'none', label: 'Aa', title: 'Teclado / Normal (obedecer ao teclado)' },
                   { id: 'uppercase', label: 'AA', title: 'Maiúsculo' },
                   { id: 'lowercase', label: 'aa', title: 'Minúsculo' },
                 ] as const
@@ -1797,7 +1797,7 @@ export function CertificateClickMenu({
               value={template.titulo}
               onChange={(e) => setTemplate((prev) => ({ ...prev, titulo: e.target.value }))}
               style={{
-                textTransform: resolveCertificateTextTransform(template.tituloCaixa, 'uppercase'),
+                textTransform: resolveCertificateTextTransform(template.tituloCaixa, 'none'),
               }}
               className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm font-bold text-slate-900 leading-snug"
             />
@@ -1862,7 +1862,7 @@ export function CertificateClickMenu({
           </div>
 
           {renderTextCaseSelector(
-            resolveCertificateTextTransform(template.tituloCaixa, 'uppercase'),
+            resolveCertificateTextTransform(template.tituloCaixa, 'none'),
             (next) => setTemplate((prev) => ({ ...prev, tituloCaixa: next })),
             'Caixa da Fonte'
           )}
@@ -2625,7 +2625,7 @@ export function CertificateClickMenu({
               style={{
                 textTransform: resolveCertificateTextTransform(
                   template.versoTituloCaixa,
-                  'uppercase'
+                  'none'
                 ),
               }}
               className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm font-bold leading-snug"
@@ -2691,7 +2691,7 @@ export function CertificateClickMenu({
           </div>
 
           {renderTextCaseSelector(
-            resolveCertificateTextTransform(template.versoTituloCaixa, 'uppercase'),
+            resolveCertificateTextTransform(template.versoTituloCaixa, 'none'),
             (next) => setTemplate((prev) => ({ ...prev, versoTituloCaixa: next })),
             'Caixa da Fonte'
           )}
@@ -2869,7 +2869,7 @@ export function CertificateClickMenu({
           </div>
 
           {renderTextCaseSelector(
-            resolveCertificateTextTransform(template.versoTabelaCaixa, 'uppercase'),
+            resolveCertificateTextTransform(template.versoTabelaCaixa, 'none'),
             (next) => setTemplate((prev) => ({ ...prev, versoTabelaCaixa: next })),
             'Caixa dos Textos da Tabela'
           )}

@@ -1447,7 +1447,7 @@ export function CertificateSheet({
         return;
       }
 
-      if (e.key === 'F2') {
+      if (e.key === 'F2' || e.key === 'Enter') {
         if (selectedObject === 'titulo') {
           e.preventDefault();
           startInlineEdit({ kind: 'titulo' });
@@ -2456,44 +2456,10 @@ export function CertificateSheet({
     MEDIA_FINAL: mediaFinalLabel,
   };
 
-  // Ensure literal all-caps copies of the course or student name in body text also use Title Case
   let normalizedBodyTemplate =
     (student.textoCorpoPersonalizado !== undefined
       ? student.textoCorpoPersonalizado
       : template.textoCorpo) || '';
-  const upperCourseLiteral = rawCourseName.toLocaleUpperCase('pt-BR');
-  if (
-    upperCourseLiteral.length >= 6 &&
-    upperCourseLiteral !== formattedBodyCourse &&
-    normalizedBodyTemplate.includes(upperCourseLiteral)
-  ) {
-    normalizedBodyTemplate = normalizedBodyTemplate.replaceAll(
-      upperCourseLiteral,
-      formattedBodyCourse
-    );
-  }
-  const upperDisplayLiteral = rawStudentDisplay.toLocaleUpperCase('pt-BR');
-  if (
-    upperDisplayLiteral.length >= 5 &&
-    upperDisplayLiteral !== formattedStudentDisplay &&
-    normalizedBodyTemplate.includes(upperDisplayLiteral)
-  ) {
-    normalizedBodyTemplate = normalizedBodyTemplate.replaceAll(
-      upperDisplayLiteral,
-      formattedStudentDisplay
-    );
-  }
-  const upperFullNameLiteral = rawStudentFullName.toLocaleUpperCase('pt-BR');
-  if (
-    upperFullNameLiteral.length >= 5 &&
-    upperFullNameLiteral !== formattedStudentFullName &&
-    normalizedBodyTemplate.includes(upperFullNameLiteral)
-  ) {
-    normalizedBodyTemplate = normalizedBodyTemplate.replaceAll(
-      upperFullNameLiteral,
-      formattedStudentFullName
-    );
-  }
 
   normalizedBodyTemplate = adaptPortugueseStudentArticle(
     normalizedBodyTemplate,
@@ -2513,13 +2479,13 @@ export function CertificateSheet({
       defaultItalic: baseBodyItalic,
     }
   );
-  const frontTitleCase = resolveCertificateTextTransform(template.tituloCaixa, 'uppercase');
+  const frontTitleCase = resolveCertificateTextTransform(template.tituloCaixa, 'none');
   const bodyCase = resolveCertificateTextTransform(template.textoCorpoCaixa, 'none');
   const participantCase = resolveCertificateTextTransform(template.participanteCaixa, 'none');
   const dateCase = resolveCertificateTextTransform(template.dataCaixa, 'none');
   const signatureCase = resolveCertificateTextTransform(template.assinaturaCaixa, 'none');
-  const backTitleCase = resolveCertificateTextTransform(template.versoTituloCaixa, 'uppercase');
-  const backTableCase = resolveCertificateTextTransform(template.versoTabelaCaixa, 'uppercase');
+  const backTitleCase = resolveCertificateTextTransform(template.versoTituloCaixa, 'none');
+  const backTableCase = resolveCertificateTextTransform(template.versoTabelaCaixa, 'none');
 
   const isInteractiveEditor = Boolean(onSelectObject);
   const backTitleResolved = template.versoTituloCurso?.trim()
@@ -3659,6 +3625,8 @@ export function CertificateSheet({
           onMouseDown={
             isInteractiveSheet
               ? (e) => {
+                  const targetEl = e.target as HTMLElement | null;
+                  if (targetEl?.closest('input, textarea')) return;
                   if (e.button === 2) {
                     lastRightMouseActionAtRef.current = Date.now();
                     if (clickMenuDelayTimerRef.current) {
@@ -3673,6 +3641,8 @@ export function CertificateSheet({
           onAuxClick={
             isInteractiveSheet
               ? (e) => {
+                  const targetEl = e.target as HTMLElement | null;
+                  if (targetEl?.closest('input, textarea')) return;
                   e.preventDefault();
                   e.stopPropagation();
                 }
@@ -3681,6 +3651,8 @@ export function CertificateSheet({
           onClick={
             onSelectObject || onOpenClickMenu || (placingTextBoxId && onPlaceTextBoxAt)
               ? (e) => {
+                  const targetEl = e.target as HTMLElement | null;
+                  if (targetEl?.closest('input, textarea')) return;
                   const { relX, relY } = getSheetRelativeCoords(e.clientX, e.clientY);
                   const targetObj: CertificateSelectableObject =
                     relX < frameHitThreshold ||
@@ -3696,6 +3668,8 @@ export function CertificateSheet({
           onContextMenu={
             onRightClickSelectObject || onSelectObject
               ? (e) => {
+                  const targetEl = e.target as HTMLElement | null;
+                  if (targetEl?.closest('input, textarea')) return;
                   const { relX, relY } = getSheetRelativeCoords(e.clientX, e.clientY);
                   const targetObj: CertificateSelectableObject =
                     relX < frameHitThreshold ||
@@ -4309,9 +4283,25 @@ export function CertificateSheet({
                               closeInlineEdit(false);
                               return;
                             }
-                            if (e.key === 'Enter' && !e.shiftKey) {
+                            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
                               e.preventDefault();
                               closeInlineEdit(false);
+                              return;
+                            }
+                            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+                              e.preventDefault();
+                              onUpdateTemplate?.((prev) => ({
+                                ...prev,
+                                tituloNegrito: !(prev.tituloNegrito ?? true),
+                              }));
+                              return;
+                            }
+                            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i') {
+                              e.preventDefault();
+                              onUpdateTemplate?.((prev) => ({
+                                ...prev,
+                                tituloItalico: !(prev.tituloItalico ?? true),
+                              }));
                             }
                           }}
                           style={{
@@ -4800,6 +4790,25 @@ export function CertificateSheet({
                                   e.preventDefault();
                                   e.stopPropagation();
                                   closeInlineEdit(false);
+                                  return;
+                                }
+                                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+                                  e.preventDefault();
+                                  onUpdateTemplate?.((prev) => ({
+                                    ...prev,
+                                    dataNegrito: !(prev.dataNegrito ?? false),
+                                  }));
+                                  return;
+                                }
+                                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i') {
+                                  e.preventDefault();
+                                  onUpdateTemplate?.((prev) => ({
+                                    ...prev,
+                                    dataItalico: !(
+                                      prev.dataItalico ??
+                                      (prev.textoCorpoItalico ?? prev.fonteCorpo !== 'sans')
+                                    ),
+                                  }));
                                 }
                               }}
                               style={{
@@ -5014,9 +5023,21 @@ export function CertificateSheet({
                               e.preventDefault();
                               e.stopPropagation();
                               closeInlineEdit(false);
-                            } else if (e.key === 'Enter') {
+                            } else if (e.key === 'Enter' || e.key === 'ArrowDown') {
                               e.preventDefault();
                               sigPostoInputRef.current?.focus();
+                            } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+                              e.preventDefault();
+                              onUpdateTemplate?.((prev) => ({
+                                ...prev,
+                                assinaturaNegrito: !(prev.assinaturaNegrito ?? true),
+                              }));
+                            } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i') {
+                              e.preventDefault();
+                              onUpdateTemplate?.((prev) => ({
+                                ...prev,
+                                assinaturaItalico: !(prev.assinaturaItalico ?? false),
+                              }));
                             }
                           }}
                           style={{
@@ -5054,9 +5075,24 @@ export function CertificateSheet({
                               e.preventDefault();
                               e.stopPropagation();
                               closeInlineEdit(false);
-                            } else if (e.key === 'Enter') {
+                            } else if (e.key === 'Enter' || e.key === 'ArrowDown') {
                               e.preventDefault();
                               sigCargoInputRef.current?.focus();
+                            } else if (e.key === 'ArrowUp') {
+                              e.preventDefault();
+                              inlineInputRef.current?.focus();
+                            } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+                              e.preventDefault();
+                              onUpdateTemplate?.((prev) => ({
+                                ...prev,
+                                assinaturaCargoNegrito: !(prev.assinaturaCargoNegrito ?? sigBold),
+                              }));
+                            } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i') {
+                              e.preventDefault();
+                              onUpdateTemplate?.((prev) => ({
+                                ...prev,
+                                assinaturaItalico: !(prev.assinaturaItalico ?? false),
+                              }));
                             }
                           }}
                           style={{
@@ -5093,6 +5129,21 @@ export function CertificateSheet({
                               e.preventDefault();
                               e.stopPropagation();
                               closeInlineEdit(false);
+                            } else if (e.key === 'ArrowUp') {
+                              e.preventDefault();
+                              sigPostoInputRef.current?.focus();
+                            } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+                              e.preventDefault();
+                              onUpdateTemplate?.((prev) => ({
+                                ...prev,
+                                assinaturaCargoNegrito: !(prev.assinaturaCargoNegrito ?? sigBold),
+                              }));
+                            } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i') {
+                              e.preventDefault();
+                              onUpdateTemplate?.((prev) => ({
+                                ...prev,
+                                assinaturaItalico: !(prev.assinaturaItalico ?? false),
+                              }));
                             }
                           }}
                           style={{
@@ -5297,9 +5348,21 @@ export function CertificateSheet({
                               e.preventDefault();
                               e.stopPropagation();
                               closeInlineEdit(false);
-                            } else if (e.key === 'Enter') {
+                            } else if (e.key === 'Enter' || e.key === 'ArrowDown') {
                               e.preventDefault();
                               sigPostoInputRef.current?.focus();
+                            } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+                              e.preventDefault();
+                              onUpdateTemplate?.((prev) => ({
+                                ...prev,
+                                assinaturaNegrito: !(prev.assinaturaNegrito ?? true),
+                              }));
+                            } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i') {
+                              e.preventDefault();
+                              onUpdateTemplate?.((prev) => ({
+                                ...prev,
+                                assinaturaItalico: !(prev.assinaturaItalico ?? false),
+                              }));
                             }
                           }}
                           style={{
@@ -5340,9 +5403,24 @@ export function CertificateSheet({
                               e.preventDefault();
                               e.stopPropagation();
                               closeInlineEdit(false);
-                            } else if (e.key === 'Enter') {
+                            } else if (e.key === 'Enter' || e.key === 'ArrowDown') {
                               e.preventDefault();
                               sigCargoInputRef.current?.focus();
+                            } else if (e.key === 'ArrowUp') {
+                              e.preventDefault();
+                              inlineInputRef.current?.focus();
+                            } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+                              e.preventDefault();
+                              onUpdateTemplate?.((prev) => ({
+                                ...prev,
+                                assinaturaCargoNegrito: !(prev.assinaturaCargoNegrito ?? sigBold),
+                              }));
+                            } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i') {
+                              e.preventDefault();
+                              onUpdateTemplate?.((prev) => ({
+                                ...prev,
+                                assinaturaItalico: !(prev.assinaturaItalico ?? false),
+                              }));
                             }
                           }}
                           style={{
@@ -5382,6 +5460,21 @@ export function CertificateSheet({
                               e.preventDefault();
                               e.stopPropagation();
                               closeInlineEdit(false);
+                            } else if (e.key === 'ArrowUp') {
+                              e.preventDefault();
+                              sigPostoInputRef.current?.focus();
+                            } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+                              e.preventDefault();
+                              onUpdateTemplate?.((prev) => ({
+                                ...prev,
+                                assinaturaCargoNegrito: !(prev.assinaturaCargoNegrito ?? sigBold),
+                              }));
+                            } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i') {
+                              e.preventDefault();
+                              onUpdateTemplate?.((prev) => ({
+                                ...prev,
+                                assinaturaItalico: !(prev.assinaturaItalico ?? false),
+                              }));
                             }
                           }}
                           style={{
@@ -5785,6 +5878,8 @@ export function CertificateSheet({
         onMouseDown={
           isInteractiveSheet
             ? (e) => {
+                const targetEl = e.target as HTMLElement | null;
+                if (targetEl?.closest('input, textarea')) return;
                 if (e.button === 2) {
                   lastRightMouseActionAtRef.current = Date.now();
                   if (clickMenuDelayTimerRef.current) {
@@ -5799,6 +5894,8 @@ export function CertificateSheet({
         onAuxClick={
           isInteractiveSheet
             ? (e) => {
+                const targetEl = e.target as HTMLElement | null;
+                if (targetEl?.closest('input, textarea')) return;
                 e.preventDefault();
                 e.stopPropagation();
               }
@@ -5807,6 +5904,8 @@ export function CertificateSheet({
         onClick={
           onSelectObject || onOpenClickMenu || (placingTextBoxId && onPlaceTextBoxAt)
             ? (e) => {
+                const targetEl = e.target as HTMLElement | null;
+                if (targetEl?.closest('input, textarea')) return;
                 const { relX, relY } = getSheetRelativeCoords(e.clientX, e.clientY);
                 const targetObj: CertificateSelectableObject =
                   relX < backFrameHitThreshold ||
@@ -5822,6 +5921,8 @@ export function CertificateSheet({
         onContextMenu={
           onRightClickSelectObject || onSelectObject
             ? (e) => {
+                const targetEl = e.target as HTMLElement | null;
+                if (targetEl?.closest('input, textarea')) return;
                 const { relX, relY } = getSheetRelativeCoords(e.clientX, e.clientY);
                 const targetObj: CertificateSelectableObject =
                   relX < backFrameHitThreshold ||
@@ -6250,9 +6351,27 @@ export function CertificateSheet({
                                 closeInlineEdit(false);
                                 return;
                               }
-                              if (e.key === 'Enter' && !e.shiftKey) {
+                              if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
                                 e.preventDefault();
                                 closeInlineEdit(false);
+                                return;
+                              }
+                              if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+                                e.preventDefault();
+                                onUpdateTemplate?.((prev) => ({
+                                  ...prev,
+                                  versoTituloNegrito: !(prev.versoTituloNegrito ?? true),
+                                }));
+                                return;
+                              }
+                              if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i') {
+                                e.preventDefault();
+                                onUpdateTemplate?.((prev) => ({
+                                  ...prev,
+                                  versoTituloItalico: !(
+                                    prev.versoTituloItalico ?? prev.versoItalico ?? false
+                                  ),
+                                }));
                               }
                             }}
                             style={{
@@ -6610,10 +6729,50 @@ export function CertificateSheet({
                   }
                 };
 
+                const tableCellOrder: VersoTableCellKey[] = [
+                  'colDisciplina',
+                  'colCargaHoraria',
+                  'colNota',
+                  ...effectiveDisciplines.flatMap((_, idx) => [
+                    `row:${idx}:nome` as VersoTableCellKey,
+                    `row:${idx}:carga_horaria` as VersoTableCellKey,
+                    `row:${idx}:nota` as VersoTableCellKey,
+                  ]),
+                  'labelCargaTotal',
+                  'totalHorasManual',
+                  'labelMediaFinal',
+                  'mediaFinalManual',
+                ];
+
+                const stepVersoTableCell = (delta: 1 | -1) => {
+                  if (!activeCell) return;
+                  const idx = tableCellOrder.indexOf(activeCell);
+                  if (idx === -1) {
+                    closeInlineEdit(false);
+                    return;
+                  }
+                  const nextIdx = idx + delta;
+                  if (nextIdx < 0 || nextIdx >= tableCellOrder.length) {
+                    closeInlineEdit(false);
+                    return;
+                  }
+                  startInlineEdit({ kind: 'versoTableCell', cell: tableCellOrder[nextIdx] });
+                };
+
                 const getCellInteractiveProps = (cellKey: VersoTableCellKey) => {
                   if (!isInteractiveEditor || placingTextBoxId) return {};
                   const isEditingCell = activeCell === cellKey;
                   return {
+                    onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
+                      if (isEditingCell) {
+                        e.stopPropagation();
+                      }
+                    },
+                    onMouseDown: (e: React.MouseEvent<HTMLElement>) => {
+                      if (isEditingCell) {
+                        e.stopPropagation();
+                      }
+                    },
                     onClick: (e: React.MouseEvent<HTMLElement>) => {
                       if (isEditingCell) {
                         e.stopPropagation();
@@ -6669,9 +6828,12 @@ export function CertificateSheet({
                             e.preventDefault();
                             e.stopPropagation();
                             closeInlineEdit(false);
-                          } else if (e.key === 'Enter' && !e.shiftKey) {
+                          } else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
                             e.preventDefault();
                             closeInlineEdit(false);
+                          } else if (e.key === 'Tab') {
+                            e.preventDefault();
+                            stepVersoTableCell(e.shiftKey ? -1 : 1);
                           }
                         }}
                         style={{
@@ -6707,10 +6869,16 @@ export function CertificateSheet({
                       onClick={(e) => e.stopPropagation()}
                       onDoubleClick={(e) => e.stopPropagation()}
                       onKeyDown={(e) => {
-                        if (e.key === 'Escape' || e.key === 'Enter') {
+                        if (e.key === 'Escape' || ((e.ctrlKey || e.metaKey) && e.key === 'Enter')) {
                           e.preventDefault();
                           e.stopPropagation();
                           closeInlineEdit(false);
+                        } else if (e.key === 'Tab') {
+                          e.preventDefault();
+                          stepVersoTableCell(e.shiftKey ? -1 : 1);
+                        } else if (e.key === 'Enter') {
+                          e.preventDefault();
+                          stepVersoTableCell(1);
                         }
                       }}
                       style={{

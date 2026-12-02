@@ -718,7 +718,7 @@ export function CertificateInspectorPanel({
       <div className="inline-flex rounded-lg border border-slate-200 bg-white overflow-hidden">
         {(
           [
-            { id: 'none', label: 'Normal (Aa)', title: 'Manter maiúsculas e minúsculas originais' },
+            { id: 'none', label: 'Teclado (Aa)', title: 'Obedecer ao teclado (Caixa Alta = MAIÚSCULA / Caixa Baixa = minúscula)' },
             { id: 'uppercase', label: 'Maiúsculo (AA)', title: 'Tudo em MAIÚSCULO' },
             { id: 'lowercase', label: 'Minúsculo (aa)', title: 'Tudo em minúsculo' },
           ] as const
@@ -2026,7 +2026,7 @@ export function CertificateInspectorPanel({
               </div>
 
               {renderTextCaseSelector(
-                resolveCertificateTextTransform(template.tituloCaixa, 'uppercase'),
+                resolveCertificateTextTransform(template.tituloCaixa, 'none'),
                 (next) => setTemplate((prev) => ({ ...prev, tituloCaixa: next })),
                 'Caixa da Fonte do Título'
               )}
@@ -2039,7 +2039,7 @@ export function CertificateInspectorPanel({
                 }
                 placeholder="Ex: CERTIFICADO"
                 style={{
-                  textTransform: resolveCertificateTextTransform(template.tituloCaixa, 'uppercase'),
+                  textTransform: resolveCertificateTextTransform(template.tituloCaixa, 'none'),
                 }}
                 className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold resize-y"
               />
@@ -4834,7 +4834,7 @@ export function CertificateInspectorPanel({
               </div>
 
               {renderTextCaseSelector(
-                resolveCertificateTextTransform(template.versoTituloCaixa, 'uppercase'),
+                resolveCertificateTextTransform(template.versoTituloCaixa, 'none'),
                 (next) => setTemplate((prev) => ({ ...prev, versoTituloCaixa: next })),
                 'Caixa da Fonte do Título (Verso)'
               )}
@@ -4852,7 +4852,7 @@ export function CertificateInspectorPanel({
                 style={{
                   textTransform: resolveCertificateTextTransform(
                     template.versoTituloCaixa,
-                    'uppercase'
+                    'none'
                   ),
                 }}
                 className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold resize-y"
@@ -5347,7 +5347,7 @@ export function CertificateInspectorPanel({
                       style={{
                         textTransform: resolveCertificateTextTransform(
                           template.versoTabelaCaixa,
-                          'uppercase'
+                          'none'
                         ),
                       }}
                       className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold"
@@ -5659,7 +5659,7 @@ export function CertificateInspectorPanel({
                 </label>
 
                 {renderTextCaseSelector(
-                  resolveCertificateTextTransform(template.versoTabelaCaixa, 'uppercase'),
+                  resolveCertificateTextTransform(template.versoTabelaCaixa, 'none'),
                   (next) => setTemplate((prev) => ({ ...prev, versoTabelaCaixa: next })),
                   'Caixa dos Textos da Tabela (Verso)'
                 )}
@@ -6955,7 +6955,7 @@ export function CertificateInspectorPanel({
                           </button>
                           {(
                             [
-                              { id: 'none', label: 'Aa', title: 'Normal (como digitado)' },
+                              { id: 'none', label: 'Aa', title: 'Teclado / Normal (obedecer ao teclado)' },
                               { id: 'uppercase', label: 'AA', title: 'Maiúsculo' },
                               { id: 'lowercase', label: 'aa', title: 'Minúsculo' },
                             ] as const
