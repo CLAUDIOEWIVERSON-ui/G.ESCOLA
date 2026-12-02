@@ -48,6 +48,7 @@ import {
   CertificateSelectableObject,
   CertificateStudentContext,
   CertificateTemplateConfig,
+  CertificateTextCase,
   DEFAULT_CERTIFICATE_Z_INDEX,
   applyFormalA4LayoutToTemplate,
   extractModuleNumberFromRow,
@@ -55,6 +56,8 @@ import {
   getCertificateSheetDimensions,
   groupCertificateRowsByModule,
   pxToPtNumber,
+  resolveCertificateTextTransform,
+  resolveCustomTextBoxCase,
   updateCertificateLayerOrder,
 } from '@/lib/certificateTypes';
 import {
@@ -704,6 +707,43 @@ export function CertificateInspectorPanel({
       </div>
     );
   };
+
+  const renderTextCaseSelector = (
+    value: CertificateTextCase,
+    onChange: (next: CertificateTextCase) => void,
+    label = 'Caixa da Fonte'
+  ) => (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <span className="text-[10px] font-bold text-slate-700">{label}</span>
+      <div className="inline-flex rounded-lg border border-slate-200 bg-white overflow-hidden">
+        {(
+          [
+            { id: 'none', label: 'Normal (Aa)', title: 'Manter maiúsculas e minúsculas originais' },
+            { id: 'uppercase', label: 'Maiúsculo (AA)', title: 'Tudo em MAIÚSCULO' },
+            { id: 'lowercase', label: 'Minúsculo (aa)', title: 'Tudo em minúsculo' },
+          ] as const
+        ).map((opt) => {
+          const isActive = value === opt.id;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => onChange(opt.id)}
+              title={opt.title}
+              className={cn(
+                'px-2 py-1 text-[10px] font-bold cursor-pointer transition-colors border-r last:border-r-0 border-slate-200',
+                isActive
+                  ? 'bg-blue-900 text-white'
+                  : 'bg-white text-slate-700 hover:bg-slate-100'
+              )}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
 
   const handleInsertBodyLineBreak = () => {
     const ta = bodyTextareaRef.current;
@@ -1985,6 +2025,12 @@ export function CertificateInspectorPanel({
                 </div>
               </div>
 
+              {renderTextCaseSelector(
+                resolveCertificateTextTransform(template.tituloCaixa, 'uppercase'),
+                (next) => setTemplate((prev) => ({ ...prev, tituloCaixa: next })),
+                'Caixa da Fonte do Título'
+              )}
+
               <textarea
                 rows={2}
                 value={template.titulo}
@@ -1992,7 +2038,10 @@ export function CertificateInspectorPanel({
                   setTemplate((prev) => ({ ...prev, titulo: e.target.value }))
                 }
                 placeholder="Ex: CERTIFICADO"
-                className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold uppercase resize-y"
+                style={{
+                  textTransform: resolveCertificateTextTransform(template.tituloCaixa, 'uppercase'),
+                }}
+                className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold resize-y"
               />
 
               <div>
@@ -2442,6 +2491,12 @@ export function CertificateInspectorPanel({
                 </div>
               </div>
 
+              {renderTextCaseSelector(
+                resolveCertificateTextTransform(template.textoCorpoCaixa, 'none'),
+                (next) => setTemplate((prev) => ({ ...prev, textoCorpoCaixa: next })),
+                'Caixa da Fonte do Texto'
+              )}
+
               <div className="flex flex-wrap gap-1.5">
                 {[
                   '{{ARTIGO}}',
@@ -2863,6 +2918,12 @@ export function CertificateInspectorPanel({
                       </div>
                     </div>
 
+                    {renderTextCaseSelector(
+                      resolveCertificateTextTransform(template.participanteCaixa, 'none'),
+                      (next) => setTemplate((prev) => ({ ...prev, participanteCaixa: next })),
+                      'Caixa da Fonte do Nome'
+                    )}
+
                     <div>
                       <div className="flex justify-between items-center gap-2 text-[10px] font-bold text-slate-600 mb-0.5">
                         <span>Tamanho do Nome em Destaque</span>
@@ -3069,6 +3130,12 @@ export function CertificateInspectorPanel({
                   </button>
                 </div>
               </div>
+
+              {renderTextCaseSelector(
+                resolveCertificateTextTransform(template.dataCaixa, 'none'),
+                (next) => setTemplate((prev) => ({ ...prev, dataCaixa: next })),
+                'Caixa da Fonte da Data'
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-200">
                 <div>
@@ -3300,6 +3367,12 @@ export function CertificateInspectorPanel({
                   </button>
                 </div>
               </div>
+
+              {renderTextCaseSelector(
+                resolveCertificateTextTransform(template.assinaturaCaixa, 'none'),
+                (next) => setTemplate((prev) => ({ ...prev, assinaturaCaixa: next })),
+                'Caixa da Fonte (Assinaturas)'
+              )}
 
               <textarea
                 rows={2}
@@ -3873,6 +3946,12 @@ export function CertificateInspectorPanel({
                         Itálico
                       </button>
                     </div>
+
+                    {renderTextCaseSelector(
+                      resolveCertificateTextTransform(template.assinaturaCaixa, 'none'),
+                      (next) => setTemplate((prev) => ({ ...prev, assinaturaCaixa: next })),
+                      'Caixa da Fonte (Assinaturas)'
+                    )}
 
                     <select
                       value={normalizeFrontFont(template.fonteAssinatura || template.fonteCorpo)}
@@ -4754,6 +4833,12 @@ export function CertificateInspectorPanel({
                 </div>
               </div>
 
+              {renderTextCaseSelector(
+                resolveCertificateTextTransform(template.versoTituloCaixa, 'uppercase'),
+                (next) => setTemplate((prev) => ({ ...prev, versoTituloCaixa: next })),
+                'Caixa da Fonte do Título (Verso)'
+              )}
+
               <textarea
                 rows={2}
                 value={template.versoTituloCurso}
@@ -4764,7 +4849,13 @@ export function CertificateInspectorPanel({
                   }))
                 }
                 placeholder="Título do verso (pressione Enter para quebrar linha)"
-                className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold uppercase resize-y"
+                style={{
+                  textTransform: resolveCertificateTextTransform(
+                    template.versoTituloCaixa,
+                    'uppercase'
+                  ),
+                }}
+                className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold resize-y"
               />
 
               <div>
@@ -5253,7 +5344,13 @@ export function CertificateInspectorPanel({
                       onChange={(e) =>
                         handleUpdateDisciplineRow(idx, 'nome', e.target.value)
                       }
-                      className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold uppercase"
+                      style={{
+                        textTransform: resolveCertificateTextTransform(
+                          template.versoTabelaCaixa,
+                          'uppercase'
+                        ),
+                      }}
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold"
                     />
 
                     <div className="grid grid-cols-2 gap-2">
@@ -5560,6 +5657,12 @@ export function CertificateInspectorPanel({
                   />
                   <span>Verso em Itálico</span>
                 </label>
+
+                {renderTextCaseSelector(
+                  resolveCertificateTextTransform(template.versoTabelaCaixa, 'uppercase'),
+                  (next) => setTemplate((prev) => ({ ...prev, versoTabelaCaixa: next })),
+                  'Caixa dos Textos da Tabela (Verso)'
+                )}
 
                 {/* Tamanhos de Fonte (Cabeçalho, Disciplinas, Números, Totais) */}
                 <div className="space-y-2.5 pt-2 border-t border-slate-100">
@@ -6850,20 +6953,37 @@ export function CertificateInspectorPanel({
                             <Italic size={11} />
                             <span>Itálico</span>
                           </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updateBox(activeBox.id, (b) => ({ ...b, maiusculo: !b.maiusculo }))
-                            }
-                            className={cn(
-                              'px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer',
-                              activeBox.maiusculo
-                                ? 'bg-blue-900 text-white border-blue-950'
-                                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
-                            )}
-                          >
-                            AA
-                          </button>
+                          {(
+                            [
+                              { id: 'none', label: 'Aa', title: 'Normal (como digitado)' },
+                              { id: 'uppercase', label: 'AA', title: 'Maiúsculo' },
+                              { id: 'lowercase', label: 'aa', title: 'Minúsculo' },
+                            ] as const
+                          ).map((opt) => {
+                            const active = resolveCustomTextBoxCase(activeBox) === opt.id;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() =>
+                                  updateBox(activeBox.id, (b) => ({
+                                    ...b,
+                                    caixaTexto: opt.id,
+                                    maiusculo: opt.id === 'uppercase',
+                                  }))
+                                }
+                                title={opt.title}
+                                className={cn(
+                                  'px-2 py-1 rounded-lg border text-[11px] font-bold cursor-pointer',
+                                  active
+                                    ? 'bg-blue-900 text-white border-blue-950'
+                                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                                )}
+                              >
+                                {opt.label}
+                              </button>
+                            );
+                          })}
                         </div>
 
                         <div className="flex items-center gap-1">

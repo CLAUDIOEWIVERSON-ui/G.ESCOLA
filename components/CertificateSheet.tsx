@@ -13,7 +13,9 @@ import {
   CertificateSelectableObject,
   CertificateStudentContext,
   CertificateTemplateConfig,
+  CertificateTextCase,
   adaptPortugueseStudentArticle,
+  applyCertificateTextCase,
   computeBackTotals,
   cmToPx,
   formatCourseTitleCasePT,
@@ -24,6 +26,8 @@ import {
   isFemaleStudentGenero,
   resolveCertificateBodySegments,
   resolveCertificateFontCss,
+  resolveCertificateTextTransform,
+  resolveCustomTextBoxCase,
   resolveSimplePlaceholders,
   splitBodyAroundParticipantToken,
 } from '@/lib/certificateTypes';
@@ -2509,12 +2513,28 @@ export function CertificateSheet({
       defaultItalic: baseBodyItalic,
     }
   );
+  const frontTitleCase = resolveCertificateTextTransform(template.tituloCaixa, 'uppercase');
+  const bodyCase = resolveCertificateTextTransform(template.textoCorpoCaixa, 'none');
+  const participantCase = resolveCertificateTextTransform(template.participanteCaixa, 'none');
+  const dateCase = resolveCertificateTextTransform(template.dataCaixa, 'none');
+  const signatureCase = resolveCertificateTextTransform(template.assinaturaCaixa, 'none');
+  const backTitleCase = resolveCertificateTextTransform(template.versoTituloCaixa, 'uppercase');
+  const backTableCase = resolveCertificateTextTransform(template.versoTabelaCaixa, 'uppercase');
+
   const isInteractiveEditor = Boolean(onSelectObject);
   const backTitleResolved = template.versoTituloCurso?.trim()
-    ? resolveSimplePlaceholders(template.versoTituloCurso, {
-        ...replacements,
-        CURSO: rawCourseName.toLocaleUpperCase('pt-BR'),
-      }).toLocaleUpperCase('pt-BR')
+    ? applyCertificateTextCase(
+        resolveSimplePlaceholders(template.versoTituloCurso, {
+          ...replacements,
+          CURSO:
+            backTitleCase === 'uppercase'
+              ? rawCourseName.toLocaleUpperCase('pt-BR')
+              : backTitleCase === 'lowercase'
+                ? rawCourseName.toLocaleLowerCase('pt-BR')
+                : formattedBodyCourse,
+        }),
+        backTitleCase
+      )
     : '';
 
   const bodyFontCss = resolveCertificateFontCss(template.fonteCorpo || 'garamond');
@@ -2863,6 +2883,7 @@ export function CertificateSheet({
           : Math.max(2, box.camadaZIndex ?? 20);
       const hasBg = Boolean(box.corFundo && box.corFundo !== 'transparent');
       const hasBorder = Boolean(box.mostrarBorda);
+      const boxCase = resolveCustomTextBoxCase(box);
 
       const segments = hasText
         ? resolveCertificateBodySegments(box.texto, replacements, {
@@ -3056,7 +3077,7 @@ export function CertificateSheet({
             lineHeight: box.entrelinha ?? 1.35,
             color: box.cor || '#0f172a',
             textAlign: box.alinhamento || 'left',
-            textTransform: isEditingBox ? 'none' : box.maiusculo ? 'uppercase' : 'none',
+            textTransform: hasText || isEditingBox ? boxCase : 'none',
             whiteSpace: 'pre-wrap',
             wordBreak: 'break-word',
             backgroundColor: isEditingBox
@@ -3155,7 +3176,7 @@ export function CertificateSheet({
                   lineHeight: 'inherit',
                   color: 'inherit',
                   textAlign: box.alinhamento === 'justify' ? 'left' : box.alinhamento || 'left',
-                  textTransform: box.maiusculo ? 'uppercase' : 'none',
+                  textTransform: boxCase,
                 }}
               />
             </>
@@ -3168,7 +3189,7 @@ export function CertificateSheet({
                   fontStyle: seg.italic ? 'italic' : 'normal',
                 }}
               >
-                {seg.text}
+                {applyCertificateTextCase(seg.text, boxCase)}
               </span>
             ))
           ) : (
@@ -4237,7 +4258,7 @@ export function CertificateSheet({
                           : '"Segoe UI", system-ui, sans-serif',
                       textAlign: 'center',
                       whiteSpace: 'pre-wrap',
-                      textTransform: hasTitle || isEditingTitle ? 'uppercase' : 'none',
+                      textTransform: hasTitle || isEditingTitle ? frontTitleCase : 'none',
                       backgroundColor: isEditingTitle
                         ? 'rgba(255, 255, 255, 0.94)'
                         : !hasTitle && isInteractiveEditor
@@ -4310,12 +4331,12 @@ export function CertificateSheet({
                             lineHeight: 'inherit',
                             color: 'inherit',
                             textAlign: 'center',
-                            textTransform: 'uppercase',
+                            textTransform: frontTitleCase,
                           }}
                         />
                       </>
                     ) : hasTitle ? (
-                      template.titulo
+                      applyCertificateTextCase(template.titulo, frontTitleCase)
                     ) : isInteractiveEditor ? (
                       'Título do Certificado — clique para editar'
                     ) : (
@@ -4428,6 +4449,7 @@ export function CertificateSheet({
                           hasBodyText || isEditingTexto
                             ? template.alinhamentoTexto || 'left'
                             : 'center',
+                        textTransform: hasBodyText || isEditingTexto ? bodyCase : 'none',
                         whiteSpace: 'pre-wrap',
                         backgroundColor: isEditingTexto
                           ? 'rgba(255, 255, 255, 0.94)'
@@ -4552,6 +4574,7 @@ export function CertificateSheet({
                                 template.alinhamentoTexto === 'justify'
                                   ? 'left'
                                   : template.alinhamentoTexto || 'left',
+                              textTransform: bodyCase,
                             }}
                           />
                         </>
@@ -4576,7 +4599,7 @@ export function CertificateSheet({
                                           fontStyle: seg.italic ? 'italic' : 'normal',
                                         }}
                                       >
-                                        {seg.text}
+                                        {applyCertificateTextCase(seg.text, bodyCase)}
                                       </span>
                                     ))}
                                   </p>
@@ -4589,12 +4612,13 @@ export function CertificateSheet({
                                     fontStyle: participantItalic ? 'italic' : 'normal',
                                     lineHeight: 1.2,
                                     textAlign: 'center',
+                                    textTransform: participantCase,
                                     whiteSpace: 'pre-wrap',
                                     color: '#0f172a',
                                     margin: '4px 0 6px 0',
                                   }}
                                 >
-                                  {highlightedNameText}
+                                  {applyCertificateTextCase(highlightedNameText, participantCase)}
                                 </div>
                                 {afterSegments.length > 0 && (
                                   <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>
@@ -4606,7 +4630,7 @@ export function CertificateSheet({
                                           fontStyle: seg.italic ? 'italic' : 'normal',
                                         }}
                                       >
-                                        {seg.text}
+                                        {applyCertificateTextCase(seg.text, bodyCase)}
                                       </span>
                                     ))}
                                   </p>
@@ -4622,12 +4646,13 @@ export function CertificateSheet({
                                     fontStyle: participantItalic ? 'italic' : 'normal',
                                     lineHeight: 1.2,
                                     textAlign: 'center',
+                                    textTransform: participantCase,
                                     whiteSpace: 'pre-wrap',
                                     color: '#0f172a',
                                     margin: '2px 0 8px 0',
                                   }}
                                 >
-                                  {highlightedNameText}
+                                  {applyCertificateTextCase(highlightedNameText, participantCase)}
                                 </div>
                                 <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>
                                   {bodySegments.map((seg, i) => (
@@ -4638,7 +4663,7 @@ export function CertificateSheet({
                                         fontStyle: seg.italic ? 'italic' : 'normal',
                                       }}
                                     >
-                                      {seg.text}
+                                      {applyCertificateTextCase(seg.text, bodyCase)}
                                     </span>
                                   ))}
                                 </p>
@@ -4654,7 +4679,7 @@ export function CertificateSheet({
                                 fontStyle: seg.italic ? 'italic' : 'normal',
                               }}
                             >
-                              {seg.text}
+                              {applyCertificateTextCase(seg.text, bodyCase)}
                             </span>
                           ))
                         )
@@ -4729,6 +4754,7 @@ export function CertificateSheet({
                           fontStyle: (hasDateContent || isEditingData) && dateItalic ? 'italic' : 'normal',
                           color: hasDateContent || isEditingData ? '#0f172a' : '#64748b',
                           textAlign: dateAlign,
+                          textTransform: hasDateContent || isEditingData ? dateCase : 'none',
                           whiteSpace: 'pre-wrap',
                           border:
                             !hasDateContent && !isEditingData && isInteractiveEditor
@@ -4789,11 +4815,12 @@ export function CertificateSheet({
                                 fontStyle: 'inherit',
                                 color: 'inherit',
                                 textAlign: dateAlign,
+                                textTransform: dateCase,
                               }}
                             />
                           </>
                         ) : hasDateContent ? (
-                          dateDisplay
+                          applyCertificateTextCase(dateDisplay, dateCase)
                         ) : isInteractiveEditor ? (
                           'Local e Data de Emissão — clique para editar'
                         ) : (
@@ -4957,6 +4984,8 @@ export function CertificateSheet({
                       (hasPrimarySigContent || isEditingPrimarySig) && sigItalic
                         ? 'italic'
                         : 'normal',
+                    textTransform:
+                      hasPrimarySigContent || isEditingPrimarySig ? signatureCase : 'none',
                     color: '#0f172a',
                     lineHeight: 1.35,
                     ...primaryDrag.style,
@@ -5004,6 +5033,7 @@ export function CertificateSheet({
                             letterSpacing: '0.03em',
                             color: '#0f172a',
                             textAlign: 'center',
+                            textTransform: signatureCase,
                           }}
                         />
                         <input
@@ -5042,6 +5072,7 @@ export function CertificateSheet({
                             fontStyle: 'inherit',
                             color: '#0f172a',
                             textAlign: 'center',
+                            textTransform: signatureCase,
                           }}
                         />
                         <input
@@ -5076,6 +5107,7 @@ export function CertificateSheet({
                             fontStyle: 'inherit',
                             color: '#0f172a',
                             textAlign: 'center',
+                            textTransform: signatureCase,
                           }}
                         />
                       </div>
@@ -5107,7 +5139,7 @@ export function CertificateSheet({
                           whiteSpace: 'pre-wrap',
                         }}
                       >
-                        {template.assinaturaNome}
+                        {applyCertificateTextCase(template.assinaturaNome || '', signatureCase)}
                       </div>
                       {template.assinaturaPosto && (
                         <div
@@ -5133,7 +5165,7 @@ export function CertificateSheet({
                             whiteSpace: 'pre-wrap',
                           }}
                         >
-                          {template.assinaturaPosto}
+                          {applyCertificateTextCase(template.assinaturaPosto, signatureCase)}
                         </div>
                       )}
                       {template.assinaturaCargo && (
@@ -5160,7 +5192,7 @@ export function CertificateSheet({
                             whiteSpace: 'pre-wrap',
                           }}
                         >
-                          {template.assinaturaCargo}
+                          {applyCertificateTextCase(template.assinaturaCargo, signatureCase)}
                         </div>
                       )}
                     </>
@@ -5232,6 +5264,8 @@ export function CertificateSheet({
                       (hasSecondarySigContent || isEditingSecondarySig) && sigItalic
                         ? 'italic'
                         : 'normal',
+                    textTransform:
+                      hasSecondarySigContent || isEditingSecondarySig ? signatureCase : 'none',
                     color: '#0f172a',
                     lineHeight: 1.35,
                     ...secondaryDrag.style,
@@ -5282,6 +5316,7 @@ export function CertificateSheet({
                             letterSpacing: '0.03em',
                             color: '#0f172a',
                             textAlign: 'center',
+                            textTransform: signatureCase,
                           }}
                         />
                         <input
@@ -5323,6 +5358,7 @@ export function CertificateSheet({
                             fontStyle: 'inherit',
                             color: '#0f172a',
                             textAlign: 'center',
+                            textTransform: signatureCase,
                           }}
                         />
                         <input
@@ -5360,6 +5396,7 @@ export function CertificateSheet({
                             fontStyle: 'inherit',
                             color: '#0f172a',
                             textAlign: 'center',
+                            textTransform: signatureCase,
                           }}
                         />
                       </div>
@@ -5391,7 +5428,10 @@ export function CertificateSheet({
                           whiteSpace: 'pre-wrap',
                         }}
                       >
-                        {template.segundaAssinaturaNome || 'ASSINATURA'}
+                        {applyCertificateTextCase(
+                          template.segundaAssinaturaNome || 'ASSINATURA',
+                          signatureCase
+                        )}
                       </div>
                       {template.segundaAssinaturaPosto && (
                         <div
@@ -5417,7 +5457,7 @@ export function CertificateSheet({
                             whiteSpace: 'pre-wrap',
                           }}
                         >
-                          {template.segundaAssinaturaPosto}
+                          {applyCertificateTextCase(template.segundaAssinaturaPosto, signatureCase)}
                         </div>
                       )}
                       {template.segundaAssinaturaCargo && (
@@ -5444,7 +5484,7 @@ export function CertificateSheet({
                             whiteSpace: 'pre-wrap',
                           }}
                         >
-                          {template.segundaAssinaturaCargo}
+                          {applyCertificateTextCase(template.segundaAssinaturaCargo, signatureCase)}
                         </div>
                       )}
                     </>
@@ -6168,7 +6208,7 @@ export function CertificateSheet({
                             ? backTitleFontCss
                             : '"Segoe UI", system-ui, sans-serif',
                         letterSpacing: `${backTitleTrackingEm}em`,
-                        textTransform: hasBackTitle || isEditingVersoTitle ? 'uppercase' : 'none',
+                        textTransform: hasBackTitle || isEditingVersoTitle ? backTitleCase : 'none',
                         whiteSpace: 'pre-wrap',
                         lineHeight: 1.15,
                         backgroundColor: isEditingVersoTitle
@@ -6232,7 +6272,7 @@ export function CertificateSheet({
                               lineHeight: 'inherit',
                               color: 'inherit',
                               textAlign: 'center',
-                              textTransform: 'uppercase',
+                              textTransform: backTitleCase,
                             }}
                           />
                         </>
@@ -6602,12 +6642,13 @@ export function CertificateSheet({
                   onChangeVal: (v: string) => void,
                   opts?: {
                     align?: 'left' | 'center';
-                    uppercase?: boolean;
+                    textCase?: CertificateTextCase;
                     multiline?: boolean;
                     placeholder?: string;
                   }
                 ) => {
                   const align = opts?.align || 'left';
+                  const resolvedCase = resolveCertificateTextTransform(opts?.textCase, 'none');
                   if (opts?.multiline) {
                     return (
                       <textarea
@@ -6649,7 +6690,7 @@ export function CertificateSheet({
                           lineHeight: 'inherit',
                           color: 'inherit',
                           textAlign: align,
-                          textTransform: opts?.uppercase ? 'uppercase' : 'none',
+                          textTransform: resolvedCase,
                         }}
                       />
                     );
@@ -6685,7 +6726,7 @@ export function CertificateSheet({
                         fontStyle: 'inherit',
                         color: 'inherit',
                         textAlign: align,
-                        textTransform: opts?.uppercase ? 'uppercase' : 'none',
+                        textTransform: resolvedCase,
                       }}
                     />
                   );
@@ -6736,6 +6777,7 @@ export function CertificateSheet({
                         textAlign: 'left',
                         fontSize: `${headerFontPx}px`,
                         fontWeight: 500,
+                        textTransform: backTableCase,
                         padding: `${headerPadYTop}px 10px ${headerPadYBottom}px 4px`,
                         borderBottom: gridLine,
                         borderRight: gridLine,
@@ -6751,9 +6793,12 @@ export function CertificateSheet({
                                 ...prev,
                                 versoColunaDisciplina: val,
                               })),
-                            { align: 'left', placeholder: 'DISCIPLINAS' }
+                            { align: 'left', textCase: backTableCase, placeholder: 'DISCIPLINAS' }
                           )
-                        : template.versoColunaDisciplina || 'DISCIPLINAS'}
+                        : applyCertificateTextCase(
+                            template.versoColunaDisciplina || 'DISCIPLINAS',
+                            backTableCase
+                          )}
                     </th>
                     <th
                       onClick={colChCellProps.onClick}
@@ -6763,6 +6808,7 @@ export function CertificateSheet({
                         textAlign: 'center',
                         fontSize: `${headerFontPx}px`,
                         fontWeight: 500,
+                        textTransform: backTableCase,
                         padding: `${headerPadYTop}px 8px ${headerPadYBottom}px 8px`,
                         borderBottom: gridLine,
                         borderRight: gridLine,
@@ -6777,9 +6823,16 @@ export function CertificateSheet({
                                 ...prev,
                                 versoColunaCargaHoraria: val,
                               })),
-                            { align: 'center', placeholder: 'CARGA HORÁRIA' }
+                            {
+                              align: 'center',
+                              textCase: backTableCase,
+                              placeholder: 'CARGA HORÁRIA',
+                            }
                           )
-                        : template.versoColunaCargaHoraria || 'CARGA HORÁRIA'}
+                        : applyCertificateTextCase(
+                            template.versoColunaCargaHoraria || 'CARGA HORÁRIA',
+                            backTableCase
+                          )}
                     </th>
                     <th
                       onClick={colNotaCellProps.onClick}
@@ -6789,6 +6842,7 @@ export function CertificateSheet({
                         textAlign: 'center',
                         fontSize: `${headerFontPx}px`,
                         fontWeight: 500,
+                        textTransform: backTableCase,
                         padding: `${headerPadYTop}px 4px ${headerPadYBottom}px 8px`,
                         borderBottom: gridLine,
                         ...colNotaCellProps.style,
@@ -6802,9 +6856,9 @@ export function CertificateSheet({
                                 ...prev,
                                 versoColunaNota: val,
                               })),
-                            { align: 'center', placeholder: 'NOTA' }
+                            { align: 'center', textCase: backTableCase, placeholder: 'NOTA' }
                           )
-                        : template.versoColunaNota || 'NOTA'}
+                        : applyCertificateTextCase(template.versoColunaNota || 'NOTA', backTableCase)}
                     </th>
                   </tr>
                 </thead>
@@ -6849,7 +6903,7 @@ export function CertificateSheet({
                               borderBottom: gridLine,
                               borderRight: gridLine,
                               verticalAlign: 'middle',
-                              textTransform: 'uppercase',
+                              textTransform: backTableCase,
                               whiteSpace: 'pre-wrap',
                               ...nomeCellProps.style,
                             }}
@@ -6860,12 +6914,12 @@ export function CertificateSheet({
                                   (val) => updateDisciplineCell(idx, 'nome', val),
                                   {
                                     align: 'left',
-                                    uppercase: true,
+                                    textCase: backTableCase,
                                     multiline: true,
                                     placeholder: 'Nome da disciplina / módulo',
                                   }
                                 )
-                              : disc.nome}
+                              : applyCertificateTextCase(disc.nome || '', backTableCase)}
                           </td>
                           <td
                             onClick={chCellProps.onClick}
@@ -6930,7 +6984,7 @@ export function CertificateSheet({
                         borderBottom: gridLine,
                         borderRight: gridLine,
                         verticalAlign: 'middle',
-                        textTransform: 'uppercase',
+                        textTransform: backTableCase,
                         ...labelChTotalCellProps.style,
                       }}
                     >
@@ -6944,11 +6998,14 @@ export function CertificateSheet({
                               })),
                             {
                               align: 'left',
-                              uppercase: true,
+                              textCase: backTableCase,
                               placeholder: 'CARGA HORÁRIA TOTAL',
                             }
                           )
-                        : template.versoLabelCargaTotal || 'CARGA HORÁRIA TOTAL'}
+                        : applyCertificateTextCase(
+                            template.versoLabelCargaTotal || 'CARGA HORÁRIA TOTAL',
+                            backTableCase
+                          )}
                     </td>
                     <td
                       onClick={totalHorasCellProps.onClick}
@@ -6998,7 +7055,7 @@ export function CertificateSheet({
                         fontWeight: 500,
                         borderRight: gridLine,
                         verticalAlign: 'middle',
-                        textTransform: 'uppercase',
+                        textTransform: backTableCase,
                         ...labelMediaCellProps.style,
                       }}
                     >
@@ -7010,9 +7067,12 @@ export function CertificateSheet({
                                 ...prev,
                                 versoLabelMediaFinal: val,
                               })),
-                            { align: 'left', uppercase: true, placeholder: 'MÉDIA FINAL' }
+                            { align: 'left', textCase: backTableCase, placeholder: 'MÉDIA FINAL' }
                           )
-                        : template.versoLabelMediaFinal || 'MÉDIA FINAL'}
+                        : applyCertificateTextCase(
+                            template.versoLabelMediaFinal || 'MÉDIA FINAL',
+                            backTableCase
+                          )}
                     </td>
                     <td
                       colSpan={2}

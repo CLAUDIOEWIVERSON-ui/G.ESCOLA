@@ -3912,10 +3912,6 @@ function BoletimContent() {
                                         </p>
                                       </div>
                                     </div>
-                                    <div className="text-right flex flex-col justify-center">
-                                      <span className="text-[7px] font-black text-slate-400 uppercase tracking-widest leading-none">CÓDIGO DE AUTENTICIDADE</span>
-                                      <span className="font-mono text-[9px] font-extrabold text-slate-850 mt-1 leading-none tracking-wider">#{reportData.student.id.slice(0, 8).toUpperCase()}</span>
-                                    </div>
                                   </div>
 
                                   {/* Student Information Details Panel */}
@@ -4324,21 +4320,6 @@ function BoletimContent() {
                                     </p>
                                   </div>
 
-                                  {/* Stamp & Issue Date Footer */}
-                                  <div className="flex items-center justify-between text-[7px] tracking-wider text-slate-400 font-bold uppercase border-t border-slate-250 pt-2.5 mt-1">
-                                    <div className="flex items-center font-mono">
-                                      <span>CERT-{reportData.student.id.slice(0, 12).toUpperCase()}</span>
-                                    </div>
-                                    <span>
-                                      {language === 'pt' ? 'DOCUMENTO EMITIDO EM: ' : 'ISSUED ON: '}
-                                      {new Date().toLocaleDateString(language === 'pt' ? 'pt-BR' : 'en-US', {
-                                        day: '2-digit',
-                                        month: 'short',
-                                        year: 'numeric'
-                                      }).toUpperCase()}
-                                    </span>
-                                  </div>
-
                                   {/* Military Signature Panel */}
                                   <div className="flex flex-col items-end justify-end pt-3 mt-4 mb-2">
                                     <div className="flex flex-col items-center text-center min-w-[320px] max-w-[480px]">
@@ -4694,12 +4675,6 @@ function BoletimContent() {
                                          {reportT[language as "pt" | "en"].headerSubtitle}
                                        </p>
                                      </div>
-                                   </div>
-                                   <div className="text-right flex flex-col justify-center">
-                                     <span className="text-[7px] font-black text-slate-400 uppercase tracking-widest leading-none">BOLETIM COLETIVO</span>
-                                     <span className="font-mono text-[9px] font-extrabold text-slate-850 mt-1 leading-none tracking-wider">
-                                       #{selectedTurma.slice(0, 8).toUpperCase()}
-                                     </span>
                                    </div>
                                  </div>
 

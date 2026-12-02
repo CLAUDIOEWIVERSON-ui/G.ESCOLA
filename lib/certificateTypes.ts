@@ -62,6 +62,8 @@ export type CertificateSelectableObject =
   | `imagemExtra:${string}`
   | 'modeloGeral';
 
+export type CertificateTextCase = 'none' | 'uppercase' | 'lowercase';
+
 export interface CertificateCustomTextBox {
   id: string;
   lado: 'front' | 'back';
@@ -79,6 +81,7 @@ export interface CertificateCustomTextBox {
   negrito?: boolean;
   italico?: boolean;
   maiusculo?: boolean;
+  caixaTexto?: CertificateTextCase;
   alinhamento?: 'left' | 'center' | 'right' | 'justify';
   camadaZIndex?: number;
 }
@@ -268,6 +271,13 @@ export interface CertificateTemplateConfig {
   assinaturaItalico?: boolean;
   assinaturaNegrito?: boolean;
   versoItalico?: boolean;
+  tituloCaixa?: CertificateTextCase;
+  textoCorpoCaixa?: CertificateTextCase;
+  participanteCaixa?: CertificateTextCase;
+  dataCaixa?: CertificateTextCase;
+  assinaturaCaixa?: CertificateTextCase;
+  versoTituloCaixa?: CertificateTextCase;
+  versoTabelaCaixa?: CertificateTextCase;
   tamanhoFonteCorpo: number;
   alinhamentoTexto: 'left' | 'justify' | 'center';
 
@@ -1578,4 +1588,36 @@ export function formatCourseTitleCasePT(raw?: string | null): string {
 
 export const formatNameTitleCasePT = formatCourseTitleCasePT;
 
+export function resolveCertificateTextTransform(
+  textCase?: CertificateTextCase,
+  fallback: CertificateTextCase = 'none'
+): CertificateTextCase {
+  if (textCase === 'uppercase' || textCase === 'lowercase' || textCase === 'none') {
+    return textCase;
+  }
+  return fallback;
+}
 
+export function applyCertificateTextCase(
+  text: string,
+  textCase?: CertificateTextCase,
+  fallback: CertificateTextCase = 'none'
+): string {
+  const mode = resolveCertificateTextTransform(textCase, fallback);
+  if (mode === 'uppercase') return text.toLocaleUpperCase('pt-BR');
+  if (mode === 'lowercase') return text.toLocaleLowerCase('pt-BR');
+  return text;
+}
+
+export function resolveCustomTextBoxCase(
+  box: Pick<CertificateCustomTextBox, 'caixaTexto' | 'maiusculo'>
+): CertificateTextCase {
+  if (
+    box.caixaTexto === 'none' ||
+    box.caixaTexto === 'uppercase' ||
+    box.caixaTexto === 'lowercase'
+  ) {
+    return box.caixaTexto;
+  }
+  return box.maiusculo ? 'uppercase' : 'none';
+}

@@ -40,9 +40,12 @@ import {
   CertificateLayerKey,
   CertificateSelectableObject,
   CertificateTemplateConfig,
+  CertificateTextCase,
   getCertificateElementZIndex,
   getCertificateSheetDimensions,
   pxToPtNumber,
+  resolveCertificateTextTransform,
+  resolveCustomTextBoxCase,
   updateCertificateLayerOrder,
 } from '@/lib/certificateTypes';
 import {
@@ -1133,6 +1136,49 @@ export function CertificateClickMenu({
     );
   };
 
+  const renderTextCaseSelector = (
+    value: CertificateTextCase,
+    onChange: (next: CertificateTextCase) => void,
+    label = 'Maiúsculo / Minúsculo'
+  ) => (
+    <div className="flex items-center justify-between gap-2">
+      <span className="text-[10px] font-bold text-slate-600">{label}</span>
+      <div className="inline-flex rounded-lg border border-slate-200 bg-white overflow-hidden">
+        {(
+          [
+            { id: 'none', short: 'Aa', desc: 'Normal' },
+            { id: 'uppercase', short: 'AA', desc: 'Maiúsculo' },
+            { id: 'lowercase', short: 'aa', desc: 'Minúsculo' },
+          ] as const
+        ).map((opt) => {
+          const isActive = value === opt.id;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => onChange(opt.id)}
+              title={
+                opt.id === 'none'
+                  ? 'Normal (como digitado)'
+                  : opt.id === 'uppercase'
+                    ? 'Tudo em MAIÚSCULO'
+                    : 'Tudo em minúsculo'
+              }
+              className={cn(
+                'px-2 py-1 text-[10px] font-bold cursor-pointer transition-colors border-r last:border-r-0 border-slate-200',
+                isActive
+                  ? 'bg-blue-900 text-white'
+                  : 'bg-white text-slate-700 hover:bg-slate-100'
+              )}
+            >
+              {opt.desc}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+
   const renderPropertiesBody = () => {
     // 0. Custom Extra Image Box
     if (activeCustomImage) {
@@ -1570,20 +1616,37 @@ export function CertificateClickMenu({
               >
                 I
               </button>
-              <button
-                type="button"
-                onClick={() =>
-                  updateCustomBox(activeCustomBox.id, (b) => ({ ...b, maiusculo: !b.maiusculo }))
-                }
-                className={cn(
-                  'px-2 py-1 rounded border text-[10px] font-bold cursor-pointer',
-                  activeCustomBox.maiusculo
-                    ? 'bg-blue-900 text-white border-blue-950'
-                    : 'bg-white text-slate-700 border-slate-200'
-                )}
-              >
-                AA
-              </button>
+              {(
+                [
+                  { id: 'none', label: 'Aa', title: 'Normal (como digitado)' },
+                  { id: 'uppercase', label: 'AA', title: 'Maiúsculo' },
+                  { id: 'lowercase', label: 'aa', title: 'Minúsculo' },
+                ] as const
+              ).map((opt) => {
+                const active = resolveCustomTextBoxCase(activeCustomBox) === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() =>
+                      updateCustomBox(activeCustomBox.id, (b) => ({
+                        ...b,
+                        caixaTexto: opt.id,
+                        maiusculo: opt.id === 'uppercase',
+                      }))
+                    }
+                    title={opt.title}
+                    className={cn(
+                      'px-1.5 py-1 rounded border text-[10px] font-bold cursor-pointer',
+                      active
+                        ? 'bg-blue-900 text-white border-blue-950'
+                        : 'bg-white text-slate-700 border-slate-200'
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
             </div>
             <div className="flex items-center gap-1">
               {(
@@ -1733,6 +1796,9 @@ export function CertificateClickMenu({
               rows={3}
               value={template.titulo}
               onChange={(e) => setTemplate((prev) => ({ ...prev, titulo: e.target.value }))}
+              style={{
+                textTransform: resolveCertificateTextTransform(template.tituloCaixa, 'uppercase'),
+              }}
               className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm font-bold text-slate-900 leading-snug"
             />
           </div>
@@ -1794,6 +1860,12 @@ export function CertificateClickMenu({
               </button>
             </div>
           </div>
+
+          {renderTextCaseSelector(
+            resolveCertificateTextTransform(template.tituloCaixa, 'uppercase'),
+            (next) => setTemplate((prev) => ({ ...prev, tituloCaixa: next })),
+            'Caixa da Fonte'
+          )}
 
           {renderFontSizeStepper(
             'Tamanho do Título',
@@ -2098,6 +2170,19 @@ export function CertificateClickMenu({
             </div>
           </div>
 
+          {renderTextCaseSelector(
+            resolveCertificateTextTransform(template.textoCorpoCaixa, 'none'),
+            (next) => setTemplate((prev) => ({ ...prev, textoCorpoCaixa: next })),
+            'Caixa da Fonte'
+          )}
+
+          {template.destacarNomeParticipante &&
+            renderTextCaseSelector(
+              resolveCertificateTextTransform(template.participanteCaixa, 'none'),
+              (next) => setTemplate((prev) => ({ ...prev, participanteCaixa: next })),
+              'Caixa do Nome'
+            )}
+
           {renderFontSizeStepper(
             'Tamanho do Texto',
             template.tamanhoFonteCorpo || 19,
@@ -2277,6 +2362,12 @@ export function CertificateClickMenu({
             </div>
           </div>
 
+          {renderTextCaseSelector(
+            resolveCertificateTextTransform(template.dataCaixa, 'none'),
+            (next) => setTemplate((prev) => ({ ...prev, dataCaixa: next })),
+            'Caixa da Fonte'
+          )}
+
           {renderFontSizeStepper(
             'Tamanho da Data',
             template.tamanhoFonteData ?? Math.max(12, (template.tamanhoFonteCorpo || 19) - 2),
@@ -2441,6 +2532,12 @@ export function CertificateClickMenu({
             </div>
           </div>
 
+          {renderTextCaseSelector(
+            resolveCertificateTextTransform(template.assinaturaCaixa, 'none'),
+            (next) => setTemplate((prev) => ({ ...prev, assinaturaCaixa: next })),
+            'Caixa da Fonte'
+          )}
+
           {renderFontSizeStepper(
             'Tamanho Nome/Posto',
             template.tamanhoFonteAssinaturaNome ?? 13.5,
@@ -2525,6 +2622,12 @@ export function CertificateClickMenu({
               onChange={(e) =>
                 setTemplate((prev) => ({ ...prev, versoTituloCurso: e.target.value }))
               }
+              style={{
+                textTransform: resolveCertificateTextTransform(
+                  template.versoTituloCaixa,
+                  'uppercase'
+                ),
+              }}
               className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm font-bold leading-snug"
             />
           </div>
@@ -2586,6 +2689,12 @@ export function CertificateClickMenu({
               </button>
             </div>
           </div>
+
+          {renderTextCaseSelector(
+            resolveCertificateTextTransform(template.versoTituloCaixa, 'uppercase'),
+            (next) => setTemplate((prev) => ({ ...prev, versoTituloCaixa: next })),
+            'Caixa da Fonte'
+          )}
 
           {renderFontSizeStepper(
             'Tamanho do Título',
@@ -2758,6 +2867,12 @@ export function CertificateClickMenu({
               </select>
             </div>
           </div>
+
+          {renderTextCaseSelector(
+            resolveCertificateTextTransform(template.versoTabelaCaixa, 'uppercase'),
+            (next) => setTemplate((prev) => ({ ...prev, versoTabelaCaixa: next })),
+            'Caixa dos Textos da Tabela'
+          )}
 
           {renderFontSizeStepper(
             'Tamanho Cabeçalho',
