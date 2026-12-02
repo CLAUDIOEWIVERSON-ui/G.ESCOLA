@@ -97,6 +97,7 @@ const MOBILE_NAV_COLORS: Record<string, string> = {
   '/bloco-de-notas': 'neon-tone-amber',
   '/frequencia': 'neon-tone-violet',
   '/calendario': 'neon-tone-pink',
+  '/pensamento-do-dia': 'neon-tone-orange',
   '/configuracoes': 'neon-tone-orange',
   '/manual': 'neon-tone-sky',
 };
@@ -418,10 +419,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }
 
   const rawNavItems = isStudentUser ? [
+    { name: language === 'pt' ? 'Carteira Digital' : 'Digital Student ID', icon: LayoutDashboard, path: '/dashboard' },
     { name: language === 'pt' ? 'Boletim Individual' : 'Individual Report', icon: FileText, path: '/boletim' },
-    { name: language === 'pt' ? 'Questionário de Final de Curso' : 'End-of-Course Survey', icon: FileCheck, path: '/avaliacao' },
     { name: language === 'pt' ? 'Detalhe Semanal de Aulas' : 'Weekly Class Details', icon: Calendar, path: '/horario' },
+    { name: language === 'pt' ? 'Calendário de Eventos' : 'Events Calendar', icon: CalendarDays, path: '/calendario' },
+    { name: language === 'pt' ? 'Questionário de Final de Curso' : 'End-of-Course Survey', icon: FileCheck, path: '/avaliacao' },
     { name: language === 'pt' ? 'Bloco de Notas' : 'Notepad', icon: StickyNote, path: '/bloco-de-notas' },
+    { name: (t.nav as any).pensamento || (language === 'pt' ? 'Pensamento do Dia' : 'Thought of the Day'), icon: Quote, path: '/pensamento-do-dia' },
   ] : isAcompanhanteUser ? [
     { name: language === 'pt' ? 'Painel da Turma' : 'Class Hub', icon: LayoutDashboard, path: '/dashboard' },
     { name: t.nav.attendance, icon: CalendarDays, path: '/frequencia' },
@@ -489,12 +493,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             : '';
 
   // Definir navegação dinâmica (Voltar/Próximo) baseada na ordem dos módulos
-  const transitionItems = isStudentUser
-    ? [
-        { name: language === 'pt' ? 'Carteira Digital do Aluno' : 'Digital Student ID Card', path: '/dashboard' },
-        ...navItems,
-      ]
-    : navItems;
+  const transitionItems = navItems;
 
   const currentPath = pathname || '';
   const currentNavIndex = transitionItems.findIndex(item => item.path === currentPath);
@@ -1144,15 +1143,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       {/* Bottom Nav: Barra Inferior limpa para dispositivos móveis */}
       <nav 
         className={cn(
-          "mobile-bottom-nav-bar fixed bottom-0 z-50 h-[72px] print:hidden overflow-x-hidden border-t px-1 py-1.5 flex items-center justify-between gap-0.5 transition-all duration-300 bg-white text-slate-900 border-slate-300 shadow-[0_-4px_20px_rgba(0,0,0,0.08)]",
+          "mobile-bottom-nav-bar fixed bottom-0 z-50 h-[72px] print:hidden border-t px-1 py-1.5 flex items-center justify-between gap-0.5 transition-all duration-300 bg-white text-slate-900 border-slate-300 shadow-[0_-4px_20px_rgba(0,0,0,0.08)]",
           isStudentUser 
-            ? cn("text-black", sidebarOpen ? "left-0 lg:left-64 right-0" : "left-0 lg:left-20 right-0") 
-            : "lg:hidden left-0 right-0"
+            ? cn("overflow-x-auto overflow-y-hidden text-black", sidebarOpen ? "left-0 lg:left-64 right-0" : "left-0 lg:left-20 right-0") 
+            : "overflow-x-hidden lg:hidden left-0 right-0"
         )}
       >
         {navItems.filter(item => {
           if (isStudentUser) {
-            return ['/boletim', '/avaliacao', '/horario', '/bloco-de-notas'].includes(item.path);
+            return ['/dashboard', '/boletim', '/horario', '/calendario', '/avaliacao', '/bloco-de-notas', '/pensamento-do-dia'].includes(item.path);
           }
           if (isAcompanhanteUser) {
             return ['/dashboard', '/frequencia', '/horario', '/calendario'].includes(item.path);
@@ -1177,18 +1176,23 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     ? (language === 'pt' ? 'AULAS' : 'SCHEDULE')
                     : item.path === '/bloco-de-notas'
                       ? (language === 'pt' ? 'NOTAS' : 'NOTES')
-                      : item.path === '/configuracoes'
-                        ? (language === 'pt' ? 'CONTA' : 'ACCOUNT')
-                        : item.path === '/manual'
-                          ? (language === 'pt' ? 'MANUAL' : 'MANUAL')
-                          : item.name.split(' ')[0];
+                      : item.path === '/pensamento-do-dia'
+                        ? (language === 'pt' ? 'REFLEXÃO' : 'THOUGHT')
+                        : item.path === '/configuracoes'
+                          ? (language === 'pt' ? 'CONTA' : 'ACCOUNT')
+                          : item.path === '/manual'
+                            ? (language === 'pt' ? 'MANUAL' : 'MANUAL')
+                            : item.name.split(' ')[0];
           
           return (
             <Link 
               key={`mobile-nav-${item.path}-${idx}`} 
               href={item.path}
               title={item.name}
-              className="flex flex-col items-center justify-center gap-1 p-0.5 rounded-xl transition-all min-w-0 min-h-[48px] flex-1 relative group focus-visible:outline-none"
+              className={cn(
+                "flex flex-col items-center justify-center gap-1 p-0.5 rounded-xl transition-all min-h-[48px] flex-1 relative group focus-visible:outline-none",
+                isStudentUser ? "min-w-[44px] sm:min-w-0" : "min-w-0"
+              )}
             >
               <div className={cn(
                 "mobile-bottom-nav-icon w-8 h-8 sm:w-10 sm:h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors mobile-only-neon-3d",
@@ -1240,7 +1244,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <button
             onClick={handleLogout}
             title={language === 'pt' ? 'Sair do Sistema' : 'Sign Out'}
-            className="flex flex-col items-center justify-center gap-1 p-0.5 rounded-xl transition-all min-w-0 min-h-[48px] flex-1 relative group cursor-pointer text-black focus-visible:outline-none"
+            className="flex flex-col items-center justify-center gap-1 p-0.5 rounded-xl transition-all min-w-[44px] sm:min-w-0 min-h-[48px] flex-1 relative group cursor-pointer text-black focus-visible:outline-none"
           >
             <div className="mobile-bottom-nav-icon w-8 h-8 sm:w-10 sm:h-9 rounded-xl flex items-center justify-center shrink-0 bg-white text-black border border-slate-300 mobile-only-neon-3d neon-tone-rose">
               <span aria-hidden="true" className="glossy-3d-sheen" />
@@ -1256,7 +1260,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           onClick={() => setSidebarOpen(prev => !prev)}
           aria-label={t.common.menu || 'Menu'}
           aria-expanded={sidebarOpen}
-          className="flex flex-col items-center justify-center gap-1 p-0.5 rounded-xl transition-all min-w-0 min-h-[48px] flex-1 relative group cursor-pointer focus-visible:outline-none"
+          className={cn(
+            "flex flex-col items-center justify-center gap-1 p-0.5 rounded-xl transition-all min-h-[48px] flex-1 relative group cursor-pointer focus-visible:outline-none",
+            isStudentUser ? "min-w-[44px] sm:min-w-0" : "min-w-0"
+          )}
         >
           <div className={cn(
             "mobile-bottom-nav-icon w-8 h-8 sm:w-10 sm:h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors mobile-only-neon-3d",
