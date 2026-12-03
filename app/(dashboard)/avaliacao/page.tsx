@@ -1224,8 +1224,8 @@ function AvaliacaoAlunoForm() {
 
           {/* TABLE SCHEMA FOR PRINTING QUESTIONS */}
           {/* Section 1: Curso */}
-          <div className="space-y-2">
-            <h3 className="font-bold text-xs uppercase bg-slate-105 p-2 border border-slate-300 rounded font-sans">2. Avaliação Geral do Curso</h3>
+          <div className="space-y-2 break-inside-avoid print-avoid-break">
+            <h3 className="font-bold text-xs uppercase bg-slate-105 p-2 border border-slate-300 rounded font-sans print-section-header print-avoid-break-after">2. Avaliação Geral do Curso</h3>
             <table className="w-full text-xs border-collapse border border-slate-300 font-sans">
               <thead>
                 <tr className="bg-slate-50">
@@ -1249,8 +1249,8 @@ function AvaliacaoAlunoForm() {
           </div>
 
           {/* Section 2: Instrutor */}
-          <div className="space-y-2">
-            <h3 className="font-bold text-xs uppercase bg-slate-105 p-2 border border-slate-300 rounded font-sans mt-4">3. Condução e Atuação do Instrutor</h3>
+          <div className="space-y-2 break-inside-avoid print-avoid-break">
+            <h3 className="font-bold text-xs uppercase bg-slate-105 p-2 border border-slate-300 rounded font-sans mt-4 print-section-header print-avoid-break-after">3. Condução e Atuação do Instrutor</h3>
             <table className="w-full text-xs border-collapse border border-slate-300 font-sans">
               <thead>
                 <tr className="bg-slate-50">
@@ -1273,11 +1273,9 @@ function AvaliacaoAlunoForm() {
             </table>
           </div>
 
-          <div className="print:page-break-before pt-6"></div>
-
           {/* Section 3: Autoavaliação */}
-          <div className="space-y-2">
-            <h3 className="font-bold text-xs uppercase bg-slate-105 p-2 border border-slate-300 rounded font-sans">4. Dedicação e Autoavaliação do Aluno</h3>
+          <div className="space-y-2 pt-4 break-inside-avoid print-avoid-break">
+            <h3 className="font-bold text-xs uppercase bg-slate-105 p-2 border border-slate-300 rounded font-sans print-section-header print-avoid-break-after">4. Dedicação e Autoavaliação do Aluno</h3>
             <table className="w-full text-xs border-collapse border border-slate-300 font-sans">
               <thead>
                 <tr className="bg-slate-50">
@@ -1301,8 +1299,8 @@ function AvaliacaoAlunoForm() {
           </div>
 
           {/* Section 4: Infraestrutura */}
-          <div className="space-y-2">
-            <h3 className="font-bold text-xs uppercase bg-slate-105 p-2 border border-slate-300 rounded font-sans mt-4">5. Infraestrutura, Equipamentos e Ambiente</h3>
+          <div className="space-y-2 break-inside-avoid print-avoid-break">
+            <h3 className="font-bold text-xs uppercase bg-slate-105 p-2 border border-slate-300 rounded font-sans mt-4 print-section-header print-avoid-break-after">5. Infraestrutura, Equipamentos e Ambiente</h3>
             <table className="w-full text-xs border-collapse border border-slate-300 font-sans">
               <thead>
                 <tr className="bg-slate-50">
@@ -1326,8 +1324,8 @@ function AvaliacaoAlunoForm() {
           </div>
 
           {/* Section 5: Comments and Remarks (Ruled boxes) */}
-          <div className="space-y-4 print:page-break-before pt-6">
-            <h3 className="font-bold text-xs uppercase bg-slate-105 p-2 border border-slate-300 rounded font-sans flex items-center gap-1.5">
+          <div className="space-y-4 pt-4 break-inside-avoid print-avoid-break">
+            <h3 className="font-bold text-xs uppercase bg-slate-105 p-2 border border-slate-300 rounded font-sans flex items-center gap-1.5 print-section-header print-avoid-break-after">
               <MessageSquare size={13} className="text-slate-705" />
               6. Comentários, Críticas e Elogios
             </h3>

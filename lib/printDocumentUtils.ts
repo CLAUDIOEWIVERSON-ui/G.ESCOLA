@@ -142,6 +142,184 @@ export async function savePDFWithDialog(
   }
 }
 
+interface CloneTableMetric {
+  top: number;
+  bottom: number;
+  headerBottom: number;
+  firstBodyRowBottom: number;
+}
+
+interface CloneHeaderMetric {
+  top: number;
+  bottom: number;
+  minKeepWithBottom: number;
+}
+
+interface CloneLayoutMetrics {
+  containerHeight: number;
+  rowBreaks: number[];
+  tables: CloneTableMetric[];
+  headerBlocks: CloneHeaderMetric[];
+  avoidBreakBlocks: { top: number; bottom: number }[];
+  forcedBreaks: number[];
+}
+
+function isVisibleInClone(el: HTMLElement, win: Window): boolean {
+  const style = win.getComputedStyle(el);
+  if (style.display === 'none' || style.visibility === 'hidden') return false;
+  const r = el.getBoundingClientRect();
+  return r.width > 0 && r.height > 0;
+}
+
+function collectLayoutMetrics(root: HTMLElement, doc: Document): CloneLayoutMetrics {
+  const win = doc.defaultView || window;
+  const containerRect = root.getBoundingClientRect();
+  const containerHeight = containerRect.height || root.offsetHeight || root.scrollHeight || 1;
+
+  const rowBreaks: number[] = [];
+  const rows = Array.from(root.querySelectorAll<HTMLTableRowElement>('tr'));
+  for (const tr of rows) {
+    if (!isVisibleInClone(tr, win)) continue;
+    const r = tr.getBoundingClientRect();
+    const bottomPx = r.bottom - containerRect.top;
+    if (bottomPx > 0) rowBreaks.push(bottomPx);
+  }
+  rowBreaks.sort((a, b) => a - b);
+
+  const tables: CloneTableMetric[] = [];
+  const tableEls = Array.from(root.querySelectorAll<HTMLTableElement>('table'));
+  for (const tbl of tableEls) {
+    if (!isVisibleInClone(tbl, win)) continue;
+    const r = tbl.getBoundingClientRect();
+    const top = r.top - containerRect.top;
+    const bottom = r.bottom - containerRect.top;
+    const thead = tbl.querySelector('thead');
+    const firstRow = tbl.querySelector('tr');
+    const firstBodyRow = tbl.querySelector('tbody tr') || tbl.querySelectorAll('tr')[1] || firstRow;
+    const headerBottom = thead
+      ? thead.getBoundingClientRect().bottom - containerRect.top
+      : firstRow
+        ? firstRow.getBoundingClientRect().bottom - containerRect.top
+        : top;
+    const firstBodyRowBottom = firstBodyRow
+      ? firstBodyRow.getBoundingClientRect().bottom - containerRect.top
+      : headerBottom;
+    tables.push({ top, bottom, headerBottom, firstBodyRowBottom });
+  }
+  tables.sort((a, b) => a.top - b.top);
+
+  const headerBlocks: CloneHeaderMetric[] = [];
+  const headers = Array.from(
+    root.querySelectorAll<HTMLElement>('.print-section-header, .print-avoid-break-after, thead')
+  );
+  for (const h of headers) {
+    if (!isVisibleInClone(h, win)) continue;
+    const r = h.getBoundingClientRect();
+    const top = r.top - containerRect.top;
+    const bottom = r.bottom - containerRect.top;
+    let minKeepWithBottom = bottom + 140;
+
+    if (h.tagName.toLowerCase() === 'thead') {
+      const parentTable = h.closest('table');
+      const firstBodyRow = parentTable?.querySelector('tbody tr');
+      if (firstBodyRow && isVisibleInClone(firstBodyRow as HTMLElement, win)) {
+        minKeepWithBottom = Math.max(
+          bottom + 40,
+          firstBodyRow.getBoundingClientRect().bottom - containerRect.top
+        );
+      }
+    } else {
+      // Find the next visible sibling block or first item inside it so header never orphans
+      let sibling = h.nextElementSibling as HTMLElement | null;
+      while (sibling && !isVisibleInClone(sibling, win)) {
+        sibling = sibling.nextElementSibling as HTMLElement | null;
+      }
+      if (sibling) {
+        const firstChildItem =
+          sibling.querySelector<HTMLElement>(
+            'tr, .relatorio-card, .relatorio-questao-item, .relatorio-comentario-item, .print-avoid-break, .break-inside-avoid'
+          ) || sibling;
+        if (isVisibleInClone(firstChildItem, win)) {
+          const itemRect = firstChildItem.getBoundingClientRect();
+          const itemBottom = itemRect.bottom - containerRect.top;
+          if (itemRect.height <= 680) {
+            minKeepWithBottom = Math.max(bottom + 40, itemBottom);
+          } else {
+            minKeepWithBottom = Math.max(bottom + 40, itemRect.top - containerRect.top + 180);
+          }
+        }
+      }
+    }
+
+    headerBlocks.push({ top, bottom, minKeepWithBottom });
+  }
+  headerBlocks.sort((a, b) => a.top - b.top);
+
+  const avoidBreakBlocks: { top: number; bottom: number }[] = [];
+  const avoids = Array.from(
+    root.querySelectorAll<HTMLElement>(
+      '.print-avoid-break, .break-inside-avoid, .avoid-break, .print-avoid-page-break, [data-avoid-break="true"], .print-summary-box, .print-signature, .print-turma-unit, .relatorio-card, .relatorio-questao-item, .relatorio-comentario-item'
+    )
+  );
+  for (const b of avoids) {
+    if (!isVisibleInClone(b, win)) continue;
+    const r = b.getBoundingClientRect();
+    avoidBreakBlocks.push({
+      top: r.top - containerRect.top,
+      bottom: r.bottom - containerRect.top,
+    });
+  }
+  avoidBreakBlocks.sort((a, b) => a.top - b.top);
+
+  const forcedBreaks: number[] = [];
+  const pageBreakElements = Array.from(
+    root.querySelectorAll<HTMLElement>(
+      '.print-page-break, .page-break-before, .break-before-page, [data-page-break="true"], .print\\:page-break-before, .print\\:break-before-page'
+    )
+  );
+  for (const pbe of pageBreakElements) {
+    const style = win.getComputedStyle(pbe);
+    if (style.display === 'none' || style.visibility === 'hidden') continue;
+    const r = pbe.getBoundingClientRect();
+    const topY = r.top - containerRect.top;
+    if (topY > 20 && topY < containerHeight - 20) {
+      forcedBreaks.push(topY);
+    }
+  }
+  forcedBreaks.sort((a, b) => a - b);
+
+  return {
+    containerHeight,
+    rowBreaks,
+    tables,
+    headerBlocks,
+    avoidBreakBlocks,
+    forcedBreaks,
+  };
+}
+
+function sliceHasVisibleInk(ctx: CanvasRenderingContext2D, width: number, height: number): boolean {
+  if (width <= 0 || height <= 0) return false;
+  try {
+    const imgData = ctx.getImageData(0, 0, width, height).data;
+    const strideY = Math.max(1, Math.floor(height / 80));
+    const strideX = Math.max(1, Math.floor(width / 80));
+    for (let y = 0; y < height; y += strideY) {
+      const rowOffset = y * width * 4;
+      for (let x = 0; x < width; x += strideX) {
+        const idx = rowOffset + x * 4;
+        const a = imgData[idx + 3];
+        if (a > 10 && (imgData[idx] < 247 || imgData[idx + 1] < 247 || imgData[idx + 2] < 247)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  } catch {
+    return height > 24;
+  }
+}
+
 /**
  * Downloads a DOM element as a crisp, single-page or multi-page A4 PDF.
  */
@@ -211,6 +389,8 @@ export async function downloadElementAsPDF(
       console.warn('Pré-processamento de imagens:', inlineErr);
     }
 
+    let cloneMetrics: CloneLayoutMetrics | null = null;
+
     // Create a temporary clone with forced white background and clean dimensions
     const canvas = await html2canvas(targetElem, {
       scale: effectiveScale,
@@ -234,10 +414,43 @@ export async function downloadElementAsPDF(
           clonedElem.style.setProperty('box-shadow', 'none', 'important');
           clonedElem.style.setProperty('border', 'none', 'important');
 
-          // Hide elements marked as print:hidden or no-print
-          const hiddenInPrint = clonedElem.querySelectorAll('.print\\:hidden, .no-print, [class*="print:hidden"]');
+          // Hide elements marked as print:hidden, no-print, screen-only, or data-print-hidden
+          const hiddenInPrint = clonedElem.querySelectorAll(
+            '.print\\:hidden, .no-print, .screen-only-inline, [data-print-hidden="true"], [class*="print:hidden"]'
+          );
           hiddenInPrint.forEach((el) => {
             (el as HTMLElement).style.setProperty('display', 'none', 'important');
+          });
+
+          // Show print-only elements inside PDF export
+          clonedElem.querySelectorAll('.print-only-inline').forEach((el) => {
+            (el as HTMLElement).style.setProperty('display', 'inline', 'important');
+          });
+          clonedElem.querySelectorAll('.print-only-inline-block').forEach((el) => {
+            (el as HTMLElement).style.setProperty('display', 'inline-block', 'important');
+          });
+          clonedElem.querySelectorAll('.print-only-block').forEach((el) => {
+            (el as HTMLElement).style.setProperty('display', 'block', 'important');
+          });
+          clonedElem.querySelectorAll('.print-only-flex').forEach((el) => {
+            (el as HTMLElement).style.setProperty('display', 'flex', 'important');
+          });
+
+          // Apply common Tailwind print: layout utilities in screen-mode PDF rendering
+          clonedElem.querySelectorAll('[class*="print:max-h-none"]').forEach((el) => {
+            (el as HTMLElement).style.setProperty('max-height', 'none', 'important');
+          });
+          clonedElem.querySelectorAll('[class*="print:overflow-visible"]').forEach((el) => {
+            (el as HTMLElement).style.setProperty('overflow', 'visible', 'important');
+          });
+          clonedElem.querySelectorAll('[class*="print:grid-cols-1"]').forEach((el) => {
+            (el as HTMLElement).style.setProperty('grid-template-columns', 'repeat(1, minmax(0, 1fr))', 'important');
+          });
+          clonedElem.querySelectorAll('[class*="print:grid-cols-2"]').forEach((el) => {
+            (el as HTMLElement).style.setProperty('grid-template-columns', 'repeat(2, minmax(0, 1fr))', 'important');
+          });
+          clonedElem.querySelectorAll('[class*="print:grid-cols-3"]').forEach((el) => {
+            (el as HTMLElement).style.setProperty('grid-template-columns', 'repeat(3, minmax(0, 1fr))', 'important');
           });
 
           // Preservar layout do cabeçalho oficial no impresso/PDF (Logo na esquerda, Texto na direita - igual à tela)
@@ -276,6 +489,10 @@ export async function downloadElementAsPDF(
               }
             }
           });
+
+          // Force layout reflow and extract metrics directly from the rendered clone
+          void clonedElem.offsetHeight;
+          cloneMetrics = collectLayoutMetrics(clonedElem, clonedDoc);
         }
       }
     });
@@ -301,7 +518,7 @@ export async function downloadElementAsPDF(
         console.warn('Exportação do canvas bloqueada, acionando impressão do sistema:', pngErr);
         toast.dismiss(toastId);
         toast.info('Abrindo diálogo do sistema para salvar o documento em PDF...', { duration: 5000 });
-        printElementIsolated(elementId, { title: filename });
+        printElementIsolated(elementId, { title: filename, orientation });
         return true;
       }
     }
@@ -328,7 +545,7 @@ export async function downloadElementAsPDF(
       // Fits on a single page with margins (with up to 5% safe scaling tolerance)
       const renderHeight = Math.min(imgHeight, contentHeight);
       pdf.addImage(imgData, imgFormat, marginX, marginY, contentWidth, renderHeight, undefined, 'FAST');
-      
+
       // Page footer
       pdf.setFont('helvetica', 'normal');
       pdf.setFontSize(8);
@@ -340,73 +557,36 @@ export async function downloadElementAsPDF(
       );
       pdf.text('Página 1 de 1', pdfWidth - marginX, pdfHeight - 4, { align: 'right' });
     } else {
-      // Multi-page document: Use smart row-aligned canvas slicing
-      // 1. Extract all DOM break boundaries (rows, headers, avoid-break blocks)
-      const containerRect = targetElem.getBoundingClientRect();
-      const scaleY = canvas.height / (containerRect.height || targetElem.offsetHeight || 1);
+      // Multi-page document: Use smart row-aligned & header-protected canvas slicing
+      const metrics = cloneMetrics && cloneMetrics.containerHeight > 0
+        ? cloneMetrics
+        : collectLayoutMetrics(targetElem, document);
 
-      const rowBreaks: number[] = [];
-      const headerBlocks: { top: number; bottom: number }[] = [];
-      const avoidBreakBlocks: { top: number; bottom: number }[] = [];
+      const scaleY = canvas.height / (metrics.containerHeight || 1);
+      const rowBreaks = metrics.rowBreaks.map((y) => y * scaleY);
+      const tables = metrics.tables.map((t) => ({
+        top: t.top * scaleY,
+        bottom: t.bottom * scaleY,
+        headerBottom: t.headerBottom * scaleY,
+        firstBodyRowBottom: t.firstBodyRowBottom * scaleY,
+      }));
+      const headerBlocks = metrics.headerBlocks.map((h) => ({
+        top: h.top * scaleY,
+        bottom: h.bottom * scaleY,
+        minKeepWithBottom: h.minKeepWithBottom * scaleY,
+      }));
+      const avoidBreakBlocks = metrics.avoidBreakBlocks.map((b) => ({
+        top: b.top * scaleY,
+        bottom: b.bottom * scaleY,
+      }));
+      const forcedBreaks = metrics.forcedBreaks.map((y) => y * scaleY);
 
-      // Extract table rows
-      const rows = Array.from(targetElem.querySelectorAll<HTMLTableRowElement>('tr'));
-      for (const tr of rows) {
-        const r = tr.getBoundingClientRect();
-        const bottomPx = (r.bottom - containerRect.top) * scaleY;
-        if (bottomPx > 0) {
-          rowBreaks.push(bottomPx);
-        }
-      }
-      rowBreaks.sort((a, b) => a - b);
-
-      // Extract headers (section headers, avoid-break-after, thead)
-      const headers = Array.from(targetElem.querySelectorAll<HTMLElement>(
-        '.print-section-header, .print-avoid-break-after, thead'
-      ));
-      for (const h of headers) {
-        const r = h.getBoundingClientRect();
-        headerBlocks.push({
-          top: (r.top - containerRect.top) * scaleY,
-          bottom: (r.bottom - containerRect.top) * scaleY
-        });
-      }
-
-      // Extract avoid-break blocks (cards, charts, summaries, signatures, turma units, question blocks, comments)
-      const avoids = Array.from(targetElem.querySelectorAll<HTMLElement>(
-        '.print-avoid-break, .break-inside-avoid, .avoid-break, .print-avoid-page-break, [data-avoid-break="true"], .print-summary-box, .print-signature, .print-turma-unit, .relatorio-card, .relatorio-questao-item, .relatorio-comentario-item'
-      ));
-      for (const b of avoids) {
-        const r = b.getBoundingClientRect();
-        avoidBreakBlocks.push({
-          top: (r.top - containerRect.top) * scaleY,
-          bottom: (r.bottom - containerRect.top) * scaleY
-        });
-      }
-      avoidBreakBlocks.sort((a, b) => a.top - b.top);
-
-      // Extract explicit forced page breaks (.print-page-break, .page-break-before, .break-before-page, [data-page-break="true"])
-      const forcedBreaks: number[] = [];
-      const pageBreakElements = Array.from(targetElem.querySelectorAll<HTMLElement>(
-        '.print-page-break, .page-break-before, .break-before-page, [data-page-break="true"], .print\\:page-break-before, .print\\:break-before-page'
-      ));
-      for (const pbe of pageBreakElements) {
-        const r = pbe.getBoundingClientRect();
-        const topY = (r.top - containerRect.top) * scaleY;
-        if (topY > 20 && topY < canvas.height - 20) {
-          forcedBreaks.push(topY);
-        }
-      }
-      forcedBreaks.sort((a, b) => a - b);
-
-      // 2. Compute intelligent cut points so rows and headers are never cut or orphaned
       const maxPageCanvasHeight = (contentHeight / contentWidth) * canvas.width;
       const cuts: number[] = [0];
       let currentTop = 0;
 
       while (currentTop < canvas.height) {
-        // If the remaining content fits on the current page
-        if (canvas.height - currentTop <= maxPageCanvasHeight * 1.05) {
+        if (canvas.height - currentTop <= maxPageCanvasHeight * 1.03) {
           cuts.push(canvas.height);
           break;
         }
@@ -414,8 +594,10 @@ export async function downloadElementAsPDF(
         const idealBottom = currentTop + maxPageCanvasHeight;
         let chosenCut = idealBottom;
 
-        // Check if there is an explicit forced page break between currentTop and idealBottom
-        const nextForced = forcedBreaks.find(fb => fb > currentTop + 50 && fb <= idealBottom);
+        // Only honor forced break if the current page already has real content and remaining content is non-trivial
+        const nextForced = forcedBreaks.find(
+          (fb) => fb > currentTop + maxPageCanvasHeight * 0.22 && fb <= idealBottom && canvas.height - fb > 40
+        );
         if (nextForced) {
           chosenCut = nextForced;
           cuts.push(chosenCut);
@@ -423,23 +605,48 @@ export async function downloadElementAsPDF(
           continue;
         }
 
-        // A. Check if an avoid-break block crosses the page boundary or starts dangerously close to it
+        // A. Whole-table protection:
+        // - If a table crosses idealBottom and fits on 1 page -> move ENTIRE table to next page.
+        // - If a table is > 1 page tall -> never leave only its header (or <1 body row) at the bottom of the page.
         let blockCut: number | null = null;
+        for (const t of tables) {
+          const tableHeight = t.bottom - t.top;
+          if (t.top > currentTop + 20 && t.top < idealBottom) {
+            if (tableHeight <= maxPageCanvasHeight * 0.94 && t.bottom > idealBottom) {
+              if (t.top - currentTop >= maxPageCanvasHeight * 0.14) {
+                const candidateCut = Math.max(currentTop + 30, t.top - 6 * scaleY);
+                if (blockCut === null || candidateCut < blockCut) {
+                  blockCut = candidateCut;
+                }
+              }
+            } else if (t.firstBodyRowBottom + 8 * scaleY > idealBottom) {
+              if (t.top - currentTop >= maxPageCanvasHeight * 0.14) {
+                const candidateCut = Math.max(currentTop + 30, t.top - 6 * scaleY);
+                if (blockCut === null || candidateCut < blockCut) {
+                  blockCut = candidateCut;
+                }
+              }
+            }
+          }
+        }
+
+        // B. Avoid-break blocks (cards, charts, summaries, signatures, question items, comments)
         for (const b of avoidBreakBlocks) {
           const blockHeight = b.bottom - b.top;
-          // If a single block is taller than 95% of an entire page, it must span pages
-          if (blockHeight >= maxPageCanvasHeight * 0.95) {
+          if (blockHeight >= maxPageCanvasHeight * 0.94) {
             continue;
           }
 
-          // Case 1: Block crosses idealBottom (top is before idealBottom, bottom is after idealBottom)
-          // Case 2: Block starts within 60px of idealBottom (leaving an awkward cutoff)
-          const crosses = b.top > currentTop + 40 && b.top < idealBottom && b.bottom > idealBottom;
-          const tooCloseToEnd = b.top > currentTop + 80 && b.top < idealBottom && (idealBottom - b.top < 60) && (b.bottom - b.top > 70);
+          const crosses = b.top > currentTop + 25 && b.top < idealBottom && b.bottom > idealBottom;
+          const tooCloseToEnd =
+            b.top > currentTop + 60 &&
+            b.top < idealBottom &&
+            idealBottom - b.top < 45 * scaleY &&
+            blockHeight > 60 * scaleY;
 
           if (crosses || tooCloseToEnd) {
-            if (b.top - currentTop >= maxPageCanvasHeight * 0.15) {
-              const candidateCut = Math.max(currentTop + 40, b.top - 8);
+            if (b.top - currentTop >= maxPageCanvasHeight * 0.12) {
+              const candidateCut = Math.max(currentTop + 30, b.top - 6 * scaleY);
               if (blockCut === null || candidateCut < blockCut) {
                 blockCut = candidateCut;
               }
@@ -447,36 +654,46 @@ export async function downloadElementAsPDF(
           }
         }
 
-        // B. Find best row boundary <= idealBottom
+        // C. Snap to best table row boundary <= idealBottom
         const eligibleRows = rowBreaks.filter(
-          (y) => y > currentTop + maxPageCanvasHeight * 0.35 && y <= idealBottom
+          (y) => y > currentTop + maxPageCanvasHeight * 0.25 && y <= idealBottom
         );
 
-        if (blockCut && eligibleRows.length === 0) {
+        if (blockCut !== null && eligibleRows.length === 0) {
           chosenCut = blockCut;
         } else if (eligibleRows.length > 0) {
           const lastRowBottom = eligibleRows[eligibleRows.length - 1];
-          chosenCut = blockCut ? Math.min(blockCut, lastRowBottom) : lastRowBottom;
+          chosenCut = blockCut !== null ? Math.min(blockCut, lastRowBottom) : lastRowBottom;
         } else {
-          chosenCut = blockCut || idealBottom;
+          chosenCut = blockCut !== null ? blockCut : idealBottom;
         }
 
-        // C. Prevent orphaned headers at the bottom of the page
-        // "não imprimir somente o cabeçalho em uma pagina e na outra o conteúdo da tabela"
-        for (const h of headerBlocks) {
-          if (h.top > currentTop && h.top < chosenCut) {
-            const contentAfterHeader = chosenCut - h.bottom;
-            if (contentAfterHeader < 110) {
-              if (h.top - currentTop >= maxPageCanvasHeight * 0.25) {
-                chosenCut = h.top;
-                break;
+        // D. Prevent orphaned headers (thead or .print-section-header) at the bottom of the page:
+        // If header + first item/row doesn't fit before chosenCut, pull the cut UP to header.top
+        // so header + content start cleanly together on the next page!
+        let adjustedForHeader = true;
+        let guardLoops = 0;
+        while (adjustedForHeader && guardLoops < 4) {
+          adjustedForHeader = false;
+          guardLoops++;
+          for (const h of headerBlocks) {
+            if (h.top > currentTop + 15 && h.top < chosenCut) {
+              const needsMove =
+                h.minKeepWithBottom > chosenCut || chosenCut - h.bottom < 95 * scaleY;
+              if (needsMove && h.top - currentTop >= maxPageCanvasHeight * 0.10) {
+                const candidateCut = Math.max(currentTop + 30, h.top - 6 * scaleY);
+                if (candidateCut < chosenCut) {
+                  chosenCut = candidateCut;
+                  adjustedForHeader = true;
+                  break;
+                }
               }
             }
           }
         }
 
         // Safeguard against infinite loop
-        if (chosenCut <= currentTop + 80) {
+        if (chosenCut <= currentTop + 60) {
           chosenCut = idealBottom;
         }
 
@@ -484,13 +701,14 @@ export async function downloadElementAsPDF(
         currentTop = chosenCut;
       }
 
-      // 3. Slice master canvas cleanly per page
-      const totalPages = cuts.length - 1;
+      // 3. Slice master canvas cleanly per page, discarding any empty/blank slices
+      const nonBlankPages: { imgData: string; sliceHeightMm: number }[] = [];
 
-      for (let p = 0; p < totalPages; p++) {
-        const startY = cuts[p];
-        const endY = cuts[p + 1];
+      for (let p = 0; p < cuts.length - 1; p++) {
+        const startY = Math.round(cuts[p]);
+        const endY = Math.round(cuts[p + 1]);
         const sliceHeight = endY - startY;
+        if (sliceHeight < 14) continue;
 
         const pageCanvas = document.createElement('canvas');
         pageCanvas.width = canvas.width;
@@ -504,18 +722,24 @@ export async function downloadElementAsPDF(
             0, startY, canvas.width, sliceHeight,
             0, 0, canvas.width, sliceHeight
           );
+          if (!sliceHasVisibleInk(pCtx, pageCanvas.width, pageCanvas.height)) {
+            continue;
+          }
         }
 
-        const pageImgData = pageCanvas.toDataURL('image/jpeg', 0.95);
-        const sliceHeightMm = (sliceHeight / canvas.width) * contentWidth;
+        nonBlankPages.push({
+          imgData: pageCanvas.toDataURL('image/jpeg', 0.95),
+          sliceHeightMm: (sliceHeight / canvas.width) * contentWidth,
+        });
+      }
 
-        if (p > 0) {
+      const totalPages = Math.max(1, nonBlankPages.length);
+      nonBlankPages.forEach((page, idx) => {
+        if (idx > 0) {
           pdf.addPage();
         }
+        pdf.addImage(page.imgData, 'JPEG', marginX, marginY, contentWidth, page.sliceHeightMm, undefined, 'FAST');
 
-        pdf.addImage(pageImgData, 'JPEG', marginX, marginY, contentWidth, sliceHeightMm, undefined, 'FAST');
-
-        // Page footer with page count and date
         pdf.setFont('helvetica', 'normal');
         pdf.setFontSize(8);
         pdf.setTextColor(100, 116, 139);
@@ -525,12 +749,12 @@ export async function downloadElementAsPDF(
           pdfHeight - 4
         );
         pdf.text(
-          `Página ${p + 1} de ${totalPages}`,
+          `Página ${idx + 1} de ${totalPages}`,
           pdfWidth - marginX,
           pdfHeight - 4,
           { align: 'right' }
         );
-      }
+      });
     }
 
     const sanitizedFilename = (filename || 'documento.pdf')
@@ -613,10 +837,11 @@ export function printElementIsolated(
   iframe.style.position = 'fixed';
   iframe.style.right = '0';
   iframe.style.bottom = '0';
-  iframe.style.width = '0';
-  iframe.style.height = '0';
+  iframe.style.width = orientation === 'landscape' ? '1122px' : '794px';
+  iframe.style.height = '1px';
+  iframe.style.opacity = '0';
+  iframe.style.pointerEvents = 'none';
   iframe.style.border = '0';
-  iframe.style.visibility = 'hidden';
   document.body.appendChild(iframe);
 
   const doc = iframe.contentWindow?.document || iframe.contentDocument;
@@ -626,8 +851,66 @@ export function printElementIsolated(
     return;
   }
 
+  // Collect existing compiled stylesheets from parent page for instant, accurate layout
+  const parentStylesHtml = Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))
+    .map((el) => el.outerHTML)
+    .join('\n');
+
   // Extract element HTML
   const contentHtml = targetElem.outerHTML;
+
+  let hasPrinted = false;
+  const runMeasurementAndPrint = () => {
+    if (hasPrinted) return;
+    hasPrinted = true;
+    try {
+      const iframeDoc = iframe.contentWindow?.document || iframe.contentDocument;
+      if (iframeDoc) {
+        const pageMaxPx = orientation === 'landscape' ? 660 : 940;
+
+        // Keep entire tables together whenever they fit within a single printed page
+        // so a table header is never stranded at the bottom of a page.
+        iframeDoc.querySelectorAll<HTMLTableElement>('table').forEach((tbl) => {
+          const h = tbl.offsetHeight;
+          if (h > 0 && h < pageMaxPx * 0.90) {
+            tbl.style.setProperty('break-inside', 'avoid', 'important');
+            tbl.style.setProperty('page-break-inside', 'avoid', 'important');
+          } else if (h >= pageMaxPx * 0.90) {
+            tbl.style.setProperty('break-inside', 'auto', 'important');
+            tbl.style.setProperty('page-break-inside', 'auto', 'important');
+          }
+        });
+
+        // Allow oversized (> 1 page) avoid-break containers to flow across pages rather than emitting blank pages
+        iframeDoc
+          .querySelectorAll<HTMLElement>('.relatorio-card, .print-avoid-break, .break-inside-avoid')
+          .forEach((el) => {
+            const h = el.offsetHeight;
+            if (h >= pageMaxPx * 0.92) {
+              el.style.setProperty('break-inside', 'auto', 'important');
+              el.style.setProperty('page-break-inside', 'auto', 'important');
+            }
+          });
+
+        // Strip trailing or empty consecutive page breaks that can produce blank pages
+        iframeDoc.querySelectorAll<HTMLElement>('.print-page-break, [data-page-break="true"]').forEach((brk) => {
+          if (!brk.nextElementSibling || !brk.previousElementSibling) {
+            brk.remove();
+          }
+        });
+      }
+
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
+    } catch (e) {
+      console.warn('Iframe print failed, falling back to window.print', e);
+      window.print();
+    }
+  };
+
+  iframe.onload = () => {
+    setTimeout(runMeasurementAndPrint, 120);
+  };
 
   doc.open();
   doc.write(`
@@ -636,6 +919,7 @@ export function printElementIsolated(
     <head>
       <meta charset="utf-8">
       <title>${customTitle}</title>
+      ${parentStylesHtml}
       <style>
         @page {
           size: A4 ${orientation};
@@ -678,8 +962,6 @@ export function printElementIsolated(
         table {
           width: 100% !important;
           border-collapse: collapse !important;
-          page-break-inside: auto !important;
-          break-inside: auto !important;
         }
         thead {
           display: table-header-group !important;
@@ -695,6 +977,10 @@ export function printElementIsolated(
         tr {
           page-break-inside: avoid !important;
           break-inside: avoid !important;
+        }
+        tbody tr:first-child {
+          page-break-before: avoid !important;
+          break-before: avoid !important;
         }
         th, td {
           page-break-inside: avoid !important;
@@ -761,8 +1047,20 @@ export function printElementIsolated(
           break-inside: auto !important;
           page-break-inside: auto !important;
         }
-        .no-print, .print\\:hidden {
+        .no-print, .print\\:hidden, .screen-only-inline, [data-print-hidden="true"] {
           display: none !important;
+        }
+        .print-only-inline {
+          display: inline !important;
+        }
+        .print-only-inline-block {
+          display: inline-block !important;
+        }
+        .print-only-block {
+          display: block !important;
+        }
+        .print-only-flex {
+          display: flex !important;
         }
         #relatorio-avaliacao-turma-header-container {
           display: flex !important;
@@ -777,7 +1075,6 @@ export function printElementIsolated(
           flex: 1 1 0% !important;
         }
       </style>
-      <script src="https://cdn.tailwindcss.com"></script>
     </head>
     <body>
       ${contentHtml}
@@ -786,13 +1083,5 @@ export function printElementIsolated(
   `);
   doc.close();
 
-  setTimeout(() => {
-    try {
-      iframe.contentWindow?.focus();
-      iframe.contentWindow?.print();
-    } catch (e) {
-      console.warn('Iframe print failed, falling back to window.print', e);
-      window.print();
-    }
-  }, 350);
+  setTimeout(runMeasurementAndPrint, 700);
 }

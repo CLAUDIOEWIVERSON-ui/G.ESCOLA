@@ -31,7 +31,9 @@ import {
   Edit3,
   Signature,
   Copy,
-  Printer
+  Printer,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { downloadElementAsPDF, printElementIsolated } from '@/lib/printDocumentUtils';
@@ -99,6 +101,7 @@ function RelatorioAvaliacaoAdminContent() {
   // Raw DB data
   const [submissions, setSubmissions] = useState<any[]>([]);
   const [printMode, setPrintMode] = useState<'color' | 'bw'>('color');
+  const [hideStudentNamesInPrint, setHideStudentNamesInPrint] = useState(false);
   
   // Filter lists
   const [cursos, setCursos] = useState<any[]>([]);
@@ -1037,6 +1040,13 @@ function RelatorioAvaliacaoAdminContent() {
       className={`official-document-sheet max-w-7xl mx-auto px-4 py-8 space-y-8 print:space-y-2 print:py-0 print:px-0 print:max-w-none print:bg-white print:text-black `}
     >
       <style>{`
+  .print-only-inline,
+  .print-only-inline-block,
+  .print-only-block,
+  .print-only-flex {
+    display: none;
+  }
+
   @media print {
     /* Absolute force to white */
     html, body, main, #__next, .min-h-screen, .flex-1 {
@@ -1082,6 +1092,23 @@ function RelatorioAvaliacaoAdminContent() {
       print-color-adjust: exact !important;
     }
 
+    .screen-only-inline,
+    [data-print-hidden="true"] {
+      display: none !important;
+    }
+    .print-only-inline {
+      display: inline !important;
+    }
+    .print-only-inline-block {
+      display: inline-block !important;
+    }
+    .print-only-block {
+      display: block !important;
+    }
+    .print-only-flex {
+      display: flex !important;
+    }
+
     /* Layout do cabeçalho oficial no impresso: Logo na esquerda, Texto na direita (igual à tela) */
     #relatorio-avaliacao-turma-header-container {
       display: flex !important;
@@ -1096,6 +1123,30 @@ function RelatorioAvaliacaoAdminContent() {
       flex: 1 1 0% !important;
     }
 
+    /* Tabelas e cabeçalhos nunca quebram com cabeçalho em uma página e conteúdo na outra */
+    thead {
+      display: table-header-group !important;
+      break-inside: avoid !important;
+      page-break-inside: avoid !important;
+      break-after: avoid !important;
+      page-break-after: avoid !important;
+    }
+    tbody tr:first-child {
+      break-before: avoid !important;
+      page-break-before: avoid !important;
+    }
+    tr {
+      break-inside: avoid !important;
+      page-break-inside: avoid !important;
+    }
+    .print-section-header,
+    .print-avoid-break-after {
+      page-break-inside: avoid !important;
+      break-inside: avoid !important;
+      page-break-after: avoid !important;
+      break-after: avoid !important;
+    }
+
     /* Regras de Quebra de Página e Não Fragmentação de Conteúdo */
     .print-avoid-break,
     .break-inside-avoid,
@@ -1107,6 +1158,11 @@ function RelatorioAvaliacaoAdminContent() {
     .relatorio-comentario-item {
       page-break-inside: avoid !important;
       break-inside: avoid !important;
+    }
+
+    .print-group-block {
+      page-break-inside: auto !important;
+      break-inside: auto !important;
     }
 
     .print-page-break,
@@ -1147,6 +1203,20 @@ function RelatorioAvaliacaoAdminContent() {
         </div>
 
         <div className="flex flex-wrap gap-2 print:hidden items-center">
+          <button
+            type="button"
+            onClick={() => setHideStudentNamesInPrint((prev) => !prev)}
+            aria-pressed={hideStudentNamesInPrint}
+            className={`flex items-center gap-1.5 text-xs font-bold px-3.5 py-2.5 rounded-lg border transition shadow-2xs cursor-pointer active:scale-95 ${
+              hideStudentNamesInPrint
+                ? 'bg-amber-50 text-amber-900 border-amber-400 hover:bg-amber-100'
+                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+            }`}
+            title="Quando ativado, substitui os nomes dos alunos por identificação anônima ao imprimir ou baixar PDF"
+          >
+            {hideStudentNamesInPrint ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+            <span>{hideStudentNamesInPrint ? 'Nomes Ocultos no Impresso' : 'Ocultar Nomes ao Imprimir'}</span>
+          </button>
           <button
             onClick={() => {
               const turmaSlug = activeTurma ? `_${activeTurma.nome.toLowerCase().replace(/[^a-z0-9]/g, '_')}` : '';
@@ -1229,17 +1299,28 @@ function RelatorioAvaliacaoAdminContent() {
         </div>
 
         {/* Filters Clear Row */}
-        <div className="flex justify-between items-center mt-4 border-t border-slate-200 pt-3 text-xs">
+        <div className="flex flex-wrap justify-between items-center gap-3 mt-4 border-t border-slate-200 pt-3 text-xs">
           <span className="text-slate-600 font-mono">
             Registros encontrados para o filtro selecionado: <strong className="text-slate-900 font-bold">{filteredSubmissions.length} avaliações</strong>
           </span>
-          <button
-            onClick={clearAllFilters}
-            className="flex items-center gap-1.5 text-rose-600 hover:text-rose-700 transition font-bold cursor-pointer"
-          >
-            <FilterX className="h-4 w-4" />
-            Limpar Filtros
-          </button>
+          <div className="flex flex-wrap items-center gap-4">
+            <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={hideStudentNamesInPrint}
+                onChange={(e) => setHideStudentNamesInPrint(e.target.checked)}
+                className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+              />
+              <span>Ocultar nome dos alunos nos relatórios impressos</span>
+            </label>
+            <button
+              onClick={clearAllFilters}
+              className="flex items-center gap-1.5 text-rose-600 hover:text-rose-700 transition font-bold cursor-pointer"
+            >
+              <FilterX className="h-4 w-4" />
+              Limpar Filtros
+            </button>
+          </div>
         </div>
       </div>
 
@@ -1371,7 +1452,7 @@ function RelatorioAvaliacaoAdminContent() {
               {/* CABEÇALHO OFICIAL DO RELATÓRIO REFERENTE À TURMA (LOGO NO LADO ESQUERDO NA TELA E NO IMPRESSO) */}
               <div 
                 id="relatorio-avaliacao-turma-header"
-                className="bg-white border-2 border-slate-900 rounded-xl p-5 md:p-6 shadow-xs print:border-slate-950 print:p-4 print:shadow-none print:rounded-none"
+                className="bg-white border-2 border-slate-900 rounded-xl p-5 md:p-6 shadow-xs print:border-slate-950 print:p-4 print:shadow-none print:rounded-none break-inside-avoid print-avoid-break"
               >
                 <div 
                   id="relatorio-avaliacao-turma-header-container"
@@ -1514,9 +1595,9 @@ function RelatorioAvaliacaoAdminContent() {
 
                 return (
                   <div className="space-y-6 animate-fade-in">
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-3 print:grid-cols-3 gap-4">
                       {/* Metric 1: Enrolled */}
-                      <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm flex items-center justify-between">
+                      <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm flex items-center justify-between break-inside-avoid print-avoid-break">
                         <div className="space-y-1">
                           <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider font-mono">Inscritos na Turma</span>
                           <p className="text-3xl font-black text-slate-900 tracking-tight">{numInscritos}</p>
@@ -1528,7 +1609,7 @@ function RelatorioAvaliacaoAdminContent() {
                       </div>
 
                       {/* Metric 2: Filled */}
-                      <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm flex items-center justify-between">
+                      <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm flex items-center justify-between break-inside-avoid print-avoid-break">
                         <div className="space-y-1">
                           <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider font-mono text-emerald-800">Questionários Preenchidos</span>
                           <p className="text-3xl font-black text-emerald-700 tracking-tight">{numPreenchidos}</p>
@@ -1540,7 +1621,7 @@ function RelatorioAvaliacaoAdminContent() {
                       </div>
 
                       {/* Metric 3: Lack of filling */}
-                      <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm flex items-center justify-between">
+                      <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm flex items-center justify-between break-inside-avoid print-avoid-break">
                         <div className="space-y-1">
                           <span className="text-[10px] text-slate-450 font-bold uppercase tracking-wider font-mono text-rose-800">Falta Preencher</span>
                           <p className="text-3xl font-black text-rose-700 tracking-tight">{numFalta}</p>
@@ -1553,7 +1634,7 @@ function RelatorioAvaliacaoAdminContent() {
                     </div>
 
                     {/* Simple completion bar indicator */}
-                    <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
+                    <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm break-inside-avoid print-avoid-break">
                       <div className="flex justify-between items-center text-xs mb-2 font-mono">
                         <span className="font-bold text-slate-700">Progresso de Preenchimento da Turma</span>
                         <span className="font-black text-slate-900">{numPreenchidos} / {numInscritos} ({fillingPercent.toFixed(1)}%)</span>
@@ -1600,7 +1681,7 @@ function RelatorioAvaliacaoAdminContent() {
                       return (
                         <div className="space-y-6 mt-6 pt-6 border-t border-slate-200/60">
                           {/* Heading */}
-                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 print-section-header print-avoid-break-after">
                             <div>
                               <h3 className="text-xs font-black text-slate-900 uppercase tracking-wider font-mono flex items-center gap-2">
                                 <BarChart3 className="h-4 w-4 text-slate-800" />
@@ -1877,11 +1958,8 @@ function RelatorioAvaliacaoAdminContent() {
 
                           </div>
 
-                          {/* Quebra de página estratégica antes dos destaques e parecer */}
-                          <div className="print-page-break page-break-before break-before-page" data-page-break="true" />
-
                           {/* Highlights cards */}
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <div className="grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 gap-4">
                             {/* Pontos Fortes */}
                             <div className="bg-emerald-50/40 border border-emerald-100/70 rounded-xl p-4 space-y-3 break-inside-avoid print-avoid-break relatorio-card">
                               <h5 className="text-[10px] font-black text-emerald-800 uppercase tracking-wider font-mono flex items-center gap-1.5">
@@ -1936,7 +2014,7 @@ function RelatorioAvaliacaoAdminContent() {
                           </div>
 
                           {/* PARECER DE APOIO AO COORDENADOR & SUGESTÕES DO SISTEMA */}
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+                          <div className="grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 gap-4 pt-2">
                             {/* Card 1: Parecer Técnico de Apoio ao Coordenador */}
                             <div className="bg-slate-50 print:bg-white border border-slate-200 rounded-xl p-5 shadow-sm space-y-3 break-inside-avoid print-avoid-break relatorio-card">
                               <h5 className="text-[10px] font-black text-slate-800 uppercase tracking-wider font-mono flex items-center gap-1.5">
@@ -2202,12 +2280,11 @@ function RelatorioAvaliacaoAdminContent() {
               </div>
 
               {/* Card List of Comments on the General Tab */}
-              <div className="print-page-break page-break-before break-before-page" data-page-break="true" />
               <div 
                 id="relatorio-avaliacao-comentarios-alunos"
                 className="bg-white border-2 border-slate-900 rounded-xl p-6 shadow-xs space-y-6 print:border-slate-950 print:p-5 print:rounded-none print:shadow-none print-group-block break-inside-auto"
               >
-                <div className="border-b-2 border-slate-900 pb-3">
+                <div className="border-b-2 border-slate-900 pb-3 print-section-header print-avoid-break-after">
                   <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider font-mono flex items-center gap-2">
                     <Edit3 className="h-4 w-4 text-slate-800" />
                     Sugestões e Comentários Escritos pelos Alunos
@@ -2245,14 +2322,34 @@ function RelatorioAvaliacaoAdminContent() {
                           <div className="flex items-center justify-between gap-2 mb-3 border-b border-slate-200 print:border-slate-300 pb-2">
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className="w-2.5 h-2.5 rounded-full bg-slate-700"></span>
-                              <span className="text-sm font-black text-slate-900 font-mono uppercase tracking-wide flex items-center gap-1.5 flex-wrap">
+                              <span
+                                data-print-hidden={hideStudentNamesInPrint ? 'true' : undefined}
+                                className={`text-sm font-black text-slate-900 font-mono uppercase tracking-wide flex items-center gap-1.5 flex-wrap ${
+                                  hideStudentNamesInPrint ? 'screen-only-inline print:hidden' : ''
+                                }`}
+                              >
                                 {posto ? <span className="text-slate-700 font-bold">{posto}</span> : null}
                                 <span>{studentName}</span>
                               </span>
                               {om && (
-                                <span className="text-[10px] font-mono text-slate-600 font-bold uppercase bg-white print:bg-white px-2 py-0.5 rounded border border-slate-200 print:border-slate-300">
+                                <span
+                                  data-print-hidden={hideStudentNamesInPrint ? 'true' : undefined}
+                                  className={`text-[10px] font-mono text-slate-600 font-bold uppercase bg-white print:bg-white px-2 py-0.5 rounded border border-slate-200 print:border-slate-300 ${
+                                    hideStudentNamesInPrint ? 'screen-only-inline print:hidden' : ''
+                                  }`}
+                                >
                                   OM: {om}
                                 </span>
+                              )}
+                              {hideStudentNamesInPrint && (
+                                <>
+                                  <span className="print:hidden text-[10px] font-mono font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded">
+                                    Oculto no impresso
+                                  </span>
+                                  <span className="print-only-inline text-sm font-black text-slate-900 font-mono uppercase tracking-wide">
+                                    Participante #{index + 1} (Nome Oculto)
+                                  </span>
+                                </>
                               )}
                             </div>
                             {sub.assinatura_digital && (
@@ -2318,7 +2415,7 @@ function RelatorioAvaliacaoAdminContent() {
             <div className="space-y-8">
               <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-sm space-y-6">
                 <div>
-                  <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider border-b pb-2 mb-4 font-mono">
+                  <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider border-b pb-2 mb-4 font-mono print-section-header print-avoid-break-after">
                     Estatísticas Detalhadas do Conteúdo e Organização do Curso
                   </h3>
                   
@@ -2351,9 +2448,8 @@ function RelatorioAvaliacaoAdminContent() {
               </div>
 
               {/* Suggestions and Comments sections consolidated */}
-              <div className="print-page-break page-break-before break-before-page" data-page-break="true" />
               <div className="space-y-4">
-                <div className="border-b-2 border-slate-900 pb-2">
+                <div className="border-b-2 border-slate-900 pb-2 print-section-header print-avoid-break-after">
                   <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider font-mono flex items-center gap-2">
                     <Edit3 className="h-4 w-4 text-slate-800" />
                     Observações Qualitativas e Sugestões dos Alunos sobre o Curso
@@ -2363,10 +2459,10 @@ function RelatorioAvaliacaoAdminContent() {
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div className="grid grid-cols-1 md:grid-cols-2 print:grid-cols-1 gap-5">
                   {/* Card 1: Sugestões de Melhoria */}
-                  <div className="bg-white border-2 border-indigo-200 print:border-slate-800 rounded-xl p-5 shadow-xs break-inside-avoid print-avoid-break relatorio-card">
-                    <h3 className="text-xs font-black text-indigo-900 print:text-black uppercase tracking-wider border-b pb-2 mb-3 font-mono flex items-center gap-1.5">
+                  <div className="bg-white border-2 border-indigo-200 print:border-slate-800 rounded-xl p-5 shadow-xs print-group-block break-inside-auto">
+                    <h3 className="text-xs font-black text-indigo-900 print:text-black uppercase tracking-wider border-b pb-2 mb-3 font-mono flex items-center gap-1.5 print-section-header print-avoid-break-after">
                       💡 Sugestões de Melhoria e Recomendações
                     </h3>
                     <div className="space-y-3 max-h-[350px] overflow-y-auto pr-1 custom-scrollbar print:max-h-none print:overflow-visible">
@@ -2385,7 +2481,14 @@ function RelatorioAvaliacaoAdminContent() {
                               <div key={`sugestao-${sub.id || idx}`} className="bg-indigo-50/40 print:bg-white p-3 rounded-lg border border-indigo-100 print:border-slate-300 text-xs break-inside-avoid print-avoid-break relatorio-comentario-item">
                                 <p className="text-slate-800 font-medium leading-relaxed whitespace-pre-wrap">{sub.sugestoes_melhoria}</p>
                                 <span className="text-[11px] font-bold text-indigo-950 print:text-black uppercase block mt-1.5 font-mono">
-                                  — {posto ? `${posto} ` : ''}{nome}{om ? ` (${om})` : ''}
+                                  <span data-print-hidden={hideStudentNamesInPrint ? 'true' : undefined} className={hideStudentNamesInPrint ? 'screen-only-inline print:hidden' : ''}>
+                                    — {posto ? `${posto} ` : ''}{nome}{om ? ` (${om})` : ''}
+                                  </span>
+                                  {hideStudentNamesInPrint && (
+                                    <span className="print-only-inline">
+                                      — Participante #{idx + 1} (Nome Oculto)
+                                    </span>
+                                  )}
                                 </span>
                               </div>
                             );
@@ -2395,8 +2498,8 @@ function RelatorioAvaliacaoAdminContent() {
                   </div>
 
                   {/* Card 2: Críticas Construtivas */}
-                  <div className="bg-white border-2 border-amber-200 print:border-slate-800 rounded-xl p-5 shadow-xs break-inside-avoid print-avoid-break relatorio-card">
-                    <h3 className="text-xs font-black text-amber-900 print:text-black uppercase tracking-wider border-b pb-2 mb-3 font-mono flex items-center gap-1.5">
+                  <div className="bg-white border-2 border-amber-200 print:border-slate-800 rounded-xl p-5 shadow-xs print-group-block break-inside-auto">
+                    <h3 className="text-xs font-black text-amber-900 print:text-black uppercase tracking-wider border-b pb-2 mb-3 font-mono flex items-center gap-1.5 print-section-header print-avoid-break-after">
                       ⚠️ Críticas Construtivas e Pontos a Aperfeiçoar
                     </h3>
                     <div className="space-y-3 max-h-[350px] overflow-y-auto pr-1 custom-scrollbar print:max-h-none print:overflow-visible">
@@ -2415,7 +2518,14 @@ function RelatorioAvaliacaoAdminContent() {
                               <div key={`critica-${sub.id || idx}`} className="bg-amber-50/40 print:bg-white p-3 rounded-lg border border-amber-100 print:border-slate-300 text-xs break-inside-avoid print-avoid-break relatorio-comentario-item">
                                 <p className="text-slate-800 font-medium leading-relaxed whitespace-pre-wrap">{sub.criticas_construtivas}</p>
                                 <span className="text-[11px] font-bold text-amber-950 print:text-black uppercase block mt-1.5 font-mono">
-                                  — {posto ? `${posto} ` : ''}{nome}{om ? ` (${om})` : ''}
+                                  <span data-print-hidden={hideStudentNamesInPrint ? 'true' : undefined} className={hideStudentNamesInPrint ? 'screen-only-inline print:hidden' : ''}>
+                                    — {posto ? `${posto} ` : ''}{nome}{om ? ` (${om})` : ''}
+                                  </span>
+                                  {hideStudentNamesInPrint && (
+                                    <span className="print-only-inline">
+                                      — Participante #{idx + 1} (Nome Oculto)
+                                    </span>
+                                  )}
                                 </span>
                               </div>
                             );
@@ -2425,8 +2535,8 @@ function RelatorioAvaliacaoAdminContent() {
                   </div>
 
                   {/* Card 3: Resumo de Elogios */}
-                  <div className="bg-white border-2 border-emerald-200 print:border-slate-800 rounded-xl p-5 shadow-xs break-inside-avoid print-avoid-break relatorio-card">
-                    <h3 className="text-xs font-black text-emerald-900 print:text-black uppercase tracking-wider border-b pb-2 mb-3 font-mono flex items-center gap-1.5">
+                  <div className="bg-white border-2 border-emerald-200 print:border-slate-800 rounded-xl p-5 shadow-xs print-group-block break-inside-auto">
+                    <h3 className="text-xs font-black text-emerald-900 print:text-black uppercase tracking-wider border-b pb-2 mb-3 font-mono flex items-center gap-1.5 print-section-header print-avoid-break-after">
                       ⭐ Elogios e Pontos Fortes do Curso
                     </h3>
                     <div className="space-y-3 max-h-[350px] overflow-y-auto pr-1 custom-scrollbar print:max-h-none print:overflow-visible">
@@ -2445,7 +2555,14 @@ function RelatorioAvaliacaoAdminContent() {
                               <div key={`elogio-${sub.id || idx}`} className="bg-emerald-50/40 print:bg-white p-3 rounded-lg border border-emerald-100 print:border-slate-300 text-xs break-inside-avoid print-avoid-break relatorio-comentario-item">
                                 <p className="text-slate-800 font-medium leading-relaxed whitespace-pre-wrap">{sub.elogios}</p>
                                 <span className="text-[11px] font-bold text-emerald-950 print:text-black uppercase block mt-1.5 font-mono">
-                                  — {posto ? `${posto} ` : ''}{nome}{om ? ` (${om})` : ''}
+                                  <span data-print-hidden={hideStudentNamesInPrint ? 'true' : undefined} className={hideStudentNamesInPrint ? 'screen-only-inline print:hidden' : ''}>
+                                    — {posto ? `${posto} ` : ''}{nome}{om ? ` (${om})` : ''}
+                                  </span>
+                                  {hideStudentNamesInPrint && (
+                                    <span className="print-only-inline">
+                                      — Participante #{idx + 1} (Nome Oculto)
+                                    </span>
+                                  )}
                                 </span>
                               </div>
                             );
@@ -2455,8 +2572,8 @@ function RelatorioAvaliacaoAdminContent() {
                   </div>
 
                   {/* Card 4: Necessidade de Novos Cursos */}
-                  <div className="bg-white border-2 border-sky-200 print:border-slate-800 rounded-xl p-5 shadow-xs break-inside-avoid print-avoid-break relatorio-card">
-                    <h3 className="text-xs font-black text-sky-900 print:text-black uppercase tracking-wider border-b pb-2 mb-3 font-mono flex items-center gap-1.5">
+                  <div className="bg-white border-2 border-sky-200 print:border-slate-800 rounded-xl p-5 shadow-xs print-group-block break-inside-auto">
+                    <h3 className="text-xs font-black text-sky-900 print:text-black uppercase tracking-wider border-b pb-2 mb-3 font-mono flex items-center gap-1.5 print-section-header print-avoid-break-after">
                       📚 Demandas e Sugestões de Novos Cursos
                     </h3>
                     <div className="space-y-3 max-h-[350px] overflow-y-auto pr-1 custom-scrollbar print:max-h-none print:overflow-visible">
@@ -2475,7 +2592,14 @@ function RelatorioAvaliacaoAdminContent() {
                               <div key={`novocurso-${sub.id || idx}`} className="bg-sky-50/40 print:bg-white p-3 rounded-lg border border-sky-100 print:border-slate-300 text-xs break-inside-avoid print-avoid-break relatorio-comentario-item">
                                 <p className="text-slate-800 font-medium leading-relaxed whitespace-pre-wrap">{sub.necessidades_novos_cursos}</p>
                                 <span className="text-[11px] font-bold text-sky-950 print:text-black uppercase block mt-1.5 font-mono">
-                                  — {posto ? `${posto} ` : ''}{nome}{om ? ` (${om})` : ''}
+                                  <span data-print-hidden={hideStudentNamesInPrint ? 'true' : undefined} className={hideStudentNamesInPrint ? 'screen-only-inline print:hidden' : ''}>
+                                    — {posto ? `${posto} ` : ''}{nome}{om ? ` (${om})` : ''}
+                                  </span>
+                                  {hideStudentNamesInPrint && (
+                                    <span className="print-only-inline">
+                                      — Participante #{idx + 1} (Nome Oculto)
+                                    </span>
+                                  )}
                                 </span>
                               </div>
                             );
@@ -2555,7 +2679,7 @@ function RelatorioAvaliacaoAdminContent() {
                       {/* Detailed list of instructor questions */}
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-sm space-y-4 break-inside-avoid print-avoid-break relatorio-card">
-                          <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider border-b pb-2 font-mono">
+                          <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider border-b pb-2 font-mono print-section-header print-avoid-break-after">
                             Médias Claras por Questionário Objetivos
                           </h3>
                           <div className="space-y-4">
@@ -2609,7 +2733,7 @@ function RelatorioAvaliacaoAdminContent() {
                             ) : (
                               <ul className="text-xs text-slate-650 space-y-2">
                                 {improvement.map(s => (
-                                  <li key={s.key} className="flex items-center gap-2 bg-amber-50/40 p-2.5 rounded-lg border border-amber-100/30">
+                                  <li key={s.key} className="flex items-center gap-2 bg-amber-50/40 p-2.5 rounded-lg border border-amber-100/30 break-inside-avoid print-avoid-break">
                                     <span className="inline-block w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0" />
                                     <span>{s.label} ({s.score.toFixed(1)})</span>
                                   </li>
@@ -3078,11 +3202,31 @@ function RelatorioAvaliacaoAdminContent() {
                         <div>
                           <h3 className="text-sm font-bold text-slate-900 uppercase tracking-widest font-mono">Avaliação Pendente</h3>
                           <p className="text-slate-500 text-xs mt-1.5 leading-relaxed">
-                            O aluno <strong className="text-xl font-black text-slate-900 uppercase mx-1">{studentDetails?.posto_graduacao ? `${studentDetails.posto_graduacao} ` : ''}{studentDetails?.nome || "Selecionado"}</strong> ainda não enviou as respostas do questionário de conclusão.
+                            O aluno{' '}
+                            <strong
+                              data-print-hidden={hideStudentNamesInPrint ? 'true' : undefined}
+                              className={`text-xl font-black text-slate-900 uppercase mx-1 ${
+                                hideStudentNamesInPrint ? 'screen-only-inline print:hidden' : ''
+                              }`}
+                            >
+                              {studentDetails?.posto_graduacao ? `${studentDetails.posto_graduacao} ` : ''}{studentDetails?.nome || "Selecionado"}
+                            </strong>
+                            {hideStudentNamesInPrint && (
+                              <strong className="print-only-inline text-xl font-black text-slate-900 uppercase mx-1">
+                                Anônimo (Nome Oculto)
+                              </strong>
+                            )}{' '}
+                            ainda não enviou as respostas do questionário de conclusão.
                           </p>
                         </div>
                         <div className="bg-slate-50 print:bg-white rounded-lg p-3.5 border text-xs text-slate-600 font-mono text-left space-y-1 max-w-xs mx-auto">
-                          <p><strong>OM:</strong> {studentDetails?.om || "Não disponível"}</p>
+                          <p>
+                            <strong>OM:</strong>{' '}
+                            <span data-print-hidden={hideStudentNamesInPrint ? 'true' : undefined} className={hideStudentNamesInPrint ? 'screen-only-inline print:hidden' : ''}>
+                              {studentDetails?.om || "Não disponível"}
+                            </span>
+                            {hideStudentNamesInPrint && <span className="print-only-inline">Oculto no impresso</span>}
+                          </p>
                           <p><strong>Frequência:</strong> Dependente de envio</p>
                         </div>
                         <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row justify-center gap-3">
@@ -3147,10 +3291,18 @@ function RelatorioAvaliacaoAdminContent() {
                             <div className="flex items-center gap-3">
                               <Building className="h-5 w-5 text-slate-500" />
                               <h3 className="text-3xl font-black text-slate-900 uppercase tracking-tight shadow-sm px-1" style={{ textShadow: "0 1px 2px rgba(0,0,0,0.1)" }}>
-                                {studentSub.aluno?.posto_graduacao ? `${studentSub.aluno.posto_graduacao} ` : ''}{studentSub.aluno?.nome}
+                                <span
+                                  data-print-hidden={hideStudentNamesInPrint ? 'true' : undefined}
+                                  className={hideStudentNamesInPrint ? 'screen-only-inline print:hidden' : ''}
+                                >
+                                  {studentSub.aluno?.posto_graduacao ? `${studentSub.aluno.posto_graduacao} ` : ''}{studentSub.aluno?.nome}
+                                </span>
+                                {hideStudentNamesInPrint && (
+                                  <span className="print-only-inline">Avaliação Individual (Nome Oculto)</span>
+                                )}
                               </h3>
                             </div>
-                            <div className="flex flex-wrap items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2 print:hidden">
                               <button
                                 type="button"
                                 onClick={async () => {
@@ -3211,11 +3363,31 @@ function RelatorioAvaliacaoAdminContent() {
                           <div className="grid grid-cols-2 gap-4 text-xs font-mono">
                             <div>
                               <span className="text-slate-400 block font-bold">POSTO / GRADUAÇÃO:</span>
-                              <span className="text-slate-800 font-semibold">{studentSub.aluno?.posto_graduacao || "Soldado"}</span>
+                              <span
+                                data-print-hidden={hideStudentNamesInPrint ? 'true' : undefined}
+                                className={`text-slate-800 font-semibold ${
+                                  hideStudentNamesInPrint ? 'screen-only-inline print:hidden' : ''
+                                }`}
+                              >
+                                {studentSub.aluno?.posto_graduacao || "Soldado"}
+                              </span>
+                              {hideStudentNamesInPrint && (
+                                <span className="print-only-inline text-slate-800 font-semibold">Oculto no impresso</span>
+                              )}
                             </div>
                             <div>
                               <span className="text-slate-400 block font-bold">ORGANIZAÇÃO MILITAR (OM):</span>
-                              <span className="text-slate-800 font-semibold">{studentSub.aluno?.om || "Não especificado"}</span>
+                              <span
+                                data-print-hidden={hideStudentNamesInPrint ? 'true' : undefined}
+                                className={`text-slate-800 font-semibold ${
+                                  hideStudentNamesInPrint ? 'screen-only-inline print:hidden' : ''
+                                }`}
+                              >
+                                {studentSub.aluno?.om || "Não especificado"}
+                              </span>
+                              {hideStudentNamesInPrint && (
+                                <span className="print-only-inline text-slate-800 font-semibold">Oculto no impresso</span>
+                              )}
                             </div>
                             <div>
                               <span className="text-slate-400 block font-bold">CURSO REALIZADO:</span>
@@ -3338,9 +3510,8 @@ function RelatorioAvaliacaoAdminContent() {
                       </div>
 
                       {/* Detailed Questionnaire Responses - Faithful to the actual form */}
-                      <div className="print-page-break page-break-before break-before-page" data-page-break="true" />
-                      <div className="bg-white border-2 border-slate-900 rounded-xl p-6 shadow-xs space-y-6 print:rounded-none print:border-slate-950 relatorio-card">
-                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b pb-4 gap-2">
+                      <div className="bg-white border-2 border-slate-900 rounded-xl p-6 shadow-xs space-y-6 print:rounded-none print:border-slate-950 print-group-block break-inside-auto">
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b pb-4 gap-2 print-section-header print-avoid-break-after">
                           <div>
                             <h4 className="text-sm font-extrabold text-slate-900 font-mono uppercase tracking-wide flex items-center gap-1.5">
                               📝 Respostas Fielmente Registradas no Questionário
@@ -3357,8 +3528,8 @@ function RelatorioAvaliacaoAdminContent() {
                         {/* We organize it by the same 4 blocks */}
                         <div className="space-y-8">
                           {/* Part 1: Curso */}
-                          <div className="space-y-4">
-                            <h5 className="text-xs font-black text-indigo-700 uppercase tracking-widest bg-indigo-50 border border-indigo-100 px-3 py-2 rounded-lg flex items-center gap-1.5">
+                          <div className="space-y-4 break-inside-avoid print-avoid-break">
+                            <h5 className="text-xs font-black text-indigo-700 uppercase tracking-widest bg-indigo-50 border border-indigo-100 px-3 py-2 rounded-lg flex items-center gap-1.5 print-section-header print-avoid-break-after">
                               <span>📂</span> I. Avaliação do Curso
                             </h5>
                             <div className="grid grid-cols-1 gap-3">
@@ -3397,8 +3568,8 @@ function RelatorioAvaliacaoAdminContent() {
                           </div>
 
                           {/* Part 2: Instrutor */}
-                          <div className="space-y-4">
-                            <h5 className="text-xs font-black text-amber-700 uppercase tracking-widest bg-amber-50 border border-amber-100 px-3 py-2 rounded-lg flex items-center gap-1.5">
+                          <div className="space-y-4 break-inside-avoid print-avoid-break">
+                            <h5 className="text-xs font-black text-amber-700 uppercase tracking-widest bg-amber-50 border border-amber-100 px-3 py-2 rounded-lg flex items-center gap-1.5 print-section-header print-avoid-break-after">
                               <span>👨‍🏫</span> II. Avaliação do Instrutor ({studentSub.instrutor_nome || "Não especificado"})
                             </h5>
                             <div className="grid grid-cols-1 gap-3">
@@ -3437,8 +3608,8 @@ function RelatorioAvaliacaoAdminContent() {
                           </div>
 
                           {/* Part 3: Autoavaliação */}
-                          <div className="space-y-4">
-                            <h5 className="text-xs font-black text-emerald-700 uppercase tracking-widest bg-emerald-50 border border-emerald-100 px-3 py-2 rounded-lg flex items-center gap-1.5">
+                          <div className="space-y-4 break-inside-avoid print-avoid-break">
+                            <h5 className="text-xs font-black text-emerald-700 uppercase tracking-widest bg-emerald-50 border border-emerald-100 px-3 py-2 rounded-lg flex items-center gap-1.5 print-section-header print-avoid-break-after">
                               <span>👤</span> III. Autoavaliação do Aluno
                             </h5>
                             <div className="grid grid-cols-1 gap-3">
@@ -3477,8 +3648,8 @@ function RelatorioAvaliacaoAdminContent() {
                           </div>
 
                           {/* Part 4: Infraestrutura */}
-                          <div className="space-y-4">
-                            <h5 className="text-xs font-black text-rose-700 uppercase tracking-widest bg-rose-50 border border-rose-100 px-3 py-2 rounded-lg flex items-center gap-1.5">
+                          <div className="space-y-4 break-inside-avoid print-avoid-break">
+                            <h5 className="text-xs font-black text-rose-700 uppercase tracking-widest bg-rose-50 border border-rose-100 px-3 py-2 rounded-lg flex items-center gap-1.5 print-section-header print-avoid-break-after">
                               <span>🏢</span> IV. Avaliação da Infraestrutura
                             </h5>
                             <div className="grid grid-cols-1 gap-3">
@@ -3517,9 +3688,8 @@ function RelatorioAvaliacaoAdminContent() {
                           </div>
 
                           {/* Part 5: Comentários e Sugestões Abertas do Aluno */}
-                          <div className="print-page-break page-break-before break-before-page" data-page-break="true" />
-                          <div className="space-y-4 pt-4 border-t border-slate-200 break-inside-auto">
-                            <h5 className="text-xs font-black text-indigo-700 uppercase tracking-widest bg-indigo-50 border border-indigo-100 px-3 py-2 rounded-lg flex items-center gap-1.5 font-mono">
+                          <div className="space-y-4 pt-4 border-t border-slate-200 break-inside-auto print-group-block">
+                            <h5 className="text-xs font-black text-indigo-700 uppercase tracking-widest bg-indigo-50 border border-indigo-100 px-3 py-2 rounded-lg flex items-center gap-1.5 font-mono print-section-header print-avoid-break-after">
                               <span>💬</span> V. Observações, Sugestões e Comentários Abertos do Aluno
                             </h5>
                             
@@ -3584,10 +3754,22 @@ function RelatorioAvaliacaoAdminContent() {
                       </div>
 
                       {/* Audit verification tag */}
-                      <div className="bg-slate-50 print:bg-white border border-slate-200 rounded-lg p-4 text-xs font-mono flex items-center justify-between">
+                      <div className="bg-slate-50 print:bg-white border border-slate-200 rounded-lg p-4 text-xs font-mono flex items-center justify-between break-inside-avoid print-avoid-break">
                         <div>
                           <strong className="text-slate-850">ASSINATURA DIGITAL DO INSTRUMENTO DE QUALIDADE</strong>
-                          <p className="text-slate-500 mt-1">{studentSub.assinatura_digital}</p>
+                          <p
+                            data-print-hidden={hideStudentNamesInPrint ? 'true' : undefined}
+                            className={`text-slate-500 mt-1 ${
+                              hideStudentNamesInPrint ? 'screen-only-inline print:hidden' : ''
+                            }`}
+                          >
+                            {studentSub.assinatura_digital}
+                          </p>
+                          {hideStudentNamesInPrint && (
+                            <p className="print-only-block text-slate-500 mt-1">
+                              Assinatura digital registrada (identidade do aluno oculta na impressão)
+                            </p>
+                          )}
                         </div>
                         <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider bg-slate-100 print:bg-white border px-2 py-1 rounded">AUDITADO</span>
                       </div>
