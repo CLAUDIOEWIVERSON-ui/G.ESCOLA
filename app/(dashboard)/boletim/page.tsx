@@ -1681,6 +1681,13 @@ function BoletimContent() {
       }
       
       toast.success(language === 'pt' ? 'Nota salva com sucesso!' : 'Grade saved successfully!');
+      if (result?.completionNotification?.dispatched) {
+        toast.success(
+          language === 'pt'
+            ? `Mensagens de conclusão do curso e classificação enviadas automaticamente aos ${result.completionNotification.totalRanked} alunos da turma!`
+            : `Course completion & placement messages automatically sent to ${result.completionNotification.totalRanked} students!`
+        );
+      }
     } catch (err: any) {
       console.error('Error quick updating grade:', err);
       toast.error(language === 'pt' ? `Erro ao salvar a nota: ${err.message}` : `Error saving grade: ${err.message}`);
@@ -1760,6 +1767,13 @@ function BoletimContent() {
           ? `Notas de ${studentName} salvas com sucesso!`
           : `Grades for ${studentName} saved successfully!`
       );
+      if (result?.completionNotification?.dispatched) {
+        toast.success(
+          language === 'pt'
+            ? `Mensagens de conclusão do curso e classificação enviadas automaticamente aos ${result.completionNotification.totalRanked} alunos da turma!`
+            : `Course completion & placement messages automatically sent to ${result.completionNotification.totalRanked} students!`
+        );
+      }
     } catch (err: any) {
       console.error('Error saving student grades:', err);
       toast.error(
@@ -1891,11 +1905,20 @@ function BoletimContent() {
         throw new Error(errJson.error || 'Erro ao salvar todas as notas.');
       }
 
+      const batchResJson = await res.json().catch(() => ({}));
       toast.success(
         language === 'pt'
           ? `Todas as notas da turma (${boletimData.length} alunos) foram salvas com sucesso!`
           : `All class grades (${boletimData.length} students) saved successfully!`
       );
+      if (Array.isArray(batchResJson?.completionNotifications) && batchResJson.completionNotifications.length > 0) {
+        const totalSent = batchResJson.completionNotifications.reduce((acc: number, item: any) => acc + (item.totalRanked || 0), 0);
+        toast.success(
+          language === 'pt'
+            ? `Mensagens de conclusão do curso e classificação na turma enviadas automaticamente para ${totalSent} aluno(s)!`
+            : `Course completion & placement messages automatically sent to ${totalSent} student(s)!`
+        );
+      }
     } catch (err: any) {
       console.error('Error saving all grades:', err);
       toast.error(

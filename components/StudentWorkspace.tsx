@@ -22,6 +22,8 @@ import {
   User,
   MessageSquare,
   StickyNote,
+  Trophy,
+  Award,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useUser } from '@/lib/auth/UserContext';
@@ -699,7 +701,11 @@ export function StudentWorkspace() {
     }
   };
 
-  const unreadRecadosCount = recados.filter((r) => !r.lido).length;
+  const SYSTEM_COMPLETION_SENDER_ID = '00000000-0000-4000-8000-000000000001';
+  const completionRecados = recados.filter((r) => r.sender_id === SYSTEM_COMPLETION_SENDER_ID);
+  const monitorRecados = recados.filter((r) => r.sender_id !== SYSTEM_COMPLETION_SENDER_ID);
+  const unreadCompletionCount = completionRecados.filter((r) => !r.lido).length;
+  const unreadMonitorRecadosCount = monitorRecados.filter((r) => !r.lido).length;
 
   const isSurveyReleased = profile.liberar_formularios === true;
   const todayStr = getLocalTodayDateStr();
@@ -790,8 +796,115 @@ export function StudentWorkspace() {
       {/* Cartão de Identificação do Aluno */}
       <UserWorkspaceHeader />
 
+      {/* MENSAGENS AUTOMÁTICAS DE CONCLUSÃO DO CURSO E COLOCAÇÃO */}
+      {completionRecados.length > 0 && (
+        <motion.section
+          initial={{ opacity: 0, y: -6, scale: 0.99 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.25 }}
+          aria-label={isPt ? 'Conclusão do Curso e Classificação' : 'Course Completion & Placement'}
+          className="bg-white border-2 border-black rounded-2xl p-5 sm:p-6 shadow-[4px_4px_0px_0px_#000000] text-black space-y-4"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b-2 border-black pb-3.5">
+            <div className="flex items-center gap-3">
+              <div className="relative w-11 h-11 rounded-xl border-2 border-black bg-white flex items-center justify-center shrink-0">
+                {completionRecados.some((r) => /1º\s*lugar/i.test(`${r.titulo} ${r.mensagem}`)) ? (
+                  <Trophy size={22} className="text-black" />
+                ) : (
+                  <Award size={22} className="text-black" />
+                )}
+                {unreadCompletionCount > 0 && (
+                  <span className="absolute -top-1.5 -right-1.5 flex h-3.5 w-3.5">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-black opacity-40" />
+                    <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-black border border-white" />
+                  </span>
+                )}
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[10px] font-black uppercase tracking-widest px-2 py-0.5 border border-black rounded bg-white text-black">
+                    {isPt ? 'Resultado Final do Curso' : 'Final Course Result'}
+                  </span>
+                  {unreadCompletionCount > 0 && (
+                    <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-black text-white">
+                      {unreadCompletionCount} {unreadCompletionCount === 1 ? (isPt ? 'novo' : 'new') : (isPt ? 'novos' : 'new')}
+                    </span>
+                  )}
+                </div>
+                <h2 className="text-lg sm:text-xl font-black tracking-tight uppercase text-black mt-0.5">
+                  {isPt ? 'Conclusão do Curso' : 'Course Completion'}
+                </h2>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            {completionRecados.map((rec) => {
+              const isFirstPlace = /1º\s*lugar/i.test(`${rec.titulo} ${rec.mensagem}`);
+              return (
+                <div
+                  key={rec.id}
+                  className={cn(
+                    'rounded-xl border-2 border-black bg-white p-4 flex flex-col gap-2.5',
+                    !rec.lido && 'shadow-[3px_3px_0px_0px_#000000]'
+                  )}
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-black/15 pb-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-sm font-black uppercase tracking-tight text-black">
+                        {isFirstPlace ? <Trophy size={15} className="text-black" /> : <Award size={15} className="text-black" />}
+                        {rec.titulo || (isPt ? 'Conclusão do Curso' : 'Course Completion')}
+                      </span>
+                      {!rec.lido ? (
+                        <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-black text-white">
+                          {isPt ? 'Nova Mensagem' : 'New Message'}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border border-black bg-white text-black">
+                          <CheckCircle2 size={10} className="text-black" />
+                          {isPt ? 'Lido' : 'Read'}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 text-[11px] font-mono font-bold text-black">
+                      <Clock size={12} className="text-black" />
+                      <span>{rec.created_at ? new Date(rec.created_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—'}</span>
+                    </div>
+                  </div>
+
+                  <p className="text-xs sm:text-sm font-semibold text-black whitespace-pre-wrap leading-relaxed">
+                    {rec.mensagem}
+                  </p>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-black">
+                      <GraduationCap size={12} className="text-black" />
+                      {rec.sender_name || (isPt ? 'Coordenação Acadêmica' : 'Academic Coordination')}
+                    </span>
+
+                    {!rec.lido && (
+                      <Glossy3DButton
+                        type="button"
+                        tone="lime"
+                        mobileOnly
+                        disabled={markingReadId === rec.id}
+                        onClick={() => handleMarkRecadoAsRead(rec.id)}
+                        className="px-3.5 py-2 rounded-lg bg-white hover:bg-slate-100 text-black border-2 border-black text-[11px] font-black uppercase tracking-wider cursor-pointer"
+                      >
+                        <CheckCircle2 size={12} className="text-black" />
+                        <span>{markingReadId === rec.id ? (isPt ? 'Salvando...' : 'Saving...') : (isPt ? 'Marcar como lido' : 'Mark as read')}</span>
+                      </Glossy3DButton>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </motion.section>
+      )}
+
       {/* RECADOS INDIVIDUAIS DO ACOMPANHANTE DA TURMA */}
-      {recados.length > 0 && (
+      {monitorRecados.length > 0 && (
         <motion.section
           initial={{ opacity: 0, y: -6, scale: 0.99 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -803,7 +916,7 @@ export function StudentWorkspace() {
             <div className="flex items-center gap-3">
               <div className="relative w-11 h-11 rounded-xl border-2 border-black bg-white flex items-center justify-center shrink-0">
                 <MessageSquare size={22} className="text-black" />
-                {unreadRecadosCount > 0 && (
+                {unreadMonitorRecadosCount > 0 && (
                   <span className="absolute -top-1.5 -right-1.5 flex h-3.5 w-3.5">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-black opacity-40" />
                     <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-black border border-white" />
@@ -815,9 +928,9 @@ export function StudentWorkspace() {
                   <span className="text-[10px] font-black uppercase tracking-widest px-2 py-0.5 border border-black rounded bg-white text-black">
                     {isPt ? 'Recado Individual' : 'Individual Message'}
                   </span>
-                  {unreadRecadosCount > 0 && (
+                  {unreadMonitorRecadosCount > 0 && (
                     <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-black text-white">
-                      {unreadRecadosCount} {unreadRecadosCount === 1 ? (isPt ? 'novo' : 'new') : (isPt ? 'novos' : 'new')}
+                      {unreadMonitorRecadosCount} {unreadMonitorRecadosCount === 1 ? (isPt ? 'novo' : 'new') : (isPt ? 'novos' : 'new')}
                     </span>
                   )}
                 </div>
@@ -829,7 +942,7 @@ export function StudentWorkspace() {
           </div>
 
           <div className="space-y-3">
-            {recados.map((rec) => (
+            {monitorRecados.map((rec) => (
               <div
                 key={rec.id}
                 className={cn(

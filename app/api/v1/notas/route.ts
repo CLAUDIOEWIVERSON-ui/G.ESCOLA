@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabaseAdmin, isSupabaseAdminConfigured } from '@/lib/supabase/admin';
 import { supabase as clientSupabase } from '@/lib/supabase/client';
 import { ensureNotGuest } from '@/lib/auth/serverAuth';
+import { evaluateAndDispatchCourseCompletionMessages } from '@/lib/courseCompletionMessages';
 
 export const dynamic = 'force-dynamic';
 
@@ -46,6 +47,7 @@ export async function POST(request: Request) {
     if (Array.isArray(body) || (body && Array.isArray(body.batch))) {
       const items = Array.isArray(body) ? body : body.batch;
       const results = [];
+      const touchedTurmaIds = new Set<string>();
 
       for (const item of items) {
         const {
@@ -63,6 +65,7 @@ export async function POST(request: Request) {
         } = item;
 
         if (!aluno_id || !turma_id) continue;
+        touchedTurmaIds.add(String(turma_id));
 
         let anoLetivo = requestedAnoLetivo ? parseInt(requestedAnoLetivo) : null;
         let resolvedCursoId = curso_id;
@@ -190,7 +193,27 @@ export async function POST(request: Request) {
         }
       }
 
-      return NextResponse.json({ success: true, count: results.length, data: results }, { status: 200 });
+      const completionNotifications = [];
+      for (const tId of touchedTurmaIds) {
+        try {
+          const summary = await evaluateAndDispatchCourseCompletionMessages(db, tId);
+          if (summary.dispatched) {
+            completionNotifications.push(summary);
+          }
+        } catch (notifErr) {
+          console.error('Non-fatal error dispatching course completion messages:', notifErr);
+        }
+      }
+
+      return NextResponse.json(
+        {
+          success: true,
+          count: results.length,
+          data: results,
+          completionNotifications,
+        },
+        { status: 200 }
+      );
     }
 
     const {
@@ -386,7 +409,24 @@ export async function POST(request: Request) {
       savedData = data;
     }
 
-    return NextResponse.json({ success: true, data: savedData }, { status: 200 });
+    let completionNotification = null;
+    try {
+      const summary = await evaluateAndDispatchCourseCompletionMessages(db, String(turma_id));
+      if (summary.dispatched) {
+        completionNotification = summary;
+      }
+    } catch (notifErr) {
+      console.error('Non-fatal error dispatching course completion messages:', notifErr);
+    }
+
+    return NextResponse.json(
+      {
+        success: true,
+        data: savedData,
+        completionNotification,
+      },
+      { status: 200 }
+    );
   } catch (error: any) {
     console.error('Error in POST /api/v1/notas:', error);
     return NextResponse.json({ error: error.message || 'Erro ao salvar a nota.' }, { status: 500 });

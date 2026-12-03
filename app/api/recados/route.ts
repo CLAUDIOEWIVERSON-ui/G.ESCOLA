@@ -1,34 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUserRole } from '@/lib/auth/serverAuth';
 import { supabaseAdmin, isSupabaseAdminConfigured } from '@/lib/supabase/admin';
+import {
+  RecadoRecord,
+  SYSTEM_COMPLETION_SENDER_ID,
+  isMissingRecadosTableError,
+  readStorageRecados,
+  writeStorageRecados,
+} from '@/lib/recadosStore';
+import { evaluateAndDispatchCourseCompletionMessages } from '@/lib/courseCompletionMessages';
 
 export const dynamic = 'force-dynamic';
 
-const BUCKET_NAME = 'recados';
-const INDEX_FILE_PATH = '_index.json';
-
-interface RecadoRecord {
-  id: string;
-  turma_id: string;
-  aluno_id: string;
-  sender_id: string;
-  sender_name: string;
-  titulo: string;
-  mensagem: string;
-  lido: boolean;
-  lido_em: string | null;
-  created_at: string;
-}
-
 function isMissingTableError(err: any): boolean {
-  const msg = `${err?.message || ''} ${err?.details || ''} ${err?.hint || ''}`.toLowerCase();
-  return (
-    err?.code === '42P01' ||
-    err?.code === 'PGRST205' ||
-    msg.includes('recados_alunos') ||
-    msg.includes('schema cache') ||
-    msg.includes('does not exist')
-  );
+  return isMissingRecadosTableError(err);
 }
 
 function isMobileRequest(req: NextRequest): boolean {
@@ -39,42 +24,6 @@ function isMobileRequest(req: NextRequest): boolean {
   const isMobileUa = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|Tablet/i.test(ua);
 
   return clientDevice === 'mobile' && (isMobileUa || chMobile === '?1' || touchHeader === '1');
-}
-
-async function ensureStorageBucket() {
-  try {
-    const { data: buckets } = await supabaseAdmin.storage.listBuckets();
-    if (!buckets?.some((b) => b.name === BUCKET_NAME)) {
-      await supabaseAdmin.storage.createBucket(BUCKET_NAME, { public: false });
-    }
-  } catch {
-    // Ignore if bucket already exists
-  }
-}
-
-async function readStorageRecados(): Promise<RecadoRecord[]> {
-  try {
-    await ensureStorageBucket();
-    const { data, error } = await supabaseAdmin.storage.from(BUCKET_NAME).download(INDEX_FILE_PATH);
-    if (error || !data) return [];
-    const text = await data.text();
-    const parsed = JSON.parse(text);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-async function writeStorageRecados(records: RecadoRecord[]): Promise<void> {
-  await ensureStorageBucket();
-  const payload = JSON.stringify(records);
-  const blob = new Blob([payload], { type: 'application/json' });
-  const { error } = await supabaseAdmin.storage
-    .from(BUCKET_NAME)
-    .upload(INDEX_FILE_PATH, blob, { upsert: true, contentType: 'application/json' });
-  if (error) {
-    throw new Error(error.message || 'Falha ao salvar recados no armazenamento.');
-  }
 }
 
 async function resolveAssignedTurmaId(user: any): Promise<string | null> {
@@ -186,9 +135,17 @@ export async function GET(req: NextRequest) {
     let usedFallback = false;
 
     if (role === 'aluno') {
-      const { studentId } = await resolveStudentForUser(user);
+      const { studentId, turmaId } = await resolveStudentForUser(user);
       if (!studentId) {
         return NextResponse.json({ recados: [] });
+      }
+
+      if (turmaId) {
+        try {
+          await evaluateAndDispatchCourseCompletionMessages(supabaseAdmin, turmaId);
+        } catch (evalErr) {
+          console.warn('[api/recados GET] Non-fatal completion eval error:', evalErr);
+        }
       }
 
       const { data, error } = await supabaseAdmin
@@ -216,6 +173,7 @@ export async function GET(req: NextRequest) {
         .from('recados_alunos')
         .select('*')
         .eq('turma_id', assignedTurmaId)
+        .neq('sender_id', SYSTEM_COMPLETION_SENDER_ID)
         .order('created_at', { ascending: false });
 
       if (requestedAlunoId) {
@@ -227,7 +185,10 @@ export async function GET(req: NextRequest) {
         usedFallback = true;
         const all = await readStorageRecados();
         rows = all.filter(
-          (r) => r.turma_id === assignedTurmaId && (!requestedAlunoId || r.aluno_id === requestedAlunoId)
+          (r) =>
+            r.turma_id === assignedTurmaId &&
+            r.sender_id !== SYSTEM_COMPLETION_SENDER_ID &&
+            (!requestedAlunoId || r.aluno_id === requestedAlunoId)
         );
       } else if (error) {
         throw error;
