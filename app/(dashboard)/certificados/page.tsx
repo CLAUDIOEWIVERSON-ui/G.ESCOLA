@@ -44,10 +44,6 @@ import { useUser } from '@/lib/auth/UserContext';
 import { fetchWithAuth } from '@/lib/api';
 import { cn, getCleanTurmaName } from '@/lib/utils';
 import { getHtml2Canvas, savePDFWithDialog } from '@/lib/printDocumentUtils';
-import {
-  applyPreparedMediaToRoot,
-  prepareCertificateMediaSnapshot,
-} from '@/lib/certificateExportUtils';
 import { makeFrameCenterTransparent } from '@/lib/certificateImageUtils';
 import {
   CertificateCourseScope,
@@ -2893,7 +2889,22 @@ export default function CertificadosPage() {
     const el = document.getElementById(elementId);
     if (!el) throw new Error(`Elemento ${elementId} não encontrado`);
 
-    const preparedMedia = await prepareCertificateMediaSnapshot(el);
+    const frameWaitStart = Date.now();
+    while (el.querySelector('[data-frame-processing="true"]') && Date.now() - frameWaitStart < 1500) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 40));
+    }
+
+    const imgs = Array.from(el.querySelectorAll('img'));
+    await Promise.all(
+      imgs.map((img) =>
+        img.complete && img.naturalWidth > 0
+          ? Promise.resolve()
+          : new Promise<void>((resolve) => {
+              img.addEventListener('load', () => resolve(), { once: true });
+              img.addEventListener('error', () => resolve(), { once: true });
+            })
+      )
+    );
 
     const canvas = await html2canvas(el, {
       scale: 2,
@@ -2905,11 +2916,6 @@ export default function CertificadosPage() {
       height: sheetH,
       windowWidth: sheetW,
       windowHeight: sheetH,
-      scrollX: 0,
-      scrollY: 0,
-      onclone: async (_clonedDoc: Document, clonedEl: HTMLElement) => {
-        await applyPreparedMediaToRoot(clonedEl, preparedMedia);
-      },
     });
 
     const imgData = canvas.toDataURL('image/jpeg', 0.96);
@@ -3014,8 +3020,8 @@ export default function CertificadosPage() {
     }
   };
 
-  // Print Front & Back using dedicated isolated iframe with fully inlined crests/images
-  const handlePrintCertificate = async () => {
+  // Print Front & Back using dedicated isolated iframe
+  const handlePrintCertificate = () => {
     const frontEl = document.getElementById('cert-export-front');
     const backEl = document.getElementById('cert-export-back');
     if (!frontEl && !backEl) {
@@ -3023,46 +3029,37 @@ export default function CertificadosPage() {
       return;
     }
 
-    const toastId = toast.loading('Preparando brasões e impressão do certificado...');
+    const existing = document.getElementById('cert-print-iframe');
+    if (existing) existing.remove();
 
-    try {
-      const prepareSideHtml = async (sourceEl: HTMLElement): Promise<string> => {
-        const prepared = await prepareCertificateMediaSnapshot(sourceEl);
-        const clone = sourceEl.cloneNode(true) as HTMLElement;
-        await applyPreparedMediaToRoot(clone, prepared);
-        return `<div class="cert-page">${clone.outerHTML}</div>`;
-      };
+    const iframe = document.createElement('iframe');
+    iframe.id = 'cert-print-iframe';
+    iframe.style.position = 'fixed';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    iframe.style.visibility = 'hidden';
+    document.body.appendChild(iframe);
 
-      const pageParts: string[] = [];
-      if (previewMode !== 'back' && frontEl) {
-        pageParts.push(await prepareSideHtml(frontEl));
-      }
-      if (previewMode !== 'front' && backEl) {
-        pageParts.push(await prepareSideHtml(backEl));
-      }
-      const pagesHtml = pageParts.join('');
+    const doc = iframe.contentWindow?.document || iframe.contentDocument;
+    if (!doc) {
+      window.print();
+      return;
+    }
 
-      const existing = document.getElementById('cert-print-iframe');
-      if (existing) existing.remove();
+    const pagesHtml = [
+      previewMode !== 'back' && frontEl
+        ? `<div class="cert-page">${frontEl.outerHTML}</div>`
+        : '',
+      previewMode !== 'front' && backEl
+        ? `<div class="cert-page">${backEl.outerHTML}</div>`
+        : '',
+    ]
+      .filter(Boolean)
+      .join('');
 
-      const iframe = document.createElement('iframe');
-      iframe.id = 'cert-print-iframe';
-      iframe.style.position = 'fixed';
-      iframe.style.width = '0';
-      iframe.style.height = '0';
-      iframe.style.border = '0';
-      iframe.style.visibility = 'hidden';
-      document.body.appendChild(iframe);
-
-      const doc = iframe.contentWindow?.document || iframe.contentDocument;
-      if (!doc) {
-        toast.dismiss(toastId);
-        window.print();
-        return;
-      }
-
-      doc.open();
-      doc.write(`
+    doc.open();
+    doc.write(`
       <!DOCTYPE html>
       <html lang="pt-BR">
       <head>
@@ -3111,51 +3108,16 @@ export default function CertificadosPage() {
       <body>${pagesHtml}</body>
       </html>
     `);
-      doc.close();
+    doc.close();
 
-      const waitImages = Promise.all(
-        Array.from(doc.querySelectorAll('img')).map((img) => {
-          if (img.complete) {
-            return typeof img.decode === 'function' ? img.decode().catch(() => {}) : Promise.resolve();
-          }
-          return new Promise<void>((resolve) => {
-            const timer = setTimeout(resolve, 4000);
-            const done = () => {
-              clearTimeout(timer);
-              if (typeof img.decode === 'function') {
-                img.decode().catch(() => {}).finally(resolve);
-              } else {
-                resolve();
-              }
-            };
-            img.addEventListener('load', done, { once: true });
-            img.addEventListener('error', () => {
-              clearTimeout(timer);
-              resolve();
-            }, { once: true });
-          });
-        })
-      );
-
-      const waitFonts = doc.fonts?.ready
-        ? Promise.race([doc.fonts.ready, new Promise<void>((r) => setTimeout(r, 2500))])
-        : Promise.resolve();
-
-      await Promise.all([waitImages, waitFonts]);
-      await new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 80)))
-      );
-
-      toast.dismiss(toastId);
+    setTimeout(() => {
       try {
         iframe.contentWindow?.focus();
         iframe.contentWindow?.print();
       } catch {
         window.print();
       }
-    } catch (err: any) {
-      toast.error(err?.message || 'Erro ao preparar impressão do certificado.', { id: toastId });
-    }
+    }, 350);
   };
 
   const insertPlaceholder = (token: string) => {
