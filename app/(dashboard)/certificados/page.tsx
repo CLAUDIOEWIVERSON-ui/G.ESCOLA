@@ -34,6 +34,8 @@ import {
   FilePlus,
   Crosshair,
   Type,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase/client';
@@ -42,6 +44,10 @@ import { useUser } from '@/lib/auth/UserContext';
 import { fetchWithAuth } from '@/lib/api';
 import { cn, getCleanTurmaName } from '@/lib/utils';
 import { getHtml2Canvas, savePDFWithDialog } from '@/lib/printDocumentUtils';
+import {
+  applyPreparedMediaToRoot,
+  prepareCertificateMediaSnapshot,
+} from '@/lib/certificateExportUtils';
 import { makeFrameCenterTransparent } from '@/lib/certificateImageUtils';
 import {
   CertificateCourseScope,
@@ -211,6 +217,7 @@ export default function CertificadosPage() {
 
   // Saved templates & turma association
   const [savedTemplates, setSavedTemplates] = useState<SavedTemplateRecord[]>([]);
+  const [showSavedSidebar, setShowSavedSidebar] = useState(true);
   const [savingTemplate, setSavingTemplate] = useState(false);
   const [loadingTemplates, setLoadingTemplates] = useState(false);
   const [showNewModelForm, setShowNewModelForm] = useState(false);
@@ -291,19 +298,23 @@ export default function CertificadosPage() {
   // Auto-fit preview scale based on container width
   useEffect(() => {
     const el = previewContainerRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
+    if (!el) return;
+    const syncWidth = (w: number) => {
+      if (w > 200) {
+        const nextW = Math.round(w - 32);
+        setAutoFitWidth((prev) => (prev === nextW ? prev : nextW));
+      }
+    };
+    syncWidth(el.getBoundingClientRect().width);
+    if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver((entries) => {
       for (const entry of entries) {
-        const w = entry.contentRect.width;
-        if (w > 200) {
-          const nextW = Math.round(w - 32);
-          setAutoFitWidth((prev) => (prev === nextW ? prev : nextW));
-        }
+        syncWidth(entry.contentRect.width);
       }
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [showSavedSidebar]);
 
   useEffect(() => {
     if (!fullscreenPreview) return;
@@ -2882,22 +2893,7 @@ export default function CertificadosPage() {
     const el = document.getElementById(elementId);
     if (!el) throw new Error(`Elemento ${elementId} não encontrado`);
 
-    const frameWaitStart = Date.now();
-    while (el.querySelector('[data-frame-processing="true"]') && Date.now() - frameWaitStart < 1500) {
-      await new Promise<void>((resolve) => setTimeout(resolve, 40));
-    }
-
-    const imgs = Array.from(el.querySelectorAll('img'));
-    await Promise.all(
-      imgs.map((img) =>
-        img.complete && img.naturalWidth > 0
-          ? Promise.resolve()
-          : new Promise<void>((resolve) => {
-              img.addEventListener('load', () => resolve(), { once: true });
-              img.addEventListener('error', () => resolve(), { once: true });
-            })
-      )
-    );
+    const preparedMedia = await prepareCertificateMediaSnapshot(el);
 
     const canvas = await html2canvas(el, {
       scale: 2,
@@ -2909,6 +2905,11 @@ export default function CertificadosPage() {
       height: sheetH,
       windowWidth: sheetW,
       windowHeight: sheetH,
+      scrollX: 0,
+      scrollY: 0,
+      onclone: async (_clonedDoc: Document, clonedEl: HTMLElement) => {
+        await applyPreparedMediaToRoot(clonedEl, preparedMedia);
+      },
     });
 
     const imgData = canvas.toDataURL('image/jpeg', 0.96);
@@ -3013,8 +3014,8 @@ export default function CertificadosPage() {
     }
   };
 
-  // Print Front & Back using dedicated isolated iframe
-  const handlePrintCertificate = () => {
+  // Print Front & Back using dedicated isolated iframe with fully inlined crests/images
+  const handlePrintCertificate = async () => {
     const frontEl = document.getElementById('cert-export-front');
     const backEl = document.getElementById('cert-export-back');
     if (!frontEl && !backEl) {
@@ -3022,37 +3023,46 @@ export default function CertificadosPage() {
       return;
     }
 
-    const existing = document.getElementById('cert-print-iframe');
-    if (existing) existing.remove();
+    const toastId = toast.loading('Preparando brasões e impressão do certificado...');
 
-    const iframe = document.createElement('iframe');
-    iframe.id = 'cert-print-iframe';
-    iframe.style.position = 'fixed';
-    iframe.style.width = '0';
-    iframe.style.height = '0';
-    iframe.style.border = '0';
-    iframe.style.visibility = 'hidden';
-    document.body.appendChild(iframe);
+    try {
+      const prepareSideHtml = async (sourceEl: HTMLElement): Promise<string> => {
+        const prepared = await prepareCertificateMediaSnapshot(sourceEl);
+        const clone = sourceEl.cloneNode(true) as HTMLElement;
+        await applyPreparedMediaToRoot(clone, prepared);
+        return `<div class="cert-page">${clone.outerHTML}</div>`;
+      };
 
-    const doc = iframe.contentWindow?.document || iframe.contentDocument;
-    if (!doc) {
-      window.print();
-      return;
-    }
+      const pageParts: string[] = [];
+      if (previewMode !== 'back' && frontEl) {
+        pageParts.push(await prepareSideHtml(frontEl));
+      }
+      if (previewMode !== 'front' && backEl) {
+        pageParts.push(await prepareSideHtml(backEl));
+      }
+      const pagesHtml = pageParts.join('');
 
-    const pagesHtml = [
-      previewMode !== 'back' && frontEl
-        ? `<div class="cert-page">${frontEl.outerHTML}</div>`
-        : '',
-      previewMode !== 'front' && backEl
-        ? `<div class="cert-page">${backEl.outerHTML}</div>`
-        : '',
-    ]
-      .filter(Boolean)
-      .join('');
+      const existing = document.getElementById('cert-print-iframe');
+      if (existing) existing.remove();
 
-    doc.open();
-    doc.write(`
+      const iframe = document.createElement('iframe');
+      iframe.id = 'cert-print-iframe';
+      iframe.style.position = 'fixed';
+      iframe.style.width = '0';
+      iframe.style.height = '0';
+      iframe.style.border = '0';
+      iframe.style.visibility = 'hidden';
+      document.body.appendChild(iframe);
+
+      const doc = iframe.contentWindow?.document || iframe.contentDocument;
+      if (!doc) {
+        toast.dismiss(toastId);
+        window.print();
+        return;
+      }
+
+      doc.open();
+      doc.write(`
       <!DOCTYPE html>
       <html lang="pt-BR">
       <head>
@@ -3101,16 +3111,51 @@ export default function CertificadosPage() {
       <body>${pagesHtml}</body>
       </html>
     `);
-    doc.close();
+      doc.close();
 
-    setTimeout(() => {
+      const waitImages = Promise.all(
+        Array.from(doc.querySelectorAll('img')).map((img) => {
+          if (img.complete) {
+            return typeof img.decode === 'function' ? img.decode().catch(() => {}) : Promise.resolve();
+          }
+          return new Promise<void>((resolve) => {
+            const timer = setTimeout(resolve, 4000);
+            const done = () => {
+              clearTimeout(timer);
+              if (typeof img.decode === 'function') {
+                img.decode().catch(() => {}).finally(resolve);
+              } else {
+                resolve();
+              }
+            };
+            img.addEventListener('load', done, { once: true });
+            img.addEventListener('error', () => {
+              clearTimeout(timer);
+              resolve();
+            }, { once: true });
+          });
+        })
+      );
+
+      const waitFonts = doc.fonts?.ready
+        ? Promise.race([doc.fonts.ready, new Promise<void>((r) => setTimeout(r, 2500))])
+        : Promise.resolve();
+
+      await Promise.all([waitImages, waitFonts]);
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 80)))
+      );
+
+      toast.dismiss(toastId);
       try {
         iframe.contentWindow?.focus();
         iframe.contentWindow?.print();
       } catch {
         window.print();
       }
-    }, 350);
+    } catch (err: any) {
+      toast.error(err?.message || 'Erro ao preparar impressão do certificado.', { id: toastId });
+    }
   };
 
   const insertPlaceholder = (token: string) => {
@@ -4456,10 +4501,324 @@ export default function CertificadosPage() {
               </div>
             )}
 
+        {/* SIDE-BY-SIDE WORKSPACE: Relação de Certificados Salvos ao lado do Certificado */}
+        <div
+          className={cn(
+            'grid grid-cols-1 gap-4 items-start',
+            showSavedSidebar && 'lg:grid-cols-[310px_minmax(0,1fr)] xl:grid-cols-[330px_minmax(0,1fr)]'
+          )}
+        >
+          {showSavedSidebar && (
+            <aside
+              aria-label="Relação de Certificados Salvos"
+              className="w-full bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)]"
+            >
+              <div className="px-3.5 py-3 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2 shrink-0">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <BookmarkCheck size={15} className="text-blue-900 shrink-0" />
+                    <h2 className="text-xs font-black uppercase tracking-wider text-slate-900 truncate">
+                      Certificados Salvos
+                    </h2>
+                  </div>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    {savedTemplates.length}{' '}
+                    {savedTemplates.length === 1 ? 'modelo salvo' : 'modelos salvos'} · clique para exibir
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={loadSavedTemplates}
+                    className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-900"
+                    title="Atualizar lista de certificados salvos"
+                  >
+                    <RefreshCw size={13} className={loadingTemplates ? 'animate-spin' : ''} />
+                  </button>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedObject(null);
+                        setShowNewModelForm(true);
+                        setEditorTab('modelos');
+                      }}
+                      className="px-2 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-900"
+                      title="Criar novo certificado do zero"
+                    >
+                      <Plus size={12} />
+                      <span>Novo</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setShowSavedSidebar(false)}
+                    className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-900"
+                    title="Ocultar relação lateral"
+                    aria-label="Ocultar relação de certificados salvos"
+                  >
+                    <PanelLeftClose size={14} />
+                  </button>
+                </div>
+              </div>
+
+              <div className="p-3 border-b border-slate-100 space-y-2 shrink-0">
+                <div className="relative">
+                  <Search
+                    size={13}
+                    className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
+                  />
+                  <input
+                    type="text"
+                    value={modelSearchQuery}
+                    onChange={(e) => setModelSearchQuery(e.target.value)}
+                    placeholder="Buscar certificado salvo..."
+                    className="w-full pl-8 pr-7 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  />
+                  {modelSearchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setModelSearchQuery('')}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                      title="Limpar busca"
+                    >
+                      <X size={12} />
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-3 gap-1 p-0.5 bg-slate-100 rounded-lg">
+                  {[
+                    { id: 'all' as const, label: 'Todos' },
+                    { id: 'linked' as const, label: 'Turma' },
+                    { id: 'general' as const, label: 'Gerais' },
+                  ].map((flt) => (
+                    <button
+                      key={flt.id}
+                      type="button"
+                      onClick={() => setModelFilterMode(flt.id)}
+                      className={cn(
+                        'px-2 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer',
+                        modelFilterMode === flt.id
+                          ? 'bg-white text-slate-900 shadow-2xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      )}
+                    >
+                      {flt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="p-2.5 space-y-1.5 overflow-y-auto custom-scrollbar max-h-[300px] lg:max-h-none lg:flex-1">
+                {loadingTemplates ? (
+                  <div className="py-8 flex items-center justify-center gap-2 text-xs text-slate-500">
+                    <Loader2 size={15} className="animate-spin" />
+                    <span>Carregando certificados...</span>
+                  </div>
+                ) : savedTemplates.length === 0 ? (
+                  <div className="p-4 text-center rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500 space-y-2">
+                    <p>Nenhum certificado salvo ainda.</p>
+                    {canEdit && (
+                      <button
+                        type="button"
+                        onClick={handleSaveActiveModelNow}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold cursor-pointer"
+                      >
+                        <Save size={12} />
+                        <span>Salvar Certificado Atual</span>
+                      </button>
+                    )}
+                  </div>
+                ) : filteredSavedTemplates.length === 0 ? (
+                  <div className="p-4 text-center rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500 space-y-2">
+                    <p>Nenhum certificado corresponde ao filtro.</p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setModelSearchQuery('');
+                        setModelFilterMode('all');
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 text-[11px] font-bold hover:bg-slate-100 cursor-pointer"
+                    >
+                      Limpar filtros
+                    </button>
+                  </div>
+                ) : (
+                  filteredSavedTemplates.map((rec, idx) => {
+                    const td = rec.template_data;
+                    const linkedTurmaId = rec.turma_id || td?.turmaId || null;
+                    const linkedTurmaLabel = getTurmaDisplayLabel(linkedTurmaId);
+                    const isActiveModel = Boolean(template.id && rec.id === template.id);
+                    const isPortraitModel = td?.orientacao === 'portrait';
+                    const isRenamingThis = renamingModelId === rec.id;
+
+                    return (
+                      <div
+                        key={rec.id}
+                        className={cn(
+                          'rounded-xl border transition-all',
+                          isActiveModel
+                            ? 'bg-blue-50/85 border-blue-900 shadow-2xs'
+                            : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/80'
+                        )}
+                      >
+                        {isRenamingThis ? (
+                          <div className="p-2.5 flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              autoFocus
+                              value={renamingModelValue}
+                              onChange={(e) => setRenamingModelValue(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  void handleRenameSavedModel(rec.id, renamingModelValue);
+                                } else if (e.key === 'Escape') {
+                                  setRenamingModelId(null);
+                                }
+                              }}
+                              className="flex-1 min-w-0 px-2 py-1 bg-white border border-blue-400 rounded-lg text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleRenameSavedModel(rec.id, renamingModelValue)
+                              }
+                              className="px-2 py-1 rounded-lg bg-blue-900 text-white text-[10px] font-bold cursor-pointer shrink-0"
+                            >
+                              Salvar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setRenamingModelId(null)}
+                              className="p-1 rounded-lg hover:bg-slate-200 text-slate-500 cursor-pointer shrink-0"
+                            >
+                              <X size={12} />
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="flex items-stretch gap-1 p-2">
+                            <button
+                              type="button"
+                              aria-pressed={isActiveModel}
+                              onClick={() =>
+                                handleLoadSavedTemplateRecord(rec, {
+                                  syncPreviewTurma: !selectedTurmaId,
+                                })
+                              }
+                              className="flex-1 min-w-0 text-left rounded-lg px-1.5 py-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-900"
+                            >
+                              <div className="flex items-center justify-between gap-1.5">
+                                <span
+                                  className={cn(
+                                    'text-xs font-bold truncate',
+                                    isActiveModel ? 'text-blue-950' : 'text-slate-900'
+                                  )}
+                                >
+                                  {idx + 1}. {td?.nomeModelo || 'Modelo de Certificado'}
+                                </span>
+                                {isActiveModel && (
+                                  <span className="text-[10px] font-black text-blue-900 shrink-0">
+                                    Em exibição
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="mt-0.5 text-[11px] text-slate-500 truncate">
+                                <span>{isPortraitModel ? 'Retrato' : 'Paisagem'}</span>
+                                <span aria-hidden="true"> · </span>
+                                <span className={linkedTurmaLabel ? 'text-slate-700 font-medium' : ''}>
+                                  {linkedTurmaLabel || 'Modelo geral'}
+                                </span>
+                              </div>
+
+                              {td?.titulo && (
+                                <p className="mt-0.5 text-[10px] text-slate-400 truncate">
+                                  {td.titulo}
+                                </p>
+                              )}
+                            </button>
+
+                            {canEdit && (
+                              <div className="flex flex-col justify-center gap-0.5 shrink-0 border-l border-slate-100 pl-1">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setRenamingModelId(rec.id);
+                                    setRenamingModelValue(
+                                      td?.nomeModelo || 'Modelo de Certificado'
+                                    );
+                                  }}
+                                  className="p-1 rounded hover:bg-slate-200/70 text-slate-500 hover:text-slate-800 cursor-pointer"
+                                  title="Renomear certificado salvo"
+                                >
+                                  <Pencil size={11} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    void handleDuplicateSavedModel(rec);
+                                  }}
+                                  className="p-1 rounded hover:bg-indigo-100 text-slate-500 hover:text-indigo-800 cursor-pointer"
+                                  title="Duplicar certificado salvo"
+                                >
+                                  <Copy size={11} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    void handleDeleteSavedTemplate(rec.id);
+                                  }}
+                                  className="p-1 rounded hover:bg-rose-100 text-slate-400 hover:text-rose-700 cursor-pointer"
+                                  title="Excluir certificado salvo"
+                                >
+                                  <Trash2 size={11} />
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              <div className="px-3 py-2 border-t border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedObject(null);
+                    setEditorTab('modelos');
+                  }}
+                  className="text-[11px] font-bold text-blue-900 hover:underline cursor-pointer"
+                >
+                  Gerenciar / Criar do zero
+                </button>
+                {canEdit && (
+                  <button
+                    type="button"
+                    onClick={openSaveAsNewModal}
+                    className="text-[11px] font-bold text-slate-600 hover:text-slate-900 cursor-pointer flex items-center gap-1"
+                    title="Salvar cópia independente do certificado atual"
+                  >
+                    <Copy size={11} />
+                    <span>Salvar Cópia</span>
+                  </button>
+                )}
+              </div>
+            </aside>
+          )}
+
         {/* ALWAYS FULL-WIDTH LARGE PREVIEW (Frente e Verso) */}
         <div
           ref={previewContainerRef}
-          className="w-full bg-slate-100 rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4"
+          className="w-full min-w-0 bg-slate-100 rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4"
         >
           {/* Preview Controls Bar */}
           <div className="bg-white p-2.5 sm:p-3 rounded-xl border border-slate-200 shadow-2xs">
@@ -4467,9 +4826,22 @@ export default function CertificadosPage() {
               {/* Categoria 1: Visualização & Navegação */}
               <div className="flex flex-col justify-between gap-1.5 bg-slate-50/80 border border-slate-200/80 rounded-xl px-2.5 py-2 flex-1 min-w-[260px]">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">
-                    Visualização
-                  </span>
+                  <div className="flex items-center gap-2">
+                    {!showSavedSidebar && (
+                      <button
+                        type="button"
+                        onClick={() => setShowSavedSidebar(true)}
+                        className="px-2 py-0.5 rounded-md bg-blue-900 hover:bg-blue-950 text-white text-[10px] font-bold flex items-center gap-1 cursor-pointer"
+                        title="Exibir relação de certificados salvos ao lado"
+                      >
+                        <PanelLeftOpen size={12} />
+                        <span>Salvos ({savedTemplates.length})</span>
+                      </button>
+                    )}
+                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                      Visualização
+                    </span>
+                  </div>
                   {turmaStudents.length > 1 && (
                     <div className="inline-flex items-center gap-1 border border-slate-200 rounded-md px-1 py-0.5 bg-white">
                       <button
@@ -4910,6 +5282,7 @@ export default function CertificadosPage() {
               </div>
             )}
           </div>
+        </div>
         </div>
           </div>
         );
