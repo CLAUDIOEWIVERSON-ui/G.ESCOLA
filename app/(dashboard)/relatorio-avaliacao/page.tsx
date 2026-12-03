@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import navalMissionLogo from '@/src/assets/images/regenerated_image_1782409801823.png';
-import { useState, useEffect, useMemo, Suspense } from 'react';
+import { useState, useEffect, useMemo, useRef, Suspense } from 'react';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { supabase } from '@/lib/supabase/client';
 import { useUser } from '@/lib/auth/UserContext';
@@ -102,6 +102,8 @@ function RelatorioAvaliacaoAdminContent() {
   const [submissions, setSubmissions] = useState<any[]>([]);
   const [printMode, setPrintMode] = useState<'color' | 'bw'>('color');
   const [hideStudentNamesInPrint, setHideStudentNamesInPrint] = useState(false);
+  const [turmaSelectionWarning, setTurmaSelectionWarning] = useState(false);
+  const turmaSelectRef = useRef<HTMLSelectElement | null>(null);
   
   // Filter lists
   const [cursos, setCursos] = useState<any[]>([]);
@@ -830,10 +832,7 @@ function RelatorioAvaliacaoAdminContent() {
     }
   };
 
-  const hasActiveFilter = selectedTurma !== 'ALL' || 
-                         selectedInstructor !== 'ALL' || 
-                         selectedStudent !== 'ALL' || 
-                         (!!qStr && qStr.trim() !== '');
+  const hasSelectedTurma = selectedTurma !== 'ALL' && !!activeTurma;
 
   // Auto set defaults for focused elements when data loads
   useEffect(() => {
@@ -861,6 +860,7 @@ function RelatorioAvaliacaoAdminContent() {
     setSelectedStudent('ALL');
     setFocusedInstructor('');
     setFocusedStudent('');
+    setTurmaSelectionWarning(false);
     
     // Reset/Clear search query parameter
     const params = new URLSearchParams(searchParams ? searchParams.toString() : '');
@@ -939,20 +939,47 @@ function RelatorioAvaliacaoAdminContent() {
 
   const [isDownloadingReport, setIsDownloadingReport] = useState(false);
 
+  const warnSelectTurma = () => {
+    setTurmaSelectionWarning(true);
+    toast.warning('Nenhuma turma selecionada. É obrigatório selecionar uma turma para gerar o relatório de questionário.');
+    turmaSelectRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    turmaSelectRef.current?.focus();
+  };
+
+  const handlePrintReport = () => {
+    if (!hasSelectedTurma) {
+      warnSelectTurma();
+      return;
+    }
+    if (filteredSubmissions.length === 0) {
+      toast.warning('Não há avaliações respondidas para a turma selecionada.');
+      return;
+    }
+    const turmaSlug = activeTurma ? `_${activeTurma.nome.toLowerCase().replace(/[^a-z0-9]/g, '_')}` : '';
+    printElementIsolated('relatorio-avaliacao-printable-container', {
+      title: `relatorio_questionario_avaliacao${turmaSlug}`,
+      orientation: 'portrait'
+    });
+  };
+
   const handleDownloadPDF = async () => {
+    if (!hasSelectedTurma) {
+      warnSelectTurma();
+      return;
+    }
+    if (filteredSubmissions.length === 0) {
+      toast.warning('Não há avaliações respondidas para a turma selecionada.');
+      return;
+    }
     try {
       setIsDownloadingReport(true);
-      toast.loading('Gerando PDF do relatório gerencial...');
       const turmaSlug = activeTurma ? `_${activeTurma.nome.toLowerCase().replace(/[^a-z0-9]/g, '_')}` : '';
       await downloadElementAsPDF('relatorio-avaliacao-printable-container', {
         orientation: 'portrait',
         filename: `relatorio_questionario_avaliacao${turmaSlug}.pdf`,
         scale: 2,
       });
-      toast.dismiss();
-      toast.success('Relatório baixado em PDF com sucesso!');
     } catch (err: any) {
-      toast.dismiss();
       console.error('Erro ao gerar PDF do relatório:', err);
       toast.error('Erro ao gerar PDF do relatório.');
     } finally {
@@ -1218,15 +1245,13 @@ function RelatorioAvaliacaoAdminContent() {
             <span>{hideStudentNamesInPrint ? 'Nomes Ocultos no Impresso' : 'Ocultar Nomes ao Imprimir'}</span>
           </button>
           <button
-            onClick={() => {
-              const turmaSlug = activeTurma ? `_${activeTurma.nome.toLowerCase().replace(/[^a-z0-9]/g, '_')}` : '';
-              printElementIsolated('relatorio-avaliacao-printable-container', {
-                title: `relatorio_questionario_avaliacao${turmaSlug}`,
-                orientation: 'portrait'
-              });
-            }}
-            className="flex items-center gap-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold px-3.5 py-2.5 rounded-lg transition shadow-2xs cursor-pointer active:scale-95"
-            title="Imprimir relatório no navegador"
+            onClick={handlePrintReport}
+            className={`flex items-center gap-1.5 border text-xs font-bold px-3.5 py-2.5 rounded-lg transition shadow-2xs cursor-pointer active:scale-95 ${
+              hasSelectedTurma
+                ? 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300'
+                : 'bg-slate-100 text-slate-500 border-slate-300 hover:bg-amber-50 hover:text-amber-900 hover:border-amber-300'
+            }`}
+            title={hasSelectedTurma ? 'Imprimir relatório no navegador' : 'Selecione uma turma para imprimir o relatório'}
           >
             <Printer className="h-3.5 w-3.5" />
             <span>Imprimir</span>
@@ -1234,8 +1259,12 @@ function RelatorioAvaliacaoAdminContent() {
           <button
             onClick={handleDownloadPDF}
             disabled={isDownloadingReport}
-            className="flex items-center gap-1.5 bg-indigo-600 text-white hover:bg-indigo-700 border border-indigo-700 text-xs font-bold px-4 py-2.5 rounded-lg transition shadow-sm cursor-pointer disabled:opacity-50 active:scale-95"
-            title="Baixar relatório gerencial em arquivo PDF"
+            className={`flex items-center gap-1.5 border text-xs font-bold px-4 py-2.5 rounded-lg transition shadow-sm cursor-pointer disabled:opacity-50 active:scale-95 ${
+              hasSelectedTurma
+                ? 'bg-indigo-600 text-white hover:bg-indigo-700 border-indigo-700'
+                : 'bg-slate-200 text-slate-700 border-slate-300 hover:bg-amber-100 hover:text-amber-950 hover:border-amber-400'
+            }`}
+            title={hasSelectedTurma ? 'Baixar relatório gerencial em arquivo PDF' : 'Selecione uma turma para baixar o relatório em PDF'}
           >
             {isDownloadingReport ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
             {isDownloadingReport ? 'Gerando PDF...' : 'Baixar Relatório em PDF'}
@@ -1253,8 +1282,11 @@ function RelatorioAvaliacaoAdminContent() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Turma Selection */}
           <div>
-            <label className="block text-xs text-slate-700 font-bold uppercase tracking-wider mb-1.5 font-mono">Turma</label>
+            <label className="block text-xs text-slate-700 font-bold uppercase tracking-wider mb-1.5 font-mono">
+              Turma <span className="text-rose-600">*</span>
+            </label>
             <select
+              ref={turmaSelectRef}
               value={selectedTurma}
               onChange={(e) => {
                 const val = e.target.value;
@@ -1263,6 +1295,7 @@ function RelatorioAvaliacaoAdminContent() {
                 if (val === 'ALL') {
                   setSelectedInstructor('ALL');
                 } else {
+                  setTurmaSelectionWarning(false);
                   const foundTurma = turmas.find(t => t.id === val);
                   if (foundTurma && foundTurma.instrutor) {
                     setSelectedInstructor(foundTurma.instrutor.trim());
@@ -1273,13 +1306,23 @@ function RelatorioAvaliacaoAdminContent() {
                 // Reset student filter on class change
                 setSelectedStudent('ALL');
               }}
-              className="w-full bg-white print:bg-white border border-slate-300 text-xs rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-slate-900 text-slate-900 font-medium cursor-pointer shadow-sm"
+              className={`w-full bg-white print:bg-white border text-xs rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 text-slate-900 font-medium cursor-pointer shadow-sm transition ${
+                turmaSelectionWarning && !hasSelectedTurma
+                  ? 'border-amber-500 ring-2 ring-amber-300 focus:ring-amber-500 bg-amber-50/40'
+                  : 'border-slate-300 focus:ring-slate-900'
+              }`}
             >
-              <option value="ALL" className="bg-white text-slate-900">Todas as Turmas</option>
+              <option value="ALL" className="bg-white text-slate-900">— Selecione uma Turma —</option>
               {turmas.map(t => (
                 <option key={t.id} value={t.id} className="bg-white text-slate-900">{t.nome}</option>
               ))}
             </select>
+            {turmaSelectionWarning && !hasSelectedTurma && (
+              <p className="text-[11px] font-bold text-amber-800 mt-1.5 flex items-center gap-1">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                Selecione uma turma para gerar o relatório de questionário.
+              </p>
+            )}
           </div>
 
           {/* Instrutor Selection */}
@@ -1287,7 +1330,14 @@ function RelatorioAvaliacaoAdminContent() {
             <label className="block text-xs text-slate-700 font-bold uppercase tracking-wider mb-1.5 font-mono">Instrutor</label>
             <select
               value={selectedInstructor}
-              onChange={(e) => setSelectedInstructor(e.target.value)}
+              onChange={(e) => {
+                const val = e.target.value;
+                setSelectedInstructor(val);
+                if (val !== 'ALL' && selectedTurma === 'ALL') {
+                  setTurmaSelectionWarning(true);
+                  toast.warning('Selecione uma turma para gerar o relatório de questionário.');
+                }
+              }}
               className="w-full bg-white print:bg-white border border-slate-300 text-xs rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-slate-900 text-slate-900 font-medium cursor-pointer shadow-sm"
             >
               <option value="ALL" className="bg-white text-slate-900">Todos os Instrutores</option>
@@ -1301,7 +1351,13 @@ function RelatorioAvaliacaoAdminContent() {
         {/* Filters Clear Row */}
         <div className="flex flex-wrap justify-between items-center gap-3 mt-4 border-t border-slate-200 pt-3 text-xs">
           <span className="text-slate-600 font-mono">
-            Registros encontrados para o filtro selecionado: <strong className="text-slate-900 font-bold">{filteredSubmissions.length} avaliações</strong>
+            {hasSelectedTurma ? (
+              <>
+                Registros encontrados para a turma selecionada: <strong className="text-slate-900 font-bold">{filteredSubmissions.length} avaliações</strong>
+              </>
+            ) : (
+              <span className="text-amber-800 font-semibold">Nenhuma turma selecionada — selecione uma turma para gerar o relatório.</span>
+            )}
           </span>
           <div className="flex flex-wrap items-center gap-4">
             <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer select-none">
@@ -1424,16 +1480,38 @@ function RelatorioAvaliacaoAdminContent() {
         })()
       )}
 
-      {!hasActiveFilter ? (
-        <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center shadow-sm max-w-xl mx-auto my-8 space-y-4">
-          <div className="w-16 h-16 bg-slate-50 print:bg-white border rounded-2xl flex items-center justify-center mx-auto shadow-sm">
-            <SlidersHorizontal className="h-6 w-6 text-slate-700 animate-pulse" />
+      {!hasSelectedTurma ? (
+        <div
+          className={`rounded-2xl p-10 text-center shadow-sm max-w-xl mx-auto my-8 space-y-4 border-2 transition-colors ${
+            turmaSelectionWarning || selectedInstructor !== 'ALL' || (!!qStr && qStr.trim() !== '')
+              ? 'bg-amber-50 border-amber-300'
+              : 'bg-white border-amber-200'
+          }`}
+        >
+          <div className="w-16 h-16 bg-amber-100 border border-amber-300 rounded-2xl flex items-center justify-center mx-auto shadow-sm">
+            <AlertTriangle className="h-7 w-7 text-amber-700" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider font-mono">Pesquisa e Relatórios Ocultos</h3>
-            <p className="text-slate-500 text-xs mt-1.5 max-w-sm mx-auto leading-relaxed">
-              Os dados e gráficos das avaliações pedagógicas não estão ativos. Ative qualquer um dos filtros acima para carregar o dashboard embaixo.
+            <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider font-mono">
+              Nenhuma turma selecionada
+            </h3>
+            <p className="text-slate-700 text-xs mt-2 max-w-md mx-auto leading-relaxed">
+              Não é possível gerar o relatório de questionário sem uma turma selecionada. Selecione uma{' '}
+              <strong className="text-slate-900">Turma</strong> no filtro acima para exibir as estatísticas, imprimir ou baixar em PDF.
             </p>
+          </div>
+          <div>
+            <button
+              type="button"
+              onClick={() => {
+                turmaSelectRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                turmaSelectRef.current?.focus();
+              }}
+              className="inline-flex items-center gap-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-4 py-2.5 rounded-lg transition shadow-xs cursor-pointer"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              Selecionar Turma
+            </button>
           </div>
         </div>
       ) : (
