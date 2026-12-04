@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUserRole } from '@/lib/auth/serverAuth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 
 export const dynamic = 'force-dynamic';
 
 // Initialize Gemini on the server side lazily only when needed
 let aiInstance: GoogleGenAI | null = null;
+let aiInstanceKey: string | null = null;
 
 // Modular global cache to avoid repetitive database reads and Gemini API requests in the same container session
 let thoughtCache: {
@@ -21,19 +22,20 @@ let geminiBlockedUntil = 0;
 let activeRequestPromise: Promise<any> | null = null;
 
 function getGeminiAI() {
-  if (!aiInstance) {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      throw new Error('GEMINI_API_KEY is not defined');
-    }
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error('GEMINI_API_KEY is not defined');
+  }
+  if (!aiInstance || aiInstanceKey !== apiKey) {
     aiInstance = new GoogleGenAI({
-      apiKey: apiKey,
+      apiKey,
       httpOptions: {
         headers: {
           'User-Agent': 'aistudio-build',
         }
       }
     });
+    aiInstanceKey = apiKey;
   }
   return aiInstance;
 }
@@ -469,13 +471,10 @@ export async function GET(req: NextRequest) {
 
           const fullUserPrompt = `${themePrompt} ${uniquenessDirectives}`;
 
-          // High-availability model priority cascade
+          // High-availability model priority cascade (active @google/genai models)
           const candidateModels = [
-            'gemini-3-flash-preview',
-            'gemini-3.6-flash',
+            'gemini-4-hydrogen',
             'gemini-3.1-flash-lite',
-            'gemini-3.5-flash-lite',
-            'gemini-3.8-flash'
           ];
 
           let parsedResult: { texto?: string; autor?: string; reflexao?: string } | null = null;
@@ -489,10 +488,11 @@ export async function GET(req: NextRequest) {
                   contents: fullUserPrompt,
                   config: {
                     systemInstruction,
-                    responseMimeType: 'application/json'
+                    responseMimeType: 'application/json',
+                    thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
                   }
                 }),
-                4500
+                8000
               );
 
               if (response && response.text) {
@@ -524,6 +524,11 @@ export async function GET(req: NextRequest) {
               reflexao: (parsedResult.reflexao || '').trim()
             };
           } else {
+            const lastErrMsg = String(lastModelError?.message || lastModelError?.status || lastModelError || '').toLowerCase();
+            if (lastErrMsg.includes('429') || lastErrMsg.includes('resource_exhausted')) {
+              console.warn('[Gemini API Cooldown] Rate limit encountered. Cooldown active for 3 minutes.');
+              geminiBlockedUntil = Date.now() + 3 * 60 * 1000;
+            }
             console.warn('[Gemini Cascade] All Gemini models either failed or were unavailable. Falling back to diverse offline catalog.', lastModelError?.message);
             generatedQuote = pickRandomFallback(category);
           }

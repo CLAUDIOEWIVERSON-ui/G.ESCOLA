@@ -1,5 +1,6 @@
 {
   "name": "Sistema de Gestão Escolar",
   "description": "Sistema completo de gerenciamento escolar",
-  "version": "1.0.0"
+  "version": "1.0.0",
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
