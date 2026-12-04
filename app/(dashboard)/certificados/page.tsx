@@ -44,6 +44,10 @@ import { useUser } from '@/lib/auth/UserContext';
 import { fetchWithAuth } from '@/lib/api';
 import { cn, getCleanTurmaName } from '@/lib/utils';
 import { getHtml2Canvas, savePDFWithDialog } from '@/lib/printDocumentUtils';
+import {
+  applyPreparedMediaToRoot,
+  prepareCertificateMediaSnapshot,
+} from '@/lib/certificateExportUtils';
 import { makeFrameCenterTransparent } from '@/lib/certificateImageUtils';
 import {
   CertificateCourseScope,
@@ -2889,22 +2893,7 @@ export default function CertificadosPage() {
     const el = document.getElementById(elementId);
     if (!el) throw new Error(`Elemento ${elementId} não encontrado`);
 
-    const frameWaitStart = Date.now();
-    while (el.querySelector('[data-frame-processing="true"]') && Date.now() - frameWaitStart < 1500) {
-      await new Promise<void>((resolve) => setTimeout(resolve, 40));
-    }
-
-    const imgs = Array.from(el.querySelectorAll('img'));
-    await Promise.all(
-      imgs.map((img) =>
-        img.complete && img.naturalWidth > 0
-          ? Promise.resolve()
-          : new Promise<void>((resolve) => {
-              img.addEventListener('load', () => resolve(), { once: true });
-              img.addEventListener('error', () => resolve(), { once: true });
-            })
-      )
-    );
+    const preparedMedia = await prepareCertificateMediaSnapshot(el);
 
     const canvas = await html2canvas(el, {
       scale: 2,
@@ -2916,6 +2905,11 @@ export default function CertificadosPage() {
       height: sheetH,
       windowWidth: sheetW,
       windowHeight: sheetH,
+      scrollX: 0,
+      scrollY: 0,
+      onclone: async (_clonedDoc: Document, clonedEl: HTMLElement) => {
+        await applyPreparedMediaToRoot(clonedEl, preparedMedia);
+      },
     });
 
     const imgData = canvas.toDataURL('image/jpeg', 0.96);
@@ -3020,8 +3014,8 @@ export default function CertificadosPage() {
     }
   };
 
-  // Print Front & Back using dedicated isolated iframe
-  const handlePrintCertificate = () => {
+  // Print Front & Back using dedicated isolated iframe with fully inlined crests/images
+  const handlePrintCertificate = async () => {
     const frontEl = document.getElementById('cert-export-front');
     const backEl = document.getElementById('cert-export-back');
     if (!frontEl && !backEl) {
@@ -3029,37 +3023,46 @@ export default function CertificadosPage() {
       return;
     }
 
-    const existing = document.getElementById('cert-print-iframe');
-    if (existing) existing.remove();
+    const toastId = toast.loading('Preparando brasões e impressão do certificado...');
 
-    const iframe = document.createElement('iframe');
-    iframe.id = 'cert-print-iframe';
-    iframe.style.position = 'fixed';
-    iframe.style.width = '0';
-    iframe.style.height = '0';
-    iframe.style.border = '0';
-    iframe.style.visibility = 'hidden';
-    document.body.appendChild(iframe);
+    try {
+      const prepareSideHtml = async (sourceEl: HTMLElement): Promise<string> => {
+        const prepared = await prepareCertificateMediaSnapshot(sourceEl);
+        const clone = sourceEl.cloneNode(true) as HTMLElement;
+        await applyPreparedMediaToRoot(clone, prepared);
+        return `<div class="cert-page">${clone.outerHTML}</div>`;
+      };
 
-    const doc = iframe.contentWindow?.document || iframe.contentDocument;
-    if (!doc) {
-      window.print();
-      return;
-    }
+      const pageParts: string[] = [];
+      if (previewMode !== 'back' && frontEl) {
+        pageParts.push(await prepareSideHtml(frontEl));
+      }
+      if (previewMode !== 'front' && backEl) {
+        pageParts.push(await prepareSideHtml(backEl));
+      }
+      const pagesHtml = pageParts.join('');
 
-    const pagesHtml = [
-      previewMode !== 'back' && frontEl
-        ? `<div class="cert-page">${frontEl.outerHTML}</div>`
-        : '',
-      previewMode !== 'front' && backEl
-        ? `<div class="cert-page">${backEl.outerHTML}</div>`
-        : '',
-    ]
-      .filter(Boolean)
-      .join('');
+      const existing = document.getElementById('cert-print-iframe');
+      if (existing) existing.remove();
 
-    doc.open();
-    doc.write(`
+      const iframe = document.createElement('iframe');
+      iframe.id = 'cert-print-iframe';
+      iframe.style.position = 'fixed';
+      iframe.style.width = '0';
+      iframe.style.height = '0';
+      iframe.style.border = '0';
+      iframe.style.visibility = 'hidden';
+      document.body.appendChild(iframe);
+
+      const doc = iframe.contentWindow?.document || iframe.contentDocument;
+      if (!doc) {
+        toast.dismiss(toastId);
+        window.print();
+        return;
+      }
+
+      doc.open();
+      doc.write(`
       <!DOCTYPE html>
       <html lang="pt-BR">
       <head>
@@ -3108,16 +3111,51 @@ export default function CertificadosPage() {
       <body>${pagesHtml}</body>
       </html>
     `);
-    doc.close();
+      doc.close();
 
-    setTimeout(() => {
+      const waitImages = Promise.all(
+        Array.from(doc.querySelectorAll('img')).map((img) => {
+          if (img.complete) {
+            return typeof img.decode === 'function' ? img.decode().catch(() => {}) : Promise.resolve();
+          }
+          return new Promise<void>((resolve) => {
+            const timer = setTimeout(resolve, 4000);
+            const done = () => {
+              clearTimeout(timer);
+              if (typeof img.decode === 'function') {
+                img.decode().catch(() => {}).finally(resolve);
+              } else {
+                resolve();
+              }
+            };
+            img.addEventListener('load', done, { once: true });
+            img.addEventListener('error', () => {
+              clearTimeout(timer);
+              resolve();
+            }, { once: true });
+          });
+        })
+      );
+
+      const waitFonts = doc.fonts?.ready
+        ? Promise.race([doc.fonts.ready, new Promise<void>((r) => setTimeout(r, 2500))])
+        : Promise.resolve();
+
+      await Promise.all([waitImages, waitFonts]);
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 80)))
+      );
+
+      toast.dismiss(toastId);
       try {
         iframe.contentWindow?.focus();
         iframe.contentWindow?.print();
       } catch {
         window.print();
       }
-    }, 350);
+    } catch (err: any) {
+      toast.error(err?.message || 'Erro ao preparar impressão do certificado.', { id: toastId });
+    }
   };
 
   const insertPlaceholder = (token: string) => {
@@ -4463,19 +4501,20 @@ export default function CertificadosPage() {
               </div>
             )}
 
-        {/* SIDE-BY-SIDE WORKSPACE: Relação de Certificados Salvos ao lado do Certificado */}
-        <div
-          className={cn(
-            'grid grid-cols-1 gap-4 items-start',
-            showSavedSidebar && 'lg:grid-cols-[310px_minmax(0,1fr)] xl:grid-cols-[330px_minmax(0,1fr)]'
-          )}
-        >
-          {showSavedSidebar && (
-            <aside
-              aria-label="Relação de Certificados Salvos"
-              className="w-full bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)]"
-            >
-              <div className="px-3.5 py-3 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2 shrink-0">
+        {/* SIDE-BY-SIDE WORKSPACE: Relação de Certificados Salvos + Controles Laterais ao lado do Certificado */}
+        <div className="grid grid-cols-1 gap-4 items-start lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)]">
+          <aside
+            aria-label="Certificados Salvos e Controles Laterais"
+            className="w-full flex flex-col gap-3 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto custom-scrollbar lg:pr-0.5"
+          >
+            {/* Card 1: Relação de Certificados Salvos (recolhível sem ocultar os controles abaixo) */}
+            <div className="w-full bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col shrink-0">
+              <div
+                className={cn(
+                  'px-3.5 py-2.5 bg-slate-50/70 flex items-center justify-between gap-2 shrink-0',
+                  showSavedSidebar && 'border-b border-slate-200'
+                )}
+              >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <BookmarkCheck size={15} className="text-blue-900 shrink-0" />
@@ -4483,9 +4522,10 @@ export default function CertificadosPage() {
                       Certificados Salvos
                     </h2>
                   </div>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
+                  <p className="text-[11px] text-slate-500 mt-0.5 truncate">
                     {savedTemplates.length}{' '}
-                    {savedTemplates.length === 1 ? 'modelo salvo' : 'modelos salvos'} · clique para exibir
+                    {savedTemplates.length === 1 ? 'modelo salvo' : 'modelos salvos'}
+                    {showSavedSidebar ? ' · clique para exibir' : ' · recolhido'}
                   </p>
                 </div>
 
@@ -4515,297 +4555,286 @@ export default function CertificadosPage() {
                   )}
                   <button
                     type="button"
-                    onClick={() => setShowSavedSidebar(false)}
+                    onClick={() => setShowSavedSidebar((prev) => !prev)}
                     className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-900"
-                    title="Ocultar relação lateral"
-                    aria-label="Ocultar relação de certificados salvos"
+                    title={showSavedSidebar ? 'Recolher lista de salvos' : 'Expandir lista de salvos'}
+                    aria-label={
+                      showSavedSidebar
+                        ? 'Recolher relação de certificados salvos'
+                        : 'Expandir relação de certificados salvos'
+                    }
+                    aria-expanded={showSavedSidebar}
                   >
-                    <PanelLeftClose size={14} />
+                    {showSavedSidebar ? <PanelLeftClose size={14} /> : <PanelLeftOpen size={14} />}
                   </button>
                 </div>
               </div>
 
-              <div className="p-3 border-b border-slate-100 space-y-2 shrink-0">
-                <div className="relative">
-                  <Search
-                    size={13}
-                    className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
-                  />
-                  <input
-                    type="text"
-                    value={modelSearchQuery}
-                    onChange={(e) => setModelSearchQuery(e.target.value)}
-                    placeholder="Buscar certificado salvo..."
-                    className="w-full pl-8 pr-7 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                  />
-                  {modelSearchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => setModelSearchQuery('')}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-                      title="Limpar busca"
-                    >
-                      <X size={12} />
-                    </button>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-3 gap-1 p-0.5 bg-slate-100 rounded-lg">
-                  {[
-                    { id: 'all' as const, label: 'Todos' },
-                    { id: 'linked' as const, label: 'Turma' },
-                    { id: 'general' as const, label: 'Gerais' },
-                  ].map((flt) => (
-                    <button
-                      key={flt.id}
-                      type="button"
-                      onClick={() => setModelFilterMode(flt.id)}
-                      className={cn(
-                        'px-2 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer',
-                        modelFilterMode === flt.id
-                          ? 'bg-white text-slate-900 shadow-2xs'
-                          : 'text-slate-600 hover:text-slate-900'
+              {showSavedSidebar && (
+                <>
+                  <div className="p-2.5 border-b border-slate-100 space-y-2 shrink-0">
+                    <div className="relative">
+                      <Search
+                        size={13}
+                        className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
+                      />
+                      <input
+                        type="text"
+                        value={modelSearchQuery}
+                        onChange={(e) => setModelSearchQuery(e.target.value)}
+                        placeholder="Buscar certificado salvo..."
+                        className="w-full pl-8 pr-7 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                      />
+                      {modelSearchQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setModelSearchQuery('')}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                          title="Limpar busca"
+                        >
+                          <X size={12} />
+                        </button>
                       )}
-                    >
-                      {flt.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
+                    </div>
 
-              <div className="p-2.5 space-y-1.5 overflow-y-auto custom-scrollbar max-h-[300px] lg:max-h-none lg:flex-1">
-                {loadingTemplates ? (
-                  <div className="py-8 flex items-center justify-center gap-2 text-xs text-slate-500">
-                    <Loader2 size={15} className="animate-spin" />
-                    <span>Carregando certificados...</span>
+                    <div className="grid grid-cols-3 gap-1 p-0.5 bg-slate-100 rounded-lg">
+                      {[
+                        { id: 'all' as const, label: 'Todos' },
+                        { id: 'linked' as const, label: 'Turma' },
+                        { id: 'general' as const, label: 'Gerais' },
+                      ].map((flt) => (
+                        <button
+                          key={flt.id}
+                          type="button"
+                          onClick={() => setModelFilterMode(flt.id)}
+                          className={cn(
+                            'px-2 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer',
+                            modelFilterMode === flt.id
+                              ? 'bg-white text-slate-900 shadow-2xs'
+                              : 'text-slate-600 hover:text-slate-900'
+                          )}
+                        >
+                          {flt.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                ) : savedTemplates.length === 0 ? (
-                  <div className="p-4 text-center rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500 space-y-2">
-                    <p>Nenhum certificado salvo ainda.</p>
-                    {canEdit && (
-                      <button
-                        type="button"
-                        onClick={handleSaveActiveModelNow}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold cursor-pointer"
-                      >
-                        <Save size={12} />
-                        <span>Salvar Certificado Atual</span>
-                      </button>
-                    )}
-                  </div>
-                ) : filteredSavedTemplates.length === 0 ? (
-                  <div className="p-4 text-center rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500 space-y-2">
-                    <p>Nenhum certificado corresponde ao filtro.</p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setModelSearchQuery('');
-                        setModelFilterMode('all');
-                      }}
-                      className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 text-[11px] font-bold hover:bg-slate-100 cursor-pointer"
-                    >
-                      Limpar filtros
-                    </button>
-                  </div>
-                ) : (
-                  filteredSavedTemplates.map((rec, idx) => {
-                    const td = rec.template_data;
-                    const linkedTurmaId = rec.turma_id || td?.turmaId || null;
-                    const linkedTurmaLabel = getTurmaDisplayLabel(linkedTurmaId);
-                    const isActiveModel = Boolean(template.id && rec.id === template.id);
-                    const isPortraitModel = td?.orientacao === 'portrait';
-                    const isRenamingThis = renamingModelId === rec.id;
 
-                    return (
-                      <div
-                        key={rec.id}
-                        className={cn(
-                          'rounded-xl border transition-all',
-                          isActiveModel
-                            ? 'bg-blue-50/85 border-blue-900 shadow-2xs'
-                            : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/80'
+                  <div className="p-2 space-y-1.5 overflow-y-auto custom-scrollbar max-h-[195px] xl:max-h-[220px]">
+                    {loadingTemplates ? (
+                      <div className="py-6 flex items-center justify-center gap-2 text-xs text-slate-500">
+                        <Loader2 size={15} className="animate-spin" />
+                        <span>Carregando certificados...</span>
+                      </div>
+                    ) : savedTemplates.length === 0 ? (
+                      <div className="p-3.5 text-center rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500 space-y-2">
+                        <p>Nenhum certificado salvo ainda.</p>
+                        {canEdit && (
+                          <button
+                            type="button"
+                            onClick={handleSaveActiveModelNow}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold cursor-pointer"
+                          >
+                            <Save size={12} />
+                            <span>Salvar Certificado Atual</span>
+                          </button>
                         )}
-                      >
-                        {isRenamingThis ? (
-                          <div className="p-2.5 flex items-center gap-1.5">
-                            <input
-                              type="text"
-                              autoFocus
-                              value={renamingModelValue}
-                              onChange={(e) => setRenamingModelValue(e.target.value)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                  e.preventDefault();
-                                  void handleRenameSavedModel(rec.id, renamingModelValue);
-                                } else if (e.key === 'Escape') {
-                                  setRenamingModelId(null);
-                                }
-                              }}
-                              className="flex-1 min-w-0 px-2 py-1 bg-white border border-blue-400 rounded-lg text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/25"
-                            />
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void handleRenameSavedModel(rec.id, renamingModelValue)
-                              }
-                              className="px-2 py-1 rounded-lg bg-blue-900 text-white text-[10px] font-bold cursor-pointer shrink-0"
-                            >
-                              Salvar
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setRenamingModelId(null)}
-                              className="p-1 rounded-lg hover:bg-slate-200 text-slate-500 cursor-pointer shrink-0"
-                            >
-                              <X size={12} />
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="flex items-stretch gap-1 p-2">
-                            <button
-                              type="button"
-                              aria-pressed={isActiveModel}
-                              onClick={() =>
-                                handleLoadSavedTemplateRecord(rec, {
-                                  syncPreviewTurma: !selectedTurmaId,
-                                })
-                              }
-                              className="flex-1 min-w-0 text-left rounded-lg px-1.5 py-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-900"
-                            >
-                              <div className="flex items-center justify-between gap-1.5">
-                                <span
-                                  className={cn(
-                                    'text-xs font-bold truncate',
-                                    isActiveModel ? 'text-blue-950' : 'text-slate-900'
+                      </div>
+                    ) : filteredSavedTemplates.length === 0 ? (
+                      <div className="p-3.5 text-center rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500 space-y-2">
+                        <p>Nenhum certificado corresponde ao filtro.</p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setModelSearchQuery('');
+                            setModelFilterMode('all');
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 text-[11px] font-bold hover:bg-slate-100 cursor-pointer"
+                        >
+                          Limpar filtros
+                        </button>
+                      </div>
+                    ) : (
+                      filteredSavedTemplates.map((rec, idx) => {
+                        const td = rec.template_data;
+                        const linkedTurmaId = rec.turma_id || td?.turmaId || null;
+                        const linkedTurmaLabel = getTurmaDisplayLabel(linkedTurmaId);
+                        const isActiveModel = Boolean(template.id && rec.id === template.id);
+                        const isPortraitModel = td?.orientacao === 'portrait';
+                        const isRenamingThis = renamingModelId === rec.id;
+
+                        return (
+                          <div
+                            key={rec.id}
+                            className={cn(
+                              'rounded-xl border transition-all',
+                              isActiveModel
+                                ? 'bg-blue-50/85 border-blue-900 shadow-2xs'
+                                : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/80'
+                            )}
+                          >
+                            {isRenamingThis ? (
+                              <div className="p-2 flex items-center gap-1.5">
+                                <input
+                                  type="text"
+                                  autoFocus
+                                  value={renamingModelValue}
+                                  onChange={(e) => setRenamingModelValue(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault();
+                                      void handleRenameSavedModel(rec.id, renamingModelValue);
+                                    } else if (e.key === 'Escape') {
+                                      setRenamingModelId(null);
+                                    }
+                                  }}
+                                  className="flex-1 min-w-0 px-2 py-1 bg-white border border-blue-400 rounded-lg text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void handleRenameSavedModel(rec.id, renamingModelValue)
+                                  }
+                                  className="px-2 py-1 rounded-lg bg-blue-900 text-white text-[10px] font-bold cursor-pointer shrink-0"
+                                >
+                                  Salvar
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setRenamingModelId(null)}
+                                  className="p-1 rounded-lg hover:bg-slate-200 text-slate-500 cursor-pointer shrink-0"
+                                >
+                                  <X size={12} />
+                                </button>
+                              </div>
+                            ) : (
+                              <div className="flex items-stretch gap-1 p-1.5">
+                                <button
+                                  type="button"
+                                  aria-pressed={isActiveModel}
+                                  onClick={() =>
+                                    handleLoadSavedTemplateRecord(rec, {
+                                      syncPreviewTurma: !selectedTurmaId,
+                                    })
+                                  }
+                                  className="flex-1 min-w-0 text-left rounded-lg px-1.5 py-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-900"
+                                >
+                                  <div className="flex items-center justify-between gap-1.5">
+                                    <span
+                                      className={cn(
+                                        'text-xs font-bold truncate',
+                                        isActiveModel ? 'text-blue-950' : 'text-slate-900'
+                                      )}
+                                    >
+                                      {idx + 1}. {td?.nomeModelo || 'Modelo de Certificado'}
+                                    </span>
+                                    {isActiveModel && (
+                                      <span className="text-[10px] font-black text-blue-900 shrink-0">
+                                        Em exibição
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  <div className="mt-0.5 text-[11px] text-slate-500 truncate">
+                                    <span>{isPortraitModel ? 'Retrato' : 'Paisagem'}</span>
+                                    <span aria-hidden="true"> · </span>
+                                    <span className={linkedTurmaLabel ? 'text-slate-700 font-medium' : ''}>
+                                      {linkedTurmaLabel || 'Modelo geral'}
+                                    </span>
+                                  </div>
+
+                                  {td?.titulo && (
+                                    <p className="mt-0.5 text-[10px] text-slate-400 truncate">
+                                      {td.titulo}
+                                    </p>
                                   )}
-                                >
-                                  {idx + 1}. {td?.nomeModelo || 'Modelo de Certificado'}
-                                </span>
-                                {isActiveModel && (
-                                  <span className="text-[10px] font-black text-blue-900 shrink-0">
-                                    Em exibição
-                                  </span>
+                                </button>
+
+                                {canEdit && (
+                                  <div className="flex flex-col justify-center gap-0.5 shrink-0 border-l border-slate-100 pl-1">
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setRenamingModelId(rec.id);
+                                        setRenamingModelValue(
+                                          td?.nomeModelo || 'Modelo de Certificado'
+                                        );
+                                      }}
+                                      className="p-1 rounded hover:bg-slate-200/70 text-slate-500 hover:text-slate-800 cursor-pointer"
+                                      title="Renomear certificado salvo"
+                                    >
+                                      <Pencil size={11} />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        void handleDuplicateSavedModel(rec);
+                                      }}
+                                      className="p-1 rounded hover:bg-indigo-100 text-slate-500 hover:text-indigo-800 cursor-pointer"
+                                      title="Duplicar certificado salvo"
+                                    >
+                                      <Copy size={11} />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        void handleDeleteSavedTemplate(rec.id);
+                                      }}
+                                      className="p-1 rounded hover:bg-rose-100 text-slate-400 hover:text-rose-700 cursor-pointer"
+                                      title="Excluir certificado salvo"
+                                    >
+                                      <Trash2 size={11} />
+                                    </button>
+                                  </div>
                                 )}
-                              </div>
-
-                              <div className="mt-0.5 text-[11px] text-slate-500 truncate">
-                                <span>{isPortraitModel ? 'Retrato' : 'Paisagem'}</span>
-                                <span aria-hidden="true"> · </span>
-                                <span className={linkedTurmaLabel ? 'text-slate-700 font-medium' : ''}>
-                                  {linkedTurmaLabel || 'Modelo geral'}
-                                </span>
-                              </div>
-
-                              {td?.titulo && (
-                                <p className="mt-0.5 text-[10px] text-slate-400 truncate">
-                                  {td.titulo}
-                                </p>
-                              )}
-                            </button>
-
-                            {canEdit && (
-                              <div className="flex flex-col justify-center gap-0.5 shrink-0 border-l border-slate-100 pl-1">
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setRenamingModelId(rec.id);
-                                    setRenamingModelValue(
-                                      td?.nomeModelo || 'Modelo de Certificado'
-                                    );
-                                  }}
-                                  className="p-1 rounded hover:bg-slate-200/70 text-slate-500 hover:text-slate-800 cursor-pointer"
-                                  title="Renomear certificado salvo"
-                                >
-                                  <Pencil size={11} />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    void handleDuplicateSavedModel(rec);
-                                  }}
-                                  className="p-1 rounded hover:bg-indigo-100 text-slate-500 hover:text-indigo-800 cursor-pointer"
-                                  title="Duplicar certificado salvo"
-                                >
-                                  <Copy size={11} />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    void handleDeleteSavedTemplate(rec.id);
-                                  }}
-                                  className="p-1 rounded hover:bg-rose-100 text-slate-400 hover:text-rose-700 cursor-pointer"
-                                  title="Excluir certificado salvo"
-                                >
-                                  <Trash2 size={11} />
-                                </button>
                               </div>
                             )}
                           </div>
-                        )}
-                      </div>
-                    );
-                  })
-                )}
-              </div>
+                        );
+                      })
+                    )}
+                  </div>
 
-              <div className="px-3 py-2 border-t border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedObject(null);
-                    setEditorTab('modelos');
-                  }}
-                  className="text-[11px] font-bold text-blue-900 hover:underline cursor-pointer"
-                >
-                  Gerenciar / Criar do zero
-                </button>
-                {canEdit && (
-                  <button
-                    type="button"
-                    onClick={openSaveAsNewModal}
-                    className="text-[11px] font-bold text-slate-600 hover:text-slate-900 cursor-pointer flex items-center gap-1"
-                    title="Salvar cópia independente do certificado atual"
-                  >
-                    <Copy size={11} />
-                    <span>Salvar Cópia</span>
-                  </button>
-                )}
-              </div>
-            </aside>
-          )}
-
-        {/* ALWAYS FULL-WIDTH LARGE PREVIEW (Frente e Verso) */}
-        <div
-          ref={previewContainerRef}
-          className="w-full min-w-0 bg-slate-100 rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4"
-        >
-          {/* Preview Controls Bar */}
-          <div className="bg-white p-2.5 sm:p-3 rounded-xl border border-slate-200 shadow-2xs">
-            <div className="flex flex-wrap items-stretch gap-2.5">
-              {/* Categoria 1: Visualização & Navegação */}
-              <div className="flex flex-col justify-between gap-1.5 bg-slate-50/80 border border-slate-200/80 rounded-xl px-2.5 py-2 flex-1 min-w-[260px]">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    {!showSavedSidebar && (
+                  <div className="px-3 py-2 border-t border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedObject(null);
+                        setEditorTab('modelos');
+                      }}
+                      className="text-[11px] font-bold text-blue-900 hover:underline cursor-pointer"
+                    >
+                      Gerenciar / Criar do zero
+                    </button>
+                    {canEdit && (
                       <button
                         type="button"
-                        onClick={() => setShowSavedSidebar(true)}
-                        className="px-2 py-0.5 rounded-md bg-blue-900 hover:bg-blue-950 text-white text-[10px] font-bold flex items-center gap-1 cursor-pointer"
-                        title="Exibir relação de certificados salvos ao lado"
+                        onClick={openSaveAsNewModal}
+                        className="text-[11px] font-bold text-slate-600 hover:text-slate-900 cursor-pointer flex items-center gap-1"
+                        title="Salvar cópia independente do certificado atual"
                       >
-                        <PanelLeftOpen size={12} />
-                        <span>Salvos ({savedTemplates.length})</span>
+                        <Copy size={11} />
+                        <span>Salvar Cópia</span>
                       </button>
                     )}
-                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">
-                      Visualização
-                    </span>
                   </div>
+                </>
+              )}
+            </div>
+
+            {/* Card 2: Controles de Visualização, Edição & Modelos e Exportação PDF (sempre visíveis ao lado do certificado) */}
+            <div className="w-full bg-white rounded-2xl border border-slate-200 shadow-xs p-3 space-y-3 shrink-0">
+              {/* Subseção 1: Visualização & Navegação */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                    Visualização
+                  </span>
                   {turmaStudents.length > 1 && (
-                    <div className="inline-flex items-center gap-1 border border-slate-200 rounded-md px-1 py-0.5 bg-white">
+                    <div className="inline-flex items-center gap-1 border border-slate-200 rounded-md px-1 py-0.5 bg-slate-50">
                       <button
                         type="button"
                         onClick={() => {
@@ -4814,7 +4843,7 @@ export default function CertificadosPage() {
                             turmaStudents.length;
                           setSelectedStudentId(turmaStudents[prevIdx].id);
                         }}
-                        className="p-0.5 hover:bg-slate-100 rounded cursor-pointer text-slate-600"
+                        className="p-0.5 hover:bg-slate-200/70 rounded cursor-pointer text-slate-600"
                         title="Aluno anterior"
                       >
                         <ChevronLeft size={13} />
@@ -4828,7 +4857,7 @@ export default function CertificadosPage() {
                           const nextIdx = (currentStudentIndex + 1) % turmaStudents.length;
                           setSelectedStudentId(turmaStudents[nextIdx].id);
                         }}
-                        className="p-0.5 hover:bg-slate-100 rounded cursor-pointer text-slate-600"
+                        className="p-0.5 hover:bg-slate-200/70 rounded cursor-pointer text-slate-600"
                         title="Próximo aluno"
                       >
                         <ChevronRight size={13} />
@@ -4837,75 +4866,75 @@ export default function CertificadosPage() {
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <div
-                    className="inline-flex items-center bg-slate-200/70 p-0.5 rounded-lg border border-slate-200/80"
-                    role="group"
-                    aria-label="Modo de visualização da folha"
-                  >
-                    {[
-                      { id: 'both', label: 'Frente e Verso', tip: 'Exibir frente e verso juntos' },
-                      { id: 'front', label: 'Somente Frente', tip: 'Exibir apenas a frente do certificado' },
-                      { id: 'back', label: 'Somente Verso', tip: 'Exibir apenas o verso do certificado' },
-                    ].map((m) => (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => setPreviewMode(m.id as any)}
-                        title={m.tip}
-                        className={cn(
-                          'px-2.5 py-1 rounded-md text-xs font-bold transition-all cursor-pointer whitespace-nowrap',
-                          previewMode === m.id
-                            ? 'bg-slate-900 text-white shadow-2xs'
-                            : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
-                        )}
-                      >
-                        {m.label}
-                      </button>
-                    ))}
-                  </div>
+                <div
+                  className="grid grid-cols-3 gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200/80"
+                  role="group"
+                  aria-label="Modo de visualização da folha"
+                >
+                  {[
+                    { id: 'both', label: 'Frente e Verso', tip: 'Exibir frente e verso juntos' },
+                    { id: 'front', label: 'Somente Frente', tip: 'Exibir apenas a frente do certificado' },
+                    { id: 'back', label: 'Somente Verso', tip: 'Exibir apenas o verso do certificado' },
+                  ].map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setPreviewMode(m.id as any)}
+                      title={m.tip}
+                      className={cn(
+                        'px-1 py-1.5 rounded-md text-[10.5px] font-bold transition-all cursor-pointer text-center leading-tight',
+                        previewMode === m.id
+                          ? 'bg-slate-900 text-white shadow-2xs'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
+                      )}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
 
-                  <div
-                    className="inline-flex items-center bg-slate-200/70 p-0.5 rounded-lg border border-slate-200/80"
-                    role="group"
-                    aria-label="Orientação da folha A4"
-                  >
-                    {[
-                      { id: 'landscape' as const, label: 'Paisagem', tip: 'Folha A4 na horizontal (29,7 × 21 cm)' },
-                      { id: 'portrait' as const, label: 'Retrato', tip: 'Folha A4 na vertical (21 × 29,7 cm)' },
-                    ].map((ori) => (
-                      <button
-                        key={ori.id}
-                        type="button"
-                        onClick={() =>
-                          setTemplate((prev) => ({
-                            ...prev,
-                            orientacao: ori.id,
-                          }))
-                        }
-                        title={ori.tip}
+                <div
+                  className="grid grid-cols-2 gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200/80"
+                  role="group"
+                  aria-label="Orientação da folha A4"
+                >
+                  {[
+                    { id: 'landscape' as const, label: 'Paisagem', tip: 'Folha A4 na horizontal (29,7 × 21 cm)' },
+                    { id: 'portrait' as const, label: 'Retrato', tip: 'Folha A4 na vertical (21 × 29,7 cm)' },
+                  ].map((ori) => (
+                    <button
+                      key={ori.id}
+                      type="button"
+                      onClick={() =>
+                        setTemplate((prev) => ({
+                          ...prev,
+                          orientacao: ori.id,
+                        }))
+                      }
+                      title={ori.tip}
+                      className={cn(
+                        'px-2 py-1.5 rounded-md text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap flex items-center justify-center gap-1.5',
+                        sheetOrientation === ori.id
+                          ? 'bg-blue-900 text-white shadow-2xs'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
+                      )}
+                    >
+                      <span
+                        aria-hidden="true"
                         className={cn(
-                          'px-2 py-1 rounded-md text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5',
-                          sheetOrientation === ori.id
-                            ? 'bg-blue-900 text-white shadow-2xs'
-                            : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
+                          'border-[1.5px] rounded-[2px] shrink-0',
+                          ori.id === 'landscape' ? 'w-3.5 h-2.5' : 'w-2.5 h-3.5',
+                          sheetOrientation === ori.id ? 'border-white' : 'border-slate-500'
                         )}
-                      >
-                        <span
-                          aria-hidden="true"
-                          className={cn(
-                            'border-[1.5px] rounded-[2px] shrink-0',
-                            ori.id === 'landscape' ? 'w-3.5 h-2.5' : 'w-2.5 h-3.5',
-                            sheetOrientation === ori.id ? 'border-white' : 'border-slate-500'
-                          )}
-                        />
-                        <span>{ori.label}</span>
-                      </button>
-                    ))}
-                  </div>
+                      />
+                      <span>{ori.label}</span>
+                    </button>
+                  ))}
+                </div>
 
+                <div className="flex items-center gap-1.5">
                   <div
-                    className="inline-flex items-center gap-1.5 text-xs text-slate-600 bg-white border border-slate-200 rounded-lg px-2 py-1"
+                    className="flex-1 min-w-0 inline-flex items-center gap-1.5 text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5"
                     title="Ajustar zoom da pré-visualização"
                   >
                     <Eye size={13} className="text-slate-500 shrink-0" />
@@ -4916,9 +4945,9 @@ export default function CertificadosPage() {
                       step={5}
                       value={manualZoom}
                       onChange={(e) => setManualZoom(Number(e.target.value))}
-                      className="w-16 sm:w-20 accent-slate-800 cursor-pointer"
+                      className="flex-1 min-w-0 accent-slate-800 cursor-pointer"
                     />
-                    <span className="font-mono text-[11px] font-bold w-8 text-right tabular-nums">
+                    <span className="font-mono text-[11px] font-bold w-8 text-right tabular-nums shrink-0">
                       {manualZoom}%
                     </span>
                   </div>
@@ -4929,7 +4958,7 @@ export default function CertificadosPage() {
                       setFullscreenZoom(100);
                       setFullscreenPreview(true);
                     }}
-                    className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white hover:bg-slate-900 text-slate-800 hover:text-white border border-slate-200 hover:border-slate-900 transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs whitespace-nowrap"
+                    className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white hover:bg-slate-900 text-slate-800 hover:text-white border border-slate-200 hover:border-slate-900 transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs whitespace-nowrap shrink-0"
                     title="Abrir visualização do certificado em tela toda (Frente e Verso)"
                   >
                     <Maximize2 size={13} />
@@ -4938,13 +4967,13 @@ export default function CertificadosPage() {
                 </div>
               </div>
 
-              {/* Categoria 2: Edição & Modelos */}
-              <div className="flex flex-col justify-between gap-1.5 bg-slate-50/80 border border-slate-200/80 rounded-xl px-2.5 py-2 flex-1 min-w-[280px]">
-                <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+              {/* Subseção 2: Edição & Modelos */}
+              <div className="border-t border-slate-100 pt-2.5 space-y-2">
+                <span className="block text-[10px] font-black uppercase tracking-wider text-slate-500">
                   Edição &amp; Modelos
                 </span>
 
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="grid grid-cols-2 gap-1.5">
                   <button
                     type="button"
                     onClick={() => {
@@ -4955,15 +4984,15 @@ export default function CertificadosPage() {
                       });
                     }}
                     className={cn(
-                      'px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 border whitespace-nowrap',
+                      'px-2 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 border text-center',
                       dragMoveEnabled
                         ? 'bg-blue-700 text-white border-blue-800 shadow-xs'
                         : 'bg-white text-blue-800 border-blue-200 hover:bg-blue-50'
                     )}
                     title="Exibe guias pontilhadas em todos os itens móveis; você também pode clicar e arrastar qualquer item diretamente na folha"
                   >
-                    <Move size={13} />
-                    <span>{dragMoveEnabled ? 'Guias Visíveis' : 'Mover na Folha'}</span>
+                    <Move size={13} className="shrink-0" />
+                    <span className="truncate">{dragMoveEnabled ? 'Guias Visíveis' : 'Mover na Folha'}</span>
                   </button>
 
                   <button
@@ -4979,16 +5008,16 @@ export default function CertificadosPage() {
                       });
                     }}
                     className={cn(
-                      'px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 border whitespace-nowrap',
+                      'px-2 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 border text-center',
                       inlineTextEditMode
                         ? 'bg-emerald-600 text-white border-emerald-700 shadow-xs'
                         : 'bg-white text-emerald-800 border-emerald-200 hover:bg-emerald-50'
                     )}
                     title="Clique diretamente em qualquer texto do certificado para digitar e editar com o teclado e o mouse"
                   >
-                    <Type size={13} />
-                    <span>
-                      {inlineTextEditMode ? 'Digitando na Folha' : 'Digitar no Certificado'}
+                    <Type size={13} className="shrink-0" />
+                    <span className="truncate">
+                      {inlineTextEditMode ? 'Digitando na Folha' : 'Digitar Texto'}
                     </span>
                   </button>
 
@@ -5003,15 +5032,15 @@ export default function CertificadosPage() {
                       }
                     }}
                     className={cn(
-                      'px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 border whitespace-nowrap',
+                      'px-2 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 border text-center',
                       selectedObject === 'modeloGeral' && editorTab !== 'modelos'
                         ? 'bg-slate-800 text-white border-slate-900 shadow-2xs'
                         : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
                     )}
                     title="Abrir ou fechar configurações gerais do modelo"
                   >
-                    <Settings size={13} />
-                    <span>Config. Modelo</span>
+                    <Settings size={13} className="shrink-0" />
+                    <span className="truncate">Config. Modelo</span>
                   </button>
 
                   <button
@@ -5025,15 +5054,15 @@ export default function CertificadosPage() {
                       }
                     }}
                     className={cn(
-                      'px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 border whitespace-nowrap',
+                      'px-2 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 border text-center',
                       editorTab === 'modelos'
                         ? 'bg-blue-900 text-white border-blue-950 shadow-2xs'
                         : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
                     )}
                     title="Abrir ou fechar Modelos Salvos"
                   >
-                    <BookmarkCheck size={13} />
-                    <span>Modelos Salvos</span>
+                    <BookmarkCheck size={13} className="shrink-0" />
+                    <span className="truncate">Modelos Salvos</span>
                   </button>
 
                   <button
@@ -5047,57 +5076,62 @@ export default function CertificadosPage() {
                       }
                     }}
                     className={cn(
-                      'px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 border whitespace-nowrap',
+                      'px-2 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 border text-center',
                       editorTab === 'biblioteca'
                         ? 'bg-blue-900 text-white border-blue-950 shadow-2xs'
                         : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
                     )}
                     title="Abrir ou fechar Biblioteca de Brasões, Marcas d'Água e Molduras"
                   >
-                    <FolderOpen size={13} />
-                    <span>Biblioteca</span>
+                    <FolderOpen size={13} className="shrink-0" />
+                    <span className="truncate">Biblioteca</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={handleStartBlankSheet}
-                    className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 shadow-2xs transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+                    className="px-2 py-1.5 rounded-lg text-[11px] font-bold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 shadow-2xs transition-all cursor-pointer flex items-center justify-center gap-1.5 text-center"
                     title="Abrir uma folha A4 totalmente em branco para iniciar uma nova edição sem alterar modelos salvos"
                   >
-                    <FilePlus size={13} />
-                    <span>Folha em Branco</span>
+                    <FilePlus size={13} className="shrink-0" />
+                    <span className="truncate">Folha em Branco</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={openSaveAsNewModal}
-                    className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white border border-emerald-200 hover:border-emerald-700 shadow-2xs transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+                    className="col-span-2 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white border border-emerald-200 hover:border-emerald-700 shadow-2xs transition-all cursor-pointer flex items-center justify-center gap-1.5"
                     title="Salvar uma cópia do modelo atual como um novo modelo independente"
                   >
-                    <Copy size={13} />
+                    <Copy size={13} className="shrink-0" />
                     <span>Salvar como Novo</span>
                   </button>
                 </div>
               </div>
 
-              {/* Categoria 3: Exportação em PDF */}
-              <div className="flex flex-col justify-between gap-1.5 bg-indigo-50/50 border border-indigo-200/75 rounded-xl px-2.5 py-2 shrink-0">
-                <span className="text-[10px] font-black uppercase tracking-wider text-indigo-800/80">
+              {/* Subseção 3: Exportação em PDF */}
+              <div className="border-t border-slate-100 pt-2.5 space-y-2">
+                <span className="block text-[10px] font-black uppercase tracking-wider text-indigo-800/80">
                   Exportar PDF
                 </span>
 
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div
+                  className={cn(
+                    'grid gap-1.5',
+                    selectedTurmaId && turmaStudents.length > 0 ? 'grid-cols-2' : 'grid-cols-1'
+                  )}
+                >
                   <button
                     type="button"
                     onClick={handleDownloadIndividualPDF}
                     disabled={exportingPDF}
-                    className="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-2xs transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50 whitespace-nowrap"
+                    className="px-2.5 py-2 rounded-lg text-[11px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-2xs transition-all cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50 whitespace-nowrap"
                     title="Baixar PDF do aluno selecionado (Frente e Verso)"
                   >
                     {exportingPDF && !batchProgress ? (
-                      <Loader2 size={13} className="animate-spin" />
+                      <Loader2 size={13} className="animate-spin shrink-0" />
                     ) : (
-                      <Download size={13} />
+                      <Download size={13} className="shrink-0" />
                     )}
                     <span>PDF do Aluno</span>
                   </button>
@@ -5107,21 +5141,21 @@ export default function CertificadosPage() {
                       type="button"
                       onClick={handleDownloadBatchPDF}
                       disabled={exportingPDF || batchSelectedIds.length === 0}
-                      className="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-800 hover:bg-blue-900 text-white shadow-2xs transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50 whitespace-nowrap"
+                      className="px-2.5 py-2 rounded-lg text-[11px] font-bold bg-blue-800 hover:bg-blue-900 text-white shadow-2xs transition-all cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50 whitespace-nowrap"
                       title="Baixar todos os certificados da turma selecionada em lote"
                     >
                       {batchProgress ? (
                         <>
-                          <Loader2 size={13} className="animate-spin" />
+                          <Loader2 size={13} className="animate-spin shrink-0" />
                           <span>
                             {batchProgress.current}/{batchProgress.total}
                           </span>
                         </>
                       ) : (
                         <>
-                          <Download size={13} />
-                          <span>
-                            Toda a Turma ({batchSelectedIds.length})
+                          <Download size={13} className="shrink-0" />
+                          <span className="truncate">
+                            Turma ({batchSelectedIds.length})
                           </span>
                         </>
                       )}
@@ -5130,8 +5164,13 @@ export default function CertificadosPage() {
                 </div>
               </div>
             </div>
-          </div>
+          </aside>
 
+        {/* ALWAYS FULL-WIDTH LARGE PREVIEW (Frente e Verso — Certificado no topo) */}
+        <div
+          ref={previewContainerRef}
+          className="w-full min-w-0 bg-slate-100 rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4"
+        >
           {dragMoveEnabled && (
             <div className="px-3 py-2 rounded-xl bg-blue-50 border border-blue-200 text-[11px] font-semibold text-blue-900 flex items-center justify-between gap-2">
               <span className="flex items-center gap-1.5">

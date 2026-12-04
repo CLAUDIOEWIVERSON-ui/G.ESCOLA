@@ -177,11 +177,14 @@ function MarinhaBrasilCrest({
         <img
           src={resolveAssetCacheSrc(customUrl)}
           alt={label || 'Brasão Marinha do Brasil'}
-          crossOrigin="anonymous"
+          crossOrigin={getSafeImgCrossOrigin(customUrl)}
+          loading="eager"
           draggable={false}
           style={{
             width: `${resolvedSize}px`,
             height: `${resolvedSize}px`,
+            display: 'block',
+            flexShrink: 0,
             objectFit: 'contain',
           }}
         />
@@ -192,6 +195,12 @@ function MarinhaBrasilCrest({
           viewBox="0 0 120 120"
           xmlns="http://www.w3.org/2000/svg"
           aria-label="Brasão Marinha do Brasil"
+          style={{
+            width: `${resolvedSize}px`,
+            height: `${resolvedSize}px`,
+            display: 'block',
+            flexShrink: 0,
+          }}
         >
           {/* Outer silver/gold naval rim */}
           <circle cx="60" cy="60" r="56" fill="#07224d" stroke="#d4af37" strokeWidth="4" />
@@ -557,6 +566,17 @@ function resolveAssetCacheSrc(url: string | undefined): string {
     return '/assets/aistudio/WhatsApp_Image_2026-02-11_at_22.02.18_8edf921e.jpeg?v=clean2';
   }
   return url;
+}
+
+function getSafeImgCrossOrigin(url: string | undefined): 'anonymous' | undefined {
+  const clean = (url || '').trim();
+  if (!clean || clean.startsWith('data:') || clean.startsWith('blob:')) {
+    return undefined;
+  }
+  if (clean.startsWith('/')) {
+    return 'anonymous';
+  }
+  return undefined;
 }
 
 export function CertificateSheet({
@@ -3443,11 +3463,13 @@ export function CertificateSheet({
               <img
                 src={resolveAssetCacheSrc(imgBox.url)}
                 alt={imgBox.titulo || 'Imagem do Certificado'}
-                crossOrigin="anonymous"
+                crossOrigin={getSafeImgCrossOrigin(imgBox.url)}
+                loading="eager"
                 draggable={false}
                 style={{
                   width: `${widthPx}px`,
                   height: `${heightPx}px`,
+                  display: 'block',
                   objectFit: 'contain',
                   opacity: imgOpacity,
                   pointerEvents: 'none',
@@ -3701,7 +3723,8 @@ export function CertificateSheet({
             <img
               src={effectiveFrontFrameSrc}
               alt=""
-              crossOrigin="anonymous"
+              crossOrigin={getSafeImgCrossOrigin(effectiveFrontFrameSrc)}
+              loading="eager"
               data-frame-processing={!frontUniformFrame ? 'true' : undefined}
               style={{
                 position: 'absolute',
@@ -3798,7 +3821,8 @@ export function CertificateSheet({
                     <img
                       src={resolveAssetCacheSrc(template.marcaDaguaFrenteUrl)}
                       alt="Marca d'água"
-                      crossOrigin="anonymous"
+                      crossOrigin={getSafeImgCrossOrigin(template.marcaDaguaFrenteUrl)}
+                      loading="eager"
                       draggable={false}
                       style={{
                         width: `${frontWmWidth}px`,
@@ -3927,11 +3951,14 @@ export function CertificateSheet({
                           <img
                             src={resolveAssetCacheSrc(template.logoEsquerdaUrl)}
                             alt="Brasão Guarda Costeira"
-                            crossOrigin="anonymous"
+                            crossOrigin={getSafeImgCrossOrigin(template.logoEsquerdaUrl)}
+                            loading="eager"
                             draggable={false}
                             style={{
                               width: `${leftLogoSize}px`,
                               height: `${leftLogoSize}px`,
+                              display: 'block',
+                              flexShrink: 0,
                               objectFit: 'contain',
                               opacity: leftLogoOpacity,
                             }}
@@ -4039,11 +4066,14 @@ export function CertificateSheet({
                           <img
                             src={resolveAssetCacheSrc(template.logoCentroUrl)}
                             alt={centerCaptionText || 'Brasão Central'}
-                            crossOrigin="anonymous"
+                            crossOrigin={getSafeImgCrossOrigin(template.logoCentroUrl)}
+                            loading="eager"
                             draggable={false}
                             style={{
                               width: `${centerLogoSize}px`,
                               height: `${centerLogoSize}px`,
+                              display: 'block',
+                              flexShrink: 0,
                               objectFit: 'contain',
                               opacity: centerLogoOpacity,
                             }}
@@ -5985,7 +6015,8 @@ export function CertificateSheet({
           <img
             src={effectiveBackFrameSrc}
             alt=""
-            crossOrigin="anonymous"
+            crossOrigin={getSafeImgCrossOrigin(effectiveBackFrameSrc)}
+            loading="eager"
             data-frame-processing={!backUniformFrame ? 'true' : undefined}
             style={{
               position: 'absolute',
@@ -6097,11 +6128,14 @@ export function CertificateSheet({
                         <img
                           src={resolveAssetCacheSrc(leftLogoBackUrl)}
                           alt="Brasão Guarda Costeira"
-                          crossOrigin="anonymous"
+                          crossOrigin={getSafeImgCrossOrigin(leftLogoBackUrl)}
+                          loading="eager"
                           draggable={false}
                           style={{
                             width: backLeftSize !== undefined ? `${backLeftSize}px` : '66px',
                             height: backLeftSize !== undefined ? `${backLeftSize}px` : '70px',
+                            display: 'block',
+                            flexShrink: 0,
                             objectFit: 'contain',
                             opacity: leftLogoBackOpacity,
                           }}
@@ -6203,11 +6237,14 @@ export function CertificateSheet({
                           <img
                             src={resolveAssetCacheSrc(centerLogoBackUrl)}
                             alt={centerCaptionBackText || 'Brasão Central (Verso)'}
-                            crossOrigin="anonymous"
+                            crossOrigin={getSafeImgCrossOrigin(centerLogoBackUrl)}
+                            loading="eager"
                             draggable={false}
                             style={{
                               width: `${centerLogoBackSize}px`,
                               height: `${centerLogoBackSize}px`,
+                              display: 'block',
+                              flexShrink: 0,
                               objectFit: 'contain',
                               opacity: centerLogoBackOpacity,
                             }}
@@ -6549,7 +6586,8 @@ export function CertificateSheet({
                         <img
                           src={resolveAssetCacheSrc(template.marcaDaguaVersoUrl)}
                           alt="Marca d'água Verso"
-                          crossOrigin="anonymous"
+                          crossOrigin={getSafeImgCrossOrigin(template.marcaDaguaVersoUrl)}
+                          loading="eager"
                           draggable={false}
                           style={{
                             width: `${backWmWidth}px`,

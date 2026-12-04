@@ -37,7 +37,7 @@ function encodeSvgDataUrl(svg: string): string {
 }
 
 const SVG_MARINHA_CREST = encodeSvgDataUrl(`
-<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+<svg width="120" height="120" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
   <circle cx="60" cy="60" r="56" fill="#07224d" stroke="#d4af37" stroke-width="4" />
   <circle cx="60" cy="60" r="46" fill="none" stroke="#16a34a" stroke-width="5" />
   <circle cx="60" cy="60" r="40" fill="#082454" stroke="#facc15" stroke-width="2.5" />
@@ -55,7 +55,7 @@ const SVG_MARINHA_CREST = encodeSvgDataUrl(`
 `);
 
 const SVG_ANCORA_DOURADA = encodeSvgDataUrl(`
-<svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg">
+<svg width="160" height="160" viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg">
   <circle cx="80" cy="80" r="72" fill="#0b1f3a" stroke="#d4af37" stroke-width="4.5" />
   <circle cx="80" cy="80" r="63" fill="none" stroke="#f5d77f" stroke-width="1.5" stroke-dasharray="4 3" />
   <circle cx="80" cy="34" r="8" fill="none" stroke="#f5d77f" stroke-width="4" />
@@ -70,7 +70,7 @@ const SVG_ANCORA_DOURADA = encodeSvgDataUrl(`
 `);
 
 const SVG_ROSA_DOS_VENTOS_CREST = encodeSvgDataUrl(`
-<svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg">
+<svg width="160" height="160" viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg">
   <circle cx="80" cy="80" r="72" fill="#f8fafc" stroke="#0f294a" stroke-width="4" />
   <circle cx="80" cy="80" r="62" fill="none" stroke="#94a3b8" stroke-width="1.5" />
   <polygon points="80,14 91,67 80,80" fill="#0f294a" />
@@ -90,7 +90,7 @@ const SVG_ROSA_DOS_VENTOS_CREST = encodeSvgDataUrl(`
 `);
 
 const SVG_WATERMARK_ROSA = encodeSvgDataUrl(`
-<svg viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">
+<svg width="400" height="400" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">
   <circle cx="200" cy="200" r="176" fill="none" stroke="#1e293b" stroke-width="4" />
   <circle cx="200" cy="200" r="158" fill="none" stroke="#1e293b" stroke-width="1.8" stroke-dasharray="6 4" />
   <circle cx="200" cy="200" r="112" fill="none" stroke="#1e293b" stroke-width="1.5" />
@@ -107,7 +107,7 @@ const SVG_WATERMARK_ROSA = encodeSvgDataUrl(`
 `);
 
 const SVG_WATERMARK_ANCORA = encodeSvgDataUrl(`
-<svg viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">
+<svg width="400" height="400" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">
   <circle cx="200" cy="200" r="172" fill="none" stroke="#0f172a" stroke-width="5" />
   <circle cx="200" cy="200" r="154" fill="none" stroke="#0f172a" stroke-width="2" />
   <circle cx="200" cy="84" r="18" fill="none" stroke="#0f172a" stroke-width="7" />
@@ -120,7 +120,7 @@ const SVG_WATERMARK_ANCORA = encodeSvgDataUrl(`
 `);
 
 const SVG_MOLDURA_DOURADA = encodeSvgDataUrl(`
-<svg viewBox="0 0 1123 794" xmlns="http://www.w3.org/2000/svg">
+<svg width="1123" height="794" viewBox="0 0 1123 794" xmlns="http://www.w3.org/2000/svg">
   <rect x="16" y="16" width="1091" height="762" fill="none" stroke="#92702a" stroke-width="5" />
   <rect x="25" y="25" width="1073" height="744" fill="none" stroke="#d4af37" stroke-width="2.2" />
   <rect x="35" y="35" width="1053" height="724" fill="none" stroke="#92702a" stroke-width="1.5" />
@@ -137,7 +137,7 @@ const SVG_MOLDURA_DOURADA = encodeSvgDataUrl(`
 `);
 
 const SVG_MOLDURA_NAVAL_AZUL = encodeSvgDataUrl(`
-<svg viewBox="0 0 1123 794" xmlns="http://www.w3.org/2000/svg">
+<svg width="1123" height="794" viewBox="0 0 1123 794" xmlns="http://www.w3.org/2000/svg">
   <rect x="14" y="14" width="1095" height="766" fill="none" stroke="#071b3b" stroke-width="8" />
   <rect x="26" y="26" width="1071" height="742" fill="none" stroke="#c9a227" stroke-width="2.5" />
   <rect x="34" y="34" width="1055" height="726" fill="none" stroke="#071b3b" stroke-width="1.5" />
@@ -153,7 +153,7 @@ const SVG_MOLDURA_NAVAL_AZUL = encodeSvgDataUrl(`
 `);
 
 const SVG_MOLDURA_VETORIAL_PREVIEW = encodeSvgDataUrl(`
-<svg viewBox="0 0 280 198" xmlns="http://www.w3.org/2000/svg">
+<svg width="280" height="198" viewBox="0 0 280 198" xmlns="http://www.w3.org/2000/svg">
   <rect x="6" y="6" width="268" height="186" fill="#ffffff" stroke="#52525b" stroke-width="2.5" />
   <rect x="13" y="13" width="254" height="172" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 3" />
   <rect x="19" y="19" width="242" height="160" fill="none" stroke="#52525b" stroke-width="1" />
@@ -166,7 +166,7 @@ const SVG_MOLDURA_VETORIAL_PREVIEW = encodeSvgDataUrl(`
 `);
 
 const SVG_MOLDURA_SIMPLES_PREVIEW = encodeSvgDataUrl(`
-<svg viewBox="0 0 280 198" xmlns="http://www.w3.org/2000/svg">
+<svg width="280" height="198" viewBox="0 0 280 198" xmlns="http://www.w3.org/2000/svg">
   <rect x="8" y="8" width="264" height="182" fill="#ffffff" stroke="#071b3b" stroke-width="3" />
   <rect x="14" y="14" width="252" height="170" fill="none" stroke="#64748b" stroke-width="1" />
 </svg>
