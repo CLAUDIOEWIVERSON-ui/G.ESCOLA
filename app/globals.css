@@ -407,7 +407,7 @@ body {
   color: #000000 !important;
 }
 
-.student-white-theme svg:not(.student-solid-btn svg):not(.neon-3d-btn svg):not(.glossy-3d-btn svg):not(.mobile-only-neon-3d svg):not(.energy-loading-bolt) {
+.student-white-theme svg:not(.student-solid-btn svg):not(.neon-3d-btn svg):not(.glossy-3d-btn svg):not(.mobile-only-neon-3d svg):not(.energy-loading-bolt):not(.energy-loading-fill svg) {
   color: #000000 !important;
 }
 
@@ -505,6 +505,50 @@ body {
   }
 }
 
+@keyframes energyElectricFlow {
+  0% {
+    transform: translateX(-50%);
+  }
+  100% {
+    transform: translateX(0%);
+  }
+}
+
+@keyframes energyBoltCircuit {
+  0% {
+    transform: translateX(-6%) translateY(-2px) scale(0.95);
+    opacity: 0.75;
+  }
+  12% {
+    opacity: 1;
+  }
+  45% {
+    transform: translateX(88%) translateY(-2px) scale(1.08);
+    opacity: 1;
+  }
+  50% {
+    transform: translateX(92%) translateY(2px) scale(0.95);
+    opacity: 0.95;
+  }
+  92% {
+    transform: translateX(0%) translateY(2px) scale(1.04);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(-6%) translateY(-2px) scale(0.95);
+    opacity: 0.75;
+  }
+}
+
+@keyframes energyBoltSpark {
+  0%, 100% {
+    filter: drop-shadow(0 0 4px rgba(254, 240, 138, 0.95)) drop-shadow(0 0 8px rgba(255, 255, 255, 0.85));
+  }
+  50% {
+    filter: drop-shadow(0 0 7px rgba(253, 224, 71, 1)) drop-shadow(0 0 12px rgba(255, 255, 255, 1));
+  }
+}
+
 .energy-loading-track {
   background-color: #f1f5f9 !important;
 }
@@ -529,6 +573,37 @@ body {
     rgba(255, 255, 255, 0) 100%
   ) !important;
   animation: energySweep 1.15s linear infinite;
+}
+
+.energy-electric-stream {
+  animation: energyElectricFlow 0.95s linear infinite;
+  filter: drop-shadow(0 0 3px rgba(254, 240, 138, 0.85));
+}
+
+.energy-bolt-runner {
+  animation: energyBoltCircuit 1.9s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.energy-bolt-aura {
+  background: radial-gradient(circle, rgba(254, 249, 195, 0.9) 0%, rgba(163, 230, 53, 0.4) 55%, rgba(255, 255, 255, 0) 100%) !important;
+}
+
+.energy-bolt-icon {
+  animation: energyBoltSpark 0.65s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .energy-electric-stream,
+  .energy-bolt-runner,
+  .energy-bolt-icon,
+  .energy-loading-shine {
+    animation: none !important;
+  }
+  .energy-bolt-runner {
+    transform: translateX(46%) !important;
+    opacity: 1 !important;
+  }
 }
 
 /* =========================================================================
