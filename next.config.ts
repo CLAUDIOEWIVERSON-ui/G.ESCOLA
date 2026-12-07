@@ -16,6 +16,11 @@ export default function nextConfig(phase: string): NextConfig {
     },
     experimental: {
       cpus: 1,
+      memoryBasedWorkersCount: true,
+      preloadEntriesOnStart: false,
+      webpackBuildWorker: false,
+      parallelServerCompiles: false,
+      parallelServerBuildTraces: false,
       serverSourceMaps: false,
       webpackMemoryOptimizations: true,
       optimizePackageImports: [
@@ -28,8 +33,8 @@ export default function nextConfig(phase: string): NextConfig {
       ],
     },
     onDemandEntries: {
-      maxInactiveAge: 25 * 1000,
-      pagesBufferLength: 2,
+      maxInactiveAge: 10 * 1000,
+      pagesBufferLength: 1,
     },
     images: {
       unoptimized: true,
@@ -43,6 +48,13 @@ export default function nextConfig(phase: string): NextConfig {
           hostname: "**",
         },
       ],
+    },
+    webpack(config, { dev }) {
+      config.parallelism = 1;
+      if (!dev) {
+        config.cache = false;
+      }
+      return config;
     },
   };
 }
