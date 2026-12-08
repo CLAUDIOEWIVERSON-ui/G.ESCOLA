@@ -15,12 +15,12 @@ export default function nextConfig(phase: string): NextConfig {
       ignoreBuildErrors: true,
     },
     experimental: {
-      cpus: 1,
+      cpus: 2,
       memoryBasedWorkersCount: true,
       preloadEntriesOnStart: false,
-      webpackBuildWorker: false,
+      webpackBuildWorker: true,
       parallelServerCompiles: false,
-      parallelServerBuildTraces: false,
+      parallelServerBuildTraces: true,
       serverSourceMaps: false,
       webpackMemoryOptimizations: true,
       optimizePackageImports: [
@@ -50,8 +50,9 @@ export default function nextConfig(phase: string): NextConfig {
       ],
     },
     webpack(config, { dev }) {
-      config.parallelism = 1;
-      if (!dev) {
+      if (dev) {
+        config.parallelism = 2;
+      } else {
         config.cache = false;
       }
       return config;
