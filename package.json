@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "NODE_OPTIONS=\"${NODE_OPTIONS:-} --max-old-space-size=896\" next dev -p 3000 --disable-source-maps",
     "build": "NODE_ENV=production NODE_OPTIONS=\"${NODE_OPTIONS:-} --max-old-space-size=896\" next build",
+    "build:cf": "CI=true npx --yes @opennextjs/cloudflare build",
+    "deploy:cf": "CI=true npx --yes @opennextjs/cloudflare deploy",
     "start": "next start",
     "lint": "next lint"
   },
