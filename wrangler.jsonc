@@ -1,7 +1,7 @@
 {
   "name": "escola",
   "main": ".open-next/worker.js",
-  "compatibility_date": "2025-11-01",
+  "compatibility_date": "2026-10-01",
   "compatibility_flags": [
     "nodejs_compat",
     "global_fetch_strictly_public"
@@ -17,6 +17,6 @@
     }
   ],
   "build": {
-    "command": "if [ ! -f .open-next/worker.js ]; then if [ ! -d .next ]; then npm run build; fi && CI=true npx --yes @opennextjs/cloudflare build --skipNextBuild; fi"
+    "command": "if [ ! -f .open-next/worker.js ]; then ./node_modules/.bin/opennextjs-cloudflare build; fi"
   }
 }
