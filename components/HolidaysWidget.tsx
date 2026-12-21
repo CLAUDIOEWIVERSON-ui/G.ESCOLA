@@ -232,24 +232,6 @@ export default function HolidaysWidget() {
             </div>
           </div>
 
-          {nextStpHoliday && (
-            <div className="text-right shrink-0">
-              <span className={cn(
-                "inline-block px-2.5 py-1 rounded-full text-xs font-black tracking-tight shadow-2xs",
-                nextStpHoliday.isToday 
-                  ? "bg-emerald-600 text-white" 
-                  : nextStpHoliday.daysRemaining <= 7
-                  ? "bg-amber-100 text-amber-800 border border-amber-300"
-                  : "bg-emerald-50 text-emerald-800 border border-emerald-200"
-              )}>
-                {nextStpHoliday.isToday 
-                  ? (isPt ? '🎉 É Hoje!' : '🎉 Today!') 
-                  : nextStpHoliday.daysRemaining === 1 
-                  ? (isPt ? 'Amanhã' : 'Tomorrow') 
-                  : `${isPt ? 'Em' : 'In'} ${nextStpHoliday.daysRemaining} ${isPt ? 'dias' : 'days'}`}
-              </span>
-            </div>
-          )}
         </div>
 
         {/* Next Brazil Holiday */}
@@ -276,24 +258,6 @@ export default function HolidaysWidget() {
             </div>
           </div>
 
-          {nextBrHoliday && (
-            <div className="text-right shrink-0">
-              <span className={cn(
-                "inline-block px-2.5 py-1 rounded-full text-xs font-black tracking-tight shadow-2xs",
-                nextBrHoliday.isToday 
-                  ? "bg-blue-600 text-white" 
-                  : nextBrHoliday.daysRemaining <= 7
-                  ? "bg-amber-100 text-amber-800 border border-amber-300"
-                  : "bg-blue-50 text-blue-800 border border-blue-200"
-              )}>
-                {nextBrHoliday.isToday 
-                  ? (isPt ? '🎉 É Hoje!' : '🎉 Today!') 
-                  : nextBrHoliday.daysRemaining === 1 
-                  ? (isPt ? 'Amanhã' : 'Tomorrow') 
-                  : `${isPt ? 'Em' : 'In'} ${nextBrHoliday.daysRemaining} ${isPt ? 'dias' : 'days'}`}
-              </span>
-            </div>
-          )}
         </div>
       </div>
 

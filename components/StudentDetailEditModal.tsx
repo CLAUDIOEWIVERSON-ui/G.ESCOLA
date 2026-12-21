@@ -1785,42 +1785,87 @@ export default function StudentDetailEditModal({
           }}
         >
           {/* Cabeçalho Institucional */}
-          <div className="border-b-2 border-slate-900 pb-3 mb-4 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <div className="w-20 h-20 shrink-0 flex items-center justify-center">
-                <img
-                  src={typeof navalMissionLogo === 'string' ? navalMissionLogo : (navalMissionLogo as any)?.src || navalMissionLogo}
-                  alt="Brasão"
-                  className="w-20 h-20 object-contain shrink-0"
-                  style={{ width: '80px', height: '80px' }}
-                />
-              </div>
-              <div>
-                <h1 className="text-[11px] font-black uppercase tracking-widest text-slate-700 leading-tight">
+          {isManualRegistration ? (
+            <header className="mb-3.5">
+              <div
+                className="h-[4px] w-full bg-[#002776] mb-3"
+                style={{ backgroundColor: '#002776', WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}
+              />
+              <div className="flex flex-col items-center text-center">
+                <div className="flex items-center justify-center w-full gap-5 mb-2">
+                  <div className="flex-1 border-t border-slate-300" />
+                  <div className="shrink-0 flex items-center justify-center px-2">
+                    <img
+                      src={typeof navalMissionLogo === 'string' ? navalMissionLogo : (navalMissionLogo as any)?.src || navalMissionLogo}
+                      alt="Brasão Oficial"
+                      className="object-contain shrink-0 block"
+                      style={{ width: '124px', height: '110px' }}
+                    />
+                  </div>
+                  <div className="flex-1 border-t border-slate-300" />
+                </div>
+                <h1 className="text-[11px] font-black uppercase tracking-[0.14em] text-slate-900 leading-tight">
                   MISSÃO DE ASSESSORIA NAVAL DO BRASIL EM SÃO TOMÉ E PRÍNCIPE
                 </h1>
-                <h2 className="text-sm font-black uppercase tracking-wider text-slate-900 leading-tight mt-0.5">
+                <h2 className="text-[13.5px] font-black uppercase tracking-[0.08em] text-[#002776] leading-tight mt-0.5">
                   ESCOLA DE FORMAÇÃO E APERFEIÇOAMENTO MILITAR
                 </h2>
-                <p className="text-xs font-black text-[#002776] uppercase tracking-widest mt-1">
-                  {isManualRegistration ? 'FICHA DE CADASTRO DO ALUNO (MODELO / PREENCHIMENTO MANUAL)' : 'FICHA INDIVIDUAL DE CADASTRO DO ALUNO'}
-                </p>
-                {isManualRegistration && (
-                  <p className="inline-block mt-1.5 px-2.5 py-0.5 border border-slate-800 bg-slate-100 text-[9px] font-black uppercase tracking-widest text-slate-900">
-                    DOCUMENTO PARA USO INTERNO E CONTROLE
+              </div>
+              <div
+                className="mt-2.5 px-3 py-2 border-t border-slate-300 border-b-2 border-[#002776] bg-slate-50/90 flex items-center justify-between gap-4"
+                style={{ backgroundColor: '#f8fafc', borderBottomColor: '#002776', WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}
+              >
+                <div className="min-w-0">
+                  <p className="text-[12px] font-black text-slate-950 uppercase tracking-[0.06em] leading-tight">
+                    FICHA DE CADASTRO DO ALUNO
                   </p>
-                )}
+                  <p className="text-[8.5px] font-bold text-slate-600 uppercase tracking-[0.09em] mt-0.5 leading-none">
+                    Modelo para Preenchimento Manual &middot; Uso Interno e Controle
+                  </p>
+                </div>
+                <div className="text-right shrink-0 space-y-1">
+                  <div className="font-mono tabular-nums text-slate-700 text-[8.5px] leading-none">
+                    Emissão: {new Date().toLocaleDateString('pt-BR')} {new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                  </div>
+                  <div className="inline-block px-2 py-0.5 text-[8.5px] font-black uppercase border border-slate-800 bg-white text-slate-900 leading-none">
+                    SITUAÇÃO: CADASTRO OFICIAL
+                  </div>
+                </div>
+              </div>
+            </header>
+          ) : (
+            <div className="border-b-2 border-slate-900 pb-3 mb-4 flex items-center justify-between gap-4">
+              <div className="flex items-center gap-4">
+                <div className="w-20 h-20 shrink-0 flex items-center justify-center">
+                  <img
+                    src={typeof navalMissionLogo === 'string' ? navalMissionLogo : (navalMissionLogo as any)?.src || navalMissionLogo}
+                    alt="Brasão"
+                    className="w-20 h-20 object-contain shrink-0"
+                    style={{ width: '80px', height: '80px' }}
+                  />
+                </div>
+                <div>
+                  <h1 className="text-[11px] font-black uppercase tracking-widest text-slate-700 leading-tight">
+                    MISSÃO DE ASSESSORIA NAVAL DO BRASIL EM SÃO TOMÉ E PRÍNCIPE
+                  </h1>
+                  <h2 className="text-sm font-black uppercase tracking-wider text-slate-900 leading-tight mt-0.5">
+                    ESCOLA DE FORMAÇÃO E APERFEIÇOAMENTO MILITAR
+                  </h2>
+                  <p className="text-xs font-black text-[#002776] uppercase tracking-widest mt-1">
+                    FICHA INDIVIDUAL DE CADASTRO DO ALUNO
+                  </p>
+                </div>
+              </div>
+              <div className="text-right text-[9.5px] space-y-1 shrink-0">
+                <div className="font-mono text-slate-600 text-[8.5px]">
+                  Emissão: {new Date().toLocaleDateString('pt-BR')} {new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                </div>
+                <div className="inline-block px-2.5 py-0.5 rounded text-[8.5px] font-black uppercase border border-slate-400 bg-slate-50">
+                  SITUAÇÃO: {currentAluno?.status?.toUpperCase() || 'ATIVO'}
+                </div>
               </div>
             </div>
-            <div className="text-right text-[9.5px] space-y-1 shrink-0">
-              <div className="font-mono text-slate-600 text-[8.5px]">
-                Emissão: {new Date().toLocaleDateString('pt-BR')} {new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
-              </div>
-              <div className="inline-block px-2.5 py-0.5 rounded text-[8.5px] font-black uppercase border border-slate-400 bg-slate-50">
-                SITUAÇÃO: {isManualRegistration ? 'CADASTRO OFICIAL' : (currentAluno?.status?.toUpperCase() || 'ATIVO')}
-              </div>
-            </div>
-          </div>
+          )}
 
           {/* Perfil do Aluno: Foto 3x4 + Identificadores Principais */}
           <div className="flex border border-slate-500 rounded-lg p-3.5 mb-4 bg-slate-50/50 gap-4 items-center">

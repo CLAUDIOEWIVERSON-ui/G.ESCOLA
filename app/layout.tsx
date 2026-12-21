@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from 'next';
-import { EB_Garamond, Cinzel, Lora, Great_Vibes } from 'next/font/google';
 import './globals.css';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
 import { UserProvider } from '@/lib/auth/UserContext';
@@ -7,36 +6,6 @@ import { Toaster } from 'sonner';
 import { RouteHistoryTracker } from '@/components/BackButton';
 import { CalculatorProvider } from '@/lib/calculator/CalculatorContext';
 import { FloatingCalculator } from '@/components/FloatingCalculator';
-
-const ebGaramond = EB_Garamond({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700', '800'],
-  style: ['normal', 'italic'],
-  variable: '--font-garamond',
-  display: 'swap',
-});
-
-const cinzel = Cinzel({
-  subsets: ['latin'],
-  weight: ['400', '600', '700', '800'],
-  variable: '--font-cinzel',
-  display: 'swap',
-});
-
-const lora = Lora({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  style: ['normal', 'italic'],
-  variable: '--font-lora',
-  display: 'swap',
-});
-
-const greatVibes = Great_Vibes({
-  subsets: ['latin'],
-  weight: ['400'],
-  variable: '--font-script',
-  display: 'swap',
-});
 
 export const metadata: Metadata = {
   title: 'SISTEMA DE GESTÃO ESCOLAR',
@@ -53,11 +22,16 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
     <html
       lang="pt"
       suppressHydrationWarning
-      className={`${ebGaramond.variable} ${cinzel.variable} ${lora.variable} ${greatVibes.variable}`}
     >
       <head>
         <meta name="color-scheme" content="light only" />
         <meta name="supported-color-schemes" content="light" />
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;800&family=EB+Garamond:ital,wght@0,400..800;1,400..800&family=Great+Vibes&family=Lora:ital,wght@0,400..700;1,400..700&display=swap"
+        />
         <script
           dangerouslySetInnerHTML={{
             __html: `

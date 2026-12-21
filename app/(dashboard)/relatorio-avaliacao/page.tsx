@@ -355,7 +355,7 @@ function RelatorioAvaliacaoAdminContent() {
       // Fetch Turmas with registered instructor and group fields
       const { data: turmasData, error: turmasError } = await supabase
         .from('turmas')
-        .select('id, nome, curso_id, periodo, instrutor, internacional, grupo_responsavel, data_inicio, data_fim, localizacao, documento_criacao, status')
+        .select('id, nome, curso_id, periodo, instrutor, internacional, grupo_responsavel, data_inicio, data_fim, localizacao, documento_criacao, status, arquivada')
         .is('deleted_at', null)
         .order('nome');
       
@@ -363,12 +363,29 @@ function RelatorioAvaliacaoAdminContent() {
         console.error('Erro ao carregar turmas no relatório de avaliação:', turmasError);
       }
 
-      // Retirar turmas do exterior no filtro de análise e relatórios de questionário
+      // Manter apenas turmas nacionais em vigor (ativas) e não arquivadas no filtro de análise e relatórios
       let availableTurmas = (turmasData || []).filter((t: any) => {
         if (t.internacional === true || t.internacional === 'true' || t.internacional === 1) return false;
         const linkedCurso = (cursosData || []).find((c: any) => c.id === t.curso_id);
         if (linkedCurso && (linkedCurso.internacional === true || linkedCurso.internacional === 'true' || linkedCurso.internacional === 1)) return false;
-        return true;
+
+        const statusLower = String(t.status || 'ativa').toLowerCase().trim();
+        const isArquivada =
+          Boolean(t.arquivada) === true ||
+          statusLower === 'arquivada' ||
+          statusLower === 'arquivado';
+        const isConcluidaOuCancelada =
+          statusLower === 'concluida' ||
+          statusLower === 'concluída' ||
+          statusLower === 'concluido' ||
+          statusLower === 'concluído' ||
+          statusLower === 'cancelada' ||
+          statusLower === 'cancelado' ||
+          statusLower === 'finalizada';
+        const isPreInscrito =
+          statusLower.includes('pré-inscrit') || statusLower.includes('pre-inscrit');
+
+        return !isArquivada && !isConcluidaOuCancelada && !isPreInscrito;
       });
 
       // Filter classes by instructor's group responsibility if logged in as an instructor
@@ -389,6 +406,9 @@ function RelatorioAvaliacaoAdminContent() {
         });
       }
       setTurmas(availableTurmas);
+      if (selectedTurma !== 'ALL' && !availableTurmas.some((t: any) => t.id === selectedTurma)) {
+        setSelectedTurma('ALL');
+      }
 
       // Fetch Alunos
       const { data: alunosData } = await supabase

@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { BackButton } from '@/components/BackButton';
+import { isChunkLoadError, tryRecoverChunkLoad } from '@/lib/chunkRecovery';
 
 export default function Error({
   error,
@@ -11,7 +12,12 @@ export default function Error({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error(error);
+    if (isChunkLoadError(error) && tryRecoverChunkLoad()) {
+      return;
+    }
+    if (!isChunkLoadError(error)) {
+      console.error(error);
+    }
   }, [error]);
 
   return (
@@ -21,7 +27,13 @@ export default function Error({
       <div className="flex items-center gap-3">
         <BackButton fallbackPath="/dashboard" showLabelAlways={true} className="px-4 py-2 text-sm" />
         <button
-          onClick={() => reset()}
+          onClick={() => {
+            if (isChunkLoadError(error) && typeof window !== 'undefined') {
+              window.location.reload();
+              return;
+            }
+            reset();
+          }}
           className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium transition cursor-pointer"
         >
           Tentar novamente

@@ -1,6 +1,13 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.never-dark-mode));
 
+:root {
+  --font-garamond: "EB Garamond", Garamond, Georgia, serif;
+  --font-cinzel: "Cinzel", Georgia, serif;
+  --font-lora: "Lora", Georgia, serif;
+  --font-script: "Great Vibes", "Brush Script MT", cursive;
+}
+
 :root,
 html,
 body {
@@ -396,18 +403,18 @@ body {
   color: #000000 !important;
 }
 
-.student-white-theme :not(.student-photo-overlay):not(.student-photo-overlay *):not(.student-solid-btn):not(.student-solid-btn *):not(.neon-3d-btn):not(.neon-3d-btn *):not(.glossy-3d-btn):not(.glossy-3d-btn *):not(.mobile-only-neon-3d):not(.mobile-only-neon-3d *):not(.energy-loading-label):not(.energy-loading-label *):not(.energy-loading-fill):not(.energy-loading-fill *):not(img):not(svg):not(path):not(circle):not(rect):not(line):not(polygon):not(polyline) {
+.student-white-theme :not(.student-photo-overlay):not(.student-photo-overlay *):not(.student-solid-btn):not(.student-solid-btn *):not(.neon-3d-btn):not(.neon-3d-btn *):not(.glossy-3d-btn):not(.glossy-3d-btn *):not(.mobile-only-neon-3d):not(.mobile-only-neon-3d *):not(.energy-loading-label):not(.energy-loading-label *):not(.energy-loading-fill):not(.energy-loading-fill *):not(.energy-loading-word):not(.energy-loading-word *):not(img):not(svg):not(path):not(circle):not(rect):not(line):not(polygon):not(polyline) {
   color: #000000 !important;
   -webkit-text-fill-color: #000000 !important;
 }
 
-.student-white-theme :is([class*="bg-blue"], [class*="bg-slate-9"], [class*="bg-slate-8"], [class*="bg-slate-50"], [class*="bg-slate-100"], [class*="bg-indigo"], [class*="bg-cyan"], [class*="bg-emerald"], [class*="bg-amber"], [class*="bg-rose"], [class*="bg-purple"], [class*="bg-sky"], [class*="bg-violet"], [class*="bg-teal"], [class*="bg-gradient"]):not(.student-photo-overlay):not(.student-solid-btn):not(.neon-3d-btn):not(.glossy-3d-btn):not(.mobile-only-neon-3d):not(.energy-loading-track):not(.energy-loading-fill):not(.energy-loading-cap) {
+.student-white-theme :is([class*="bg-blue"], [class*="bg-slate-9"], [class*="bg-slate-8"], [class*="bg-slate-50"], [class*="bg-slate-100"], [class*="bg-indigo"], [class*="bg-cyan"], [class*="bg-emerald"], [class*="bg-amber"], [class*="bg-rose"], [class*="bg-purple"], [class*="bg-sky"], [class*="bg-violet"], [class*="bg-teal"], [class*="bg-gradient"]):not(.student-photo-overlay):not(.student-solid-btn):not(.neon-3d-btn):not(.glossy-3d-btn):not(.mobile-only-neon-3d):not(.energy-loading-track):not(.energy-loading-fill):not(.energy-loading-cap):not(.energy-loading-word) {
   background-color: #ffffff !important;
   background-image: none !important;
   color: #000000 !important;
 }
 
-.student-white-theme svg:not(.student-solid-btn svg):not(.neon-3d-btn svg):not(.glossy-3d-btn svg):not(.mobile-only-neon-3d svg):not(.energy-loading-bolt):not(.energy-loading-fill svg) {
+.student-white-theme svg:not(.student-solid-btn svg):not(.neon-3d-btn svg):not(.glossy-3d-btn svg):not(.mobile-only-neon-3d svg):not(.energy-loading-bolt):not(.energy-loading-fill svg):not(.energy-loading-word svg) {
   color: #000000 !important;
 }
 
@@ -593,16 +600,124 @@ body {
   animation: energyBoltSpark 0.65s ease-in-out infinite;
 }
 
+@keyframes energyWordStrike {
+  0% {
+    stroke-dashoffset: 100;
+    opacity: 0.15;
+  }
+  22% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  78% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  92% {
+    stroke-dashoffset: 0;
+    opacity: 0.35;
+  }
+  100% {
+    stroke-dashoffset: 100;
+    opacity: 0.15;
+  }
+}
+
+@keyframes energySparkSweep {
+  0% {
+    transform: translateX(-14px);
+    opacity: 0;
+  }
+  6% {
+    transform: translateX(0px);
+    opacity: 1;
+  }
+  56% {
+    transform: translateX(296px);
+    opacity: 1;
+  }
+  64% {
+    transform: translateX(312px);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(312px);
+    opacity: 0;
+  }
+}
+
+.energy-word-bolt-group {
+  filter: drop-shadow(0 0 2.5px rgba(250, 204, 21, 0.85));
+}
+
+.energy-word-bolt-halo,
+.energy-word-bolt-gold,
+.energy-word-bolt-core,
+.energy-word-arc-gold,
+.energy-word-arc-core {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: energyWordStrike 2.4s ease-out infinite;
+}
+
+.energy-word-bolt-halo {
+  stroke: rgba(6, 78, 59, 0.88);
+  stroke-width: 4.8px;
+}
+
+.energy-word-bolt-gold {
+  stroke: #fde047;
+  stroke-width: 2.8px;
+}
+
+.energy-word-bolt-core {
+  stroke: #ffffff;
+  stroke-width: 1.25px;
+}
+
+.energy-word-arc-gold {
+  stroke: rgba(253, 224, 71, 0.85);
+  stroke-width: 1.8px;
+}
+
+.energy-word-arc-core {
+  stroke: rgba(255, 255, 255, 0.92);
+  stroke-width: 0.8px;
+}
+
+.energy-bolt-spark-runner {
+  animation: energySparkSweep 2.4s linear infinite;
+  filter: drop-shadow(0 0 5px rgba(254, 240, 138, 1)) drop-shadow(0 0 8px rgba(255, 255, 255, 0.9));
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .energy-electric-stream,
   .energy-bolt-runner,
   .energy-bolt-icon,
-  .energy-loading-shine {
+  .energy-loading-shine,
+  .energy-bolt-spark-runner,
+  .energy-word-bolt-halo,
+  .energy-word-bolt-gold,
+  .energy-word-bolt-core,
+  .energy-word-arc-gold,
+  .energy-word-arc-core {
     animation: none !important;
+  }
+  .energy-word-bolt-halo,
+  .energy-word-bolt-gold,
+  .energy-word-bolt-core,
+  .energy-word-arc-gold,
+  .energy-word-arc-core {
+    stroke-dashoffset: 0 !important;
+    opacity: 1 !important;
   }
   .energy-bolt-runner {
     transform: translateX(46%) !important;
     opacity: 1 !important;
+  }
+  .energy-bolt-spark-runner {
+    display: none !important;
   }
 }
 

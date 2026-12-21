@@ -501,7 +501,7 @@ export default function BatchTurmaFichasModal({
                   key={`blank-copy-${copyIndex}`}
                   id={`blank-ficha-copy-${copyIndex}`}
                   data-document-sheet="true"
-                  className="batch-ficha-page official-document-sheet bg-white text-slate-950 px-7 py-6 font-sans text-xs w-full max-w-[210mm] shadow-2xl rounded-sm border border-slate-300 relative box-border"
+                  className="batch-ficha-page official-document-sheet bg-white text-slate-950 px-7 py-5 font-sans text-xs w-full max-w-[210mm] shadow-2xl rounded-sm border border-slate-300 relative box-border"
                   style={{
                     fontFamily: "'Liberation Sans', Arial, Helvetica, sans-serif"
                   }}
@@ -511,41 +511,69 @@ export default function BatchTurmaFichasModal({
                     {language === 'pt' ? 'Via' : 'Copy'} {copyIndex + 1} de {blankCopiesArray.length}
                   </div>
 
-                  {/* Cabeçalho Institucional Oficial */}
-                  <div className="border-b-2 border-black pb-3 mb-4 flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-4">
-                      <div className="w-20 h-20 shrink-0 flex items-center justify-center">
-                        <img
-                          src={logoSrc}
-                          alt="Brasão Oficial"
-                          className="w-20 h-20 object-contain shrink-0"
-                          style={{ width: '80px', height: '80px' }}
-                        />
+                  {/* Cabeçalho Institucional Oficial — Destaque ao Brasão */}
+                  <header className="mb-3.5">
+                    {/* Faixa superior institucional */}
+                    <div
+                      className="h-[4px] w-full bg-[#002776] mb-3"
+                      style={{ backgroundColor: '#002776', WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}
+                    />
+
+                    {/* Brasão centralizado em destaque */}
+                    <div className="flex flex-col items-center text-center">
+                      <div className="flex items-center justify-center w-full gap-5 mb-2">
+                        <div className="hidden sm:block flex-1 border-t border-slate-300" />
+                        <div className="shrink-0 flex items-center justify-center px-2">
+                          <img
+                            src={logoSrc}
+                            alt="Brasão Oficial"
+                            className="object-contain shrink-0 block"
+                            style={{ width: '124px', height: '110px' }}
+                          />
+                        </div>
+                        <div className="hidden sm:block flex-1 border-t border-slate-300" />
                       </div>
-                      <div>
-                        <h1 className="text-[11px] font-black uppercase tracking-widest text-black leading-tight">
-                          MISSÃO DE ASSESSORIA NAVAL DO BRASIL EM SÃO TOMÉ E PRÍNCIPE
-                        </h1>
-                        <h2 className="text-sm font-black uppercase tracking-wider text-black leading-tight mt-0.5">
-                          ESCOLA DE FORMAÇÃO E APERFEIÇOAMENTO MILITAR
-                        </h2>
-                        <p className="text-xs font-black text-[#002776] uppercase tracking-widest mt-1">
-                          FICHA INDIVIDUAL DE CADASTRO DO ALUNO (PREENCHIMENTO MANUAL)
+
+                      <h1 className="text-[11px] font-black uppercase tracking-[0.14em] text-slate-900 leading-tight">
+                        MISSÃO DE ASSESSORIA NAVAL DO BRASIL EM SÃO TOMÉ E PRÍNCIPE
+                      </h1>
+                      <h2 className="text-[13.5px] font-black uppercase tracking-[0.08em] text-[#002776] leading-tight mt-0.5">
+                        ESCOLA DE FORMAÇÃO E APERFEIÇOAMENTO MILITAR
+                      </h2>
+                    </div>
+
+                    {/* Barra de identificação do documento e controle */}
+                    <div
+                      className="mt-2.5 px-3 py-2 border-t border-slate-300 border-b-2 border-[#002776] bg-slate-50/90 flex items-center justify-between gap-4"
+                      style={{ backgroundColor: '#f8fafc', borderBottomColor: '#002776', WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}
+                    >
+                      <div className="min-w-0">
+                        <p className="text-[12px] font-black text-slate-950 uppercase tracking-[0.06em] leading-tight">
+                          FICHA INDIVIDUAL DE CADASTRO DO ALUNO
                         </p>
-                        <p className="inline-block mt-1.5 px-2.5 py-0.5 border border-black bg-slate-100 text-[9px] font-black uppercase tracking-widest text-black">
-                          DOCUMENTO PARA USO INTERNO E CONTROLE
+                        <p className="text-[8.5px] font-bold text-slate-600 uppercase tracking-[0.09em] mt-0.5 leading-none">
+                          Preenchimento Manual &middot; Documento para Uso Interno e Controle
                         </p>
+                      </div>
+
+                      <div className="text-right shrink-0 space-y-1">
+                        <div className="font-mono tabular-nums text-slate-700 text-[8.5px] leading-none">
+                          Emissão: {new Date().toLocaleDateString('pt-BR')} {new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                        </div>
+                        <div className="flex items-center justify-end gap-2.5 text-[8.5px] font-black uppercase text-black leading-none">
+                          <span className="text-slate-600">Situação:</span>
+                          <span className="inline-flex items-center gap-1">
+                            <span className="inline-block w-2.5 h-2.5 border border-black bg-white" />
+                            <span>Ativo</span>
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <span className="inline-block w-2.5 h-2.5 border border-black bg-white" />
+                            <span>Novo</span>
+                          </span>
+                        </div>
                       </div>
                     </div>
-                    <div className="text-right text-[9.5px] space-y-1 shrink-0">
-                      <div className="font-mono text-slate-700 text-[8.5px]">
-                        Emissão: {new Date().toLocaleDateString('pt-BR')} {new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
-                      </div>
-                      <div className="inline-block px-2.5 py-0.5 rounded text-[8.5px] font-black uppercase border border-black bg-white text-black">
-                        SITUAÇÃO: [ &nbsp; ] ATIVO &nbsp;&nbsp; [ &nbsp; ] NOVO
-                      </div>
-                    </div>
-                  </div>
+                  </header>
 
                   {/* Perfil do Aluno: Foto 3x4 Vazia + Identificadores Principais Vazios */}
                   <div className="flex border border-black rounded-lg p-3.5 mb-4 bg-white gap-4 items-center">

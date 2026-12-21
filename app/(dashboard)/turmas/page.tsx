@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo, Suspense } from 'react';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
+import { mutate as globalMutate } from 'swr';
 import { supabase } from '@/lib/supabase/client';
 import { useTurmas, useCursos, useDisciplinas } from '@/hooks/useCachedData';
 import { useI18n } from '@/lib/i18n/LanguageContext';
@@ -11,10 +12,22 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { cn, getCleanTurmaName, calculateStudentCoursePercentage } from '@/lib/utils';
 import { fetchWithAuth } from '@/lib/api';
 import { downloadElementAsPDF } from '@/lib/printDocumentUtils';
+import dynamic from 'next/dynamic';
 import Modal from '@/components/Modal';
-import StudentDetailEditModal from '@/components/StudentDetailEditModal';
-import BatchTurmaFichasModal from '@/components/BatchTurmaFichasModal';
-import TurmaMonitorQrModal, { TurmaMonitorInfo } from '@/components/TurmaMonitorQrModal';
+import type { TurmaMonitorInfo } from '@/components/TurmaMonitorQrModal';
+
+const StudentDetailEditModal = dynamic(
+  () => import('@/components/StudentDetailEditModal'),
+  { ssr: false }
+);
+const BatchTurmaFichasModal = dynamic(
+  () => import('@/components/BatchTurmaFichasModal'),
+  { ssr: false }
+);
+const TurmaMonitorQrModal = dynamic(
+  () => import('@/components/TurmaMonitorQrModal'),
+  { ssr: false }
+);
 import { getCardStyleForItem, getCardColorSettings, CardColorSettings } from '@/lib/cardColors';
 import Image from 'next/image';
 import maleAvatar from '@/src/assets/images/avatar_male_1778977230783.png';
@@ -649,29 +662,46 @@ function TurmasContent() {
     return result;
   };
   
+  const isTurmaArchived = useCallback((turmaItem: any) => {
+    const statusLower = (turmaItem?.status || '').toString().toLowerCase().trim();
+    const arquivadaFlag = turmaItem?.arquivada;
+    const isFlagArchived =
+      arquivadaFlag === true ||
+      arquivadaFlag === 1 ||
+      (typeof arquivadaFlag === 'string' && arquivadaFlag.toLowerCase().trim() === 'true');
+    return isFlagArchived || statusLower === 'arquivada' || statusLower === 'arquivado';
+  }, []);
+
   const groupParam = searchParams ? searchParams.get('group') : null;
-  const defaultGroup =
-    profile?.role === 'instrutor' && profile?.grupo_responsavel === 'GAT' ? 'GAT' : 'MAN';
-  const activeGroup =
-    groupParam && ['GAT', 'MAN'].includes(groupParam.toUpperCase())
-      ? groupParam.toUpperCase()
+  const isSingleGroupInstructor =
+    profile?.role === 'instrutor' &&
+    (profile?.grupo_responsavel === 'MAN' || profile?.grupo_responsavel === 'GAT');
+  const defaultGroup: 'ALL' | 'MAN' | 'GAT' = isSingleGroupInstructor
+    ? (profile?.grupo_responsavel as 'MAN' | 'GAT')
+    : 'ALL';
+  const normalizedGroupParam = groupParam ? groupParam.toUpperCase() : null;
+  const activeGroup: 'ALL' | 'MAN' | 'GAT' = isSingleGroupInstructor
+    ? defaultGroup
+    : normalizedGroupParam && ['ALL', 'TODAS', 'GAT', 'MAN'].includes(normalizedGroupParam)
+      ? ((normalizedGroupParam === 'TODAS' ? 'ALL' : normalizedGroupParam) as 'ALL' | 'MAN' | 'GAT')
       : defaultGroup;
 
-  const setActiveGroup = (grp: string) => {
+  const setActiveGroup = (grp: 'ALL' | 'MAN' | 'GAT') => {
     const params = new URLSearchParams(searchParams ? searchParams.toString() : '');
     params.set('group', grp);
-    router.push(`${pathname}?${params.toString()}`);
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
     setCurrentPage(1);
   };
   
-  const activeCategory = (categoryParam && ['all', 'expedito', 'especial', 'carreira', 'exterior', 'arquivadas'].includes(categoryParam)) 
-    ? (categoryParam as 'all' | 'expedito' | 'especial' | 'carreira' | 'exterior' | 'arquivadas') 
+  const normalizedCategoryParam = categoryParam ? categoryParam.toLowerCase().trim() : null;
+  const activeCategory = (normalizedCategoryParam && ['all', 'expedito', 'especial', 'carreira', 'exterior', 'arquivadas'].includes(normalizedCategoryParam)) 
+    ? (normalizedCategoryParam as 'all' | 'expedito' | 'especial' | 'carreira' | 'exterior' | 'arquivadas') 
     : 'all';
 
   const setActiveCategory = (cat: string) => {
     const params = new URLSearchParams(searchParams ? searchParams.toString() : '');
     params.set('cat', cat);
-    router.push(`${pathname}?${params.toString()}`);
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
     setCurrentPage(1);
   };
 
@@ -714,6 +744,7 @@ function TurmasContent() {
           ? (archive ? 'Turma arquivada com sucesso!' : 'Turma desarquivada com sucesso!') 
           : (archive ? 'Class archived successfully!' : 'Class unarchived successfully!'));
         refreshData();
+        globalMutate((key) => Array.isArray(key) && key[0] === 'supabase:dashboardStats');
       } catch (err: any) {
         toast.error(err.message || (language === 'pt' ? 'Erro ao arquivar turma' : 'Error archiving class'));
         setRefreshing(false);
@@ -756,7 +787,10 @@ function TurmasContent() {
       nome: '', 
       curso_id: '', 
       documento_criacao: '',
-      categoria: activeCategory === 'all' ? 'expedito' : (activeCategory === 'exterior' ? 'expedito' : activeCategory),
+      categoria:
+        activeCategory === 'all' || activeCategory === 'exterior' || activeCategory === 'arquivadas'
+          ? 'expedito'
+          : activeCategory,
       ano: new Date().getFullYear(), 
       periodo: 'manhã', 
       capacidade_max: 40, 
@@ -767,7 +801,7 @@ function TurmasContent() {
       data_postergacao: '',
       internacional: activeCategory === 'exterior',
       localizacao: '',
-      grupo_responsavel: activeGroup,
+      grupo_responsavel: activeGroup === 'ALL' ? 'MAN' : activeGroup,
       liberar_formularios: false
     });
     const existingMonitor = turma?.id ? monitorsByTurma[turma.id] : null;
@@ -1421,13 +1455,14 @@ function TurmasContent() {
   const q = searchParams ? (searchParams.get('q')?.toLowerCase() || '') : '';
 
   const filteredTurmas = turmas.filter((t: any) => {
+    const archived = isTurmaArchived(t);
     if (activeCategory === 'arquivadas') {
-      if (!t.arquivada) return false;
+      if (!archived) return false;
     } else {
-      if (t.arquivada) return false;
+      if (archived) return false;
     }
     const finalGroup = t.grupo_responsavel || t.curso?.grupo_responsavel;
-    if (finalGroup && finalGroup !== activeGroup && finalGroup !== 'AMBOS') {
+    if (activeGroup !== 'ALL' && finalGroup && finalGroup !== activeGroup && finalGroup !== 'AMBOS') {
       return false;
     }
     if (q) {
@@ -1466,19 +1501,19 @@ function TurmasContent() {
         </div>
         <div className="flex flex-col items-end gap-3 w-full xl:w-auto">
           <div className="flex flex-col xl:flex-row items-center gap-3 w-full">
-            <div className="flex bg-white p-1 rounded-xl shadow-sm border border-slate-200">
-              {['MAN', 'GAT'].map((grp) => (
+            <div className="flex items-center gap-1 bg-white p-1 rounded-xl shadow-sm border border-slate-200 w-max max-w-full overflow-x-auto">
+              {(isSingleGroupInstructor ? [defaultGroup] : (['ALL', 'MAN', 'GAT'] as const)).map((grp) => (
                 <button
                   key={grp}
                   onClick={() => setActiveGroup(grp)}
                   className={cn(
-                    "px-5 py-2 rounded-lg text-xs font-black uppercase tracking-wider transition-all cursor-pointer",
+                    "px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-lg text-[10px] sm:text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap cursor-pointer text-center flex items-center justify-center gap-1.5 shrink-0",
                     activeGroup === grp
-                      ? "bg-indigo-600 text-white shadow-md shadow-indigo-200"
+                      ? "bg-blue-600 text-white shadow-md shadow-blue-200"
                       : "text-slate-400 hover:text-slate-600 hover:bg-slate-50"
                   )}
                 >
-                  {grp}
+                  {grp === 'ALL' ? (language === 'pt' ? 'Todas' : 'All') : grp}
                 </button>
               ))}
             </div>
@@ -1593,13 +1628,13 @@ function TurmasContent() {
                   <div className="flex flex-col items-end gap-2">
                     <span className={cn(
                       "text-[9px] font-black uppercase tracking-widest px-3 py-1 rounded-full border flex items-center gap-1 shadow-2xs",
-                      turma.arquivada ? "bg-slate-100 text-slate-700 border-slate-300 font-black" :
+                      isTurmaArchived(turma) ? "bg-slate-100 text-slate-700 border-slate-300 font-black" :
                       turma.status?.toLowerCase() === 'concluída' ? "bg-emerald-50 text-emerald-600 border-emerald-100" :
                       turma.status?.toLowerCase() === 'cancelada' ? "bg-red-50 text-red-600 border-red-100" :
                       turma.status?.toLowerCase() === 'pré-inscrito' ? "bg-red-50 text-red-600 border-red-100" :
                       "bg-blue-50 text-blue-600 border-blue-100"
                     )}>
-                      {turma.arquivada ? (
+                      {isTurmaArchived(turma) ? (
                         <>
                           <Archive size={10} className="shrink-0" />
                           <span>{language === 'pt' ? 'ARQUIVADA' : 'ARCHIVED'}</span>
@@ -1817,7 +1852,7 @@ function TurmasContent() {
                   className="pt-3 mt-3 border-t border-slate-100/80 flex items-center justify-end gap-1.5 z-10" 
                   onClick={(e) => e.stopPropagation()}
                 >
-                  {!turma.arquivada && (
+                  {!isTurmaArchived(turma) && (
                     <button 
                       type="button"
                       onClick={() => handleToggleArchive(turma.id, true)}
@@ -1828,7 +1863,7 @@ function TurmasContent() {
                       <span>{language === 'pt' ? 'Arquivar' : 'Archive'}</span>
                     </button>
                   )}
-                  {turma.arquivada && (
+                  {isTurmaArchived(turma) && (
                     <button 
                       type="button"
                       onClick={() => handleToggleArchive(turma.id, false)}
@@ -2126,7 +2161,7 @@ function TurmasContent() {
                 className="w-full px-5 py-4 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all outline-none text-sm font-bold text-slate-800 appearance-none cursor-pointer shadow-sm"
               >
                 <option value="">{t.courses.selectCourse}</option>
-                {cursos.filter((c: any) => !c.grupo_responsavel || c.grupo_responsavel === activeGroup || c.grupo_responsavel === 'AMBOS').map((curso: any) => (
+                {cursos.filter((c: any) => activeGroup === 'ALL' || !c.grupo_responsavel || c.grupo_responsavel === activeGroup || c.grupo_responsavel === 'AMBOS').map((curso: any) => (
                   <option key={curso.id} value={curso.id}>
                     {curso.nome} {curso.codigo ? `(${curso.codigo})` : ''}
                   </option>
@@ -2680,35 +2715,39 @@ function TurmasContent() {
 
 
 
-      <StudentDetailEditModal
-        isOpen={isStudentFormOpen}
-        onClose={handleCloseStudentDetailModal}
-        aluno={currentAluno?.id ? currentAluno : null}
-        turmaId={viewingTurma?.id}
-        onSave={async () => {
-          if (viewingTurma?.id) {
-            const { data } = await supabase
-              .from('alunos')
-              .select('*')
-              .eq('turma_id', viewingTurma.id)
-              .is('deleted_at', null)
-              .order('nome');
-            if (data) setAlunosInTurma(data);
-          }
-          refreshData();
-        }}
-      />
+      {isStudentFormOpen && (
+        <StudentDetailEditModal
+          isOpen={isStudentFormOpen}
+          onClose={handleCloseStudentDetailModal}
+          aluno={currentAluno?.id ? currentAluno : null}
+          turmaId={viewingTurma?.id}
+          onSave={async () => {
+            if (viewingTurma?.id) {
+              const { data } = await supabase
+                .from('alunos')
+                .select('*')
+                .eq('turma_id', viewingTurma.id)
+                .is('deleted_at', null)
+                .order('nome');
+              if (data) setAlunosInTurma(data);
+            }
+            refreshData();
+          }}
+        />
+      )}
 
-      <BatchTurmaFichasModal
-        isOpen={isPrintAllFichasOpen}
-        onClose={() => {
-          setIsPrintAllFichasOpen(false);
-          setPrintAllFichasTurma(null);
-        }}
-        turma={printAllFichasTurma}
-        language={language}
-        initialBlankMode={initialBlankFichasMode}
-      />
+      {isPrintAllFichasOpen && (
+        <BatchTurmaFichasModal
+          isOpen={isPrintAllFichasOpen}
+          onClose={() => {
+            setIsPrintAllFichasOpen(false);
+            setPrintAllFichasTurma(null);
+          }}
+          turma={printAllFichasTurma}
+          language={language}
+          initialBlankMode={initialBlankFichasMode}
+        />
+      )}
 
       <Modal
         isOpen={confirmConfig.isOpen}
@@ -2852,7 +2891,7 @@ function TurmasContent() {
                     }}
                     className="px-2.5 py-1.5 bg-slate-900 border border-white/20 rounded-lg text-xs font-bold text-white focus:outline-none focus:border-blue-500 min-w-[200px] cursor-pointer h-[34px]"
                   >
-                    {turmas.filter((t: any) => !t.internacional && !t.arquivada).map((t: any) => (
+                    {turmas.filter((t: any) => !t.internacional && !isTurmaArchived(t)).map((t: any) => (
                       <option key={t.id} value={t.id}>
                         {t.nome} {t.curso?.nome ? `(${t.curso.nome})` : ''}
                       </option>
@@ -3812,15 +3851,17 @@ function TurmasContent() {
         )}
       </AnimatePresence>
 
-      <TurmaMonitorQrModal
-        isOpen={Boolean(monitorModalTurma)}
-        onClose={() => setMonitorModalTurma(null)}
-        turma={monitorModalTurma}
-        initialMonitor={monitorModalTurma?.id ? monitorsByTurma[monitorModalTurma.id] || null : null}
-        canManage={Boolean(monitorModalTurma && (isAdmin || canEditTurma(monitorModalTurma)))}
-        language={language}
-        onMonitorChanged={handleMonitorChanged}
-      />
+      {Boolean(monitorModalTurma) && (
+        <TurmaMonitorQrModal
+          isOpen={Boolean(monitorModalTurma)}
+          onClose={() => setMonitorModalTurma(null)}
+          turma={monitorModalTurma}
+          initialMonitor={monitorModalTurma?.id ? monitorsByTurma[monitorModalTurma.id] || null : null}
+          canManage={Boolean(monitorModalTurma && (isAdmin || canEditTurma(monitorModalTurma)))}
+          language={language}
+          onMonitorChanged={handleMonitorChanged}
+        />
+      )}
     </div>
   );
 }

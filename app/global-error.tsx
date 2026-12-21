@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { isChunkLoadError, tryRecoverChunkLoad } from '@/lib/chunkRecovery';
 
 export default function GlobalError({
   error,
@@ -10,7 +11,12 @@ export default function GlobalError({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error('[GlobalError]', error);
+    if (isChunkLoadError(error) && tryRecoverChunkLoad()) {
+      return;
+    }
+    if (!isChunkLoadError(error)) {
+      console.error('[GlobalError]', error);
+    }
   }, [error]);
 
   return (

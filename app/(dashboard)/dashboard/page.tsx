@@ -54,10 +54,20 @@ import { motion, AnimatePresence } from 'framer-motion';
 import ExchangeRateTicker from '@/components/ExchangeRateTicker';
 import HolidaysWidget from '@/components/HolidaysWidget';
 import DashboardThoughtWidget from '@/components/DashboardThoughtWidget';
-import { StudentWorkspace } from '@/components/StudentWorkspace';
-import { AcompanhanteWorkspace } from '@/components/AcompanhanteWorkspace';
+import dynamic from 'next/dynamic';
 import { EnergyLoadingBar } from '@/components/EnergyLoadingBar';
-import StudentDetailEditModal from '@/components/StudentDetailEditModal';
+const StudentWorkspace = dynamic(
+  () => import('@/components/StudentWorkspace').then((m) => m.StudentWorkspace),
+  { ssr: false }
+);
+const AcompanhanteWorkspace = dynamic(
+  () => import('@/components/AcompanhanteWorkspace').then((m) => m.AcompanhanteWorkspace),
+  { ssr: false }
+);
+const StudentDetailEditModal = dynamic(
+  () => import('@/components/StudentDetailEditModal'),
+  { ssr: false }
+);
 import Image from 'next/image';
 import navalMissionLogo from '@/src/assets/images/regenerated_image_1782409801823.png';
 import { toast } from 'sonner';
@@ -1320,15 +1330,17 @@ function StaffDashboardContent() {
         </>
       )}
 
-      <StudentDetailEditModal
-        isOpen={!!selectedAlunoForEdit}
-        onClose={() => setSelectedAlunoForEdit(null)}
-        aluno={selectedAlunoForEdit}
-        onSave={async () => {
-          await refreshDashboard();
-          setSelectedAlunoForEdit(null);
-        }}
-      />
+      {!!selectedAlunoForEdit && (
+        <StudentDetailEditModal
+          isOpen={!!selectedAlunoForEdit}
+          onClose={() => setSelectedAlunoForEdit(null)}
+          aluno={selectedAlunoForEdit}
+          onSave={async () => {
+            await refreshDashboard();
+            setSelectedAlunoForEdit(null);
+          }}
+        />
+      )}
     </div>
   );
 }

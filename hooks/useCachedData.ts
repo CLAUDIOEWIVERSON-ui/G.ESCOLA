@@ -273,7 +273,12 @@ export function useDashboardStats() {
           (c?.categoria && c.categoria.toLowerCase().includes('exterior'))
         );
 
-        if (isInternacional) {
+        const tStatusLower = (t?.status || '').toString().toLowerCase().trim();
+        const isTurmaArquivada = t
+          ? Boolean(t.arquivada) === true || tStatusLower === 'arquivada' || tStatusLower === 'arquivado'
+          : false;
+
+        if (isInternacional && !isTurmaArquivada) {
           alunosExteriorData.push({
             ...al,
             turma: t ? { ...t, curso: c || t.curso } : (c ? { internacional: true, curso: c } : null),

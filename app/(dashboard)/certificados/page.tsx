@@ -81,13 +81,22 @@ import {
   extractTemplateAssetsForLibrary,
   prepareUploadedAssetDataUrl,
 } from '@/lib/certificateLibrary';
-import {
-  CertificateSheet,
-  CertificateSheetClickContext,
-} from '@/components/CertificateSheet';
-import { CertificateClickMenu } from '@/components/CertificateClickMenu';
-import { CertificateInspectorPanel } from '@/components/CertificateInspectorPanel';
+import dynamic from 'next/dynamic';
+import type { CertificateSheetClickContext } from '@/components/CertificateSheet';
 import { CertificateLibraryPanel } from '@/components/CertificateLibraryPanel';
+
+const CertificateSheet = dynamic(
+  () => import('@/components/CertificateSheet').then((m) => m.CertificateSheet),
+  { ssr: false }
+);
+const CertificateClickMenu = dynamic(
+  () => import('@/components/CertificateClickMenu').then((m) => m.CertificateClickMenu),
+  { ssr: false }
+);
+const CertificateInspectorPanel = dynamic(
+  () => import('@/components/CertificateInspectorPanel').then((m) => m.CertificateInspectorPanel),
+  { ssr: false }
+);
 
 const LOCAL_TEMPLATES_KEY = 'sge_saved_certificate_templates_v1';
 const LOCAL_LIBRARY_KEY = 'sge_certificate_asset_library_v1';

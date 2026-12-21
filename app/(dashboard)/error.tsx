@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { useUser } from '@/lib/auth/UserContext';
 import { PageReloadPrompt } from '@/components/PageReloadPrompt';
+import { isChunkLoadError, tryRecoverChunkLoad } from '@/lib/chunkRecovery';
 
 export default function DashboardError({
   error,
@@ -15,13 +16,24 @@ export default function DashboardError({
   const isStudentUser = isAluno || profile?.role === 'aluno' || Boolean(profile?.isNifStudent);
 
   useEffect(() => {
-    console.error('[DashboardError]', error);
+    if (isChunkLoadError(error) && tryRecoverChunkLoad()) {
+      return;
+    }
+    if (!isChunkLoadError(error)) {
+      console.error('[DashboardError]', error);
+    }
   }, [error]);
 
   return (
     <PageReloadPrompt
       isStudentUser={isStudentUser}
-      onRetry={reset}
+      onRetry={() => {
+        if (isChunkLoadError(error) && typeof window !== 'undefined') {
+          window.location.reload();
+          return;
+        }
+        reset();
+      }}
     />
   );
 }
