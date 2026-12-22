@@ -736,3 +736,52 @@ div:not(.student-white-theme) > div:nth-of-type(2) > main:nth-of-type(1) > div:n
   color: #FFFFFF !important;
   -webkit-text-fill-color: #FFFFFF !important;
 }
+
+/* =========================================================================
+   CONTRASTE: Fonte branca sempre que o fundo for azul sólido (tela e impressão)
+   ========================================================================= */
+.section-blue-bar,
+.section-blue-bar *,
+.banner-bg-blue,
+.banner-bg-blue *:not(.btn-print-sheet):not(.btn-print-sheet *) {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+@media print {
+  .section-blue-bar,
+  .section-blue-bar *:not(.bg-white):not(.bg-white *),
+  .banner-bg-blue,
+  .banner-bg-blue *:not(.btn-print-sheet):not(.btn-print-sheet *):not(.bg-white):not(.bg-white *),
+  .bg-\[\#002776\],
+  .bg-\[\#002776\] *:not(.bg-white):not(.bg-white *),
+  .bg-\[\#001d59\],
+  .bg-\[\#001d59\] *:not(.bg-white):not(.bg-white *),
+  .bg-blue-600, .bg-blue-600 *:not(.bg-white):not(.bg-white *),
+  .bg-blue-700, .bg-blue-700 *:not(.bg-white):not(.bg-white *),
+  .bg-blue-800, .bg-blue-800 *:not(.bg-white):not(.bg-white *),
+  .bg-blue-900, .bg-blue-900 *:not(.bg-white):not(.bg-white *),
+  .bg-blue-950, .bg-blue-950 *:not(.bg-white):not(.bg-white *),
+  .bg-indigo-600, .bg-indigo-600 *:not(.bg-white):not(.bg-white *),
+  .bg-indigo-700, .bg-indigo-700 *:not(.bg-white):not(.bg-white *),
+  .bg-indigo-800, .bg-indigo-800 *:not(.bg-white):not(.bg-white *),
+  .bg-indigo-900, .bg-indigo-900 *:not(.bg-white):not(.bg-white *),
+  .bg-indigo-950, .bg-indigo-950 *:not(.bg-white):not(.bg-white *),
+  .bg-sky-600, .bg-sky-600 *:not(.bg-white):not(.bg-white *),
+  .bg-sky-700, .bg-sky-700 *:not(.bg-white):not(.bg-white *),
+  .bg-sky-800, .bg-sky-800 *:not(.bg-white):not(.bg-white *),
+  .bg-sky-900, .bg-sky-900 *:not(.bg-white):not(.bg-white *),
+  .bg-sky-950, .bg-sky-950 *:not(.bg-white):not(.bg-white *) {
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Mantém contraste preto/branco no tema do aluno fora de documentos oficiais */
+  .student-white-theme :is(.bg-blue-600, .bg-blue-700, .bg-blue-800, .bg-blue-900, .bg-blue-950, .bg-indigo-600, .bg-indigo-700, .bg-indigo-800, .bg-indigo-900, .bg-indigo-950, .bg-sky-600, .bg-sky-700, .bg-sky-800, .bg-sky-900, .bg-sky-950):not(.section-blue-bar):not(.banner-bg-blue) {
+    color: #000000 !important;
+    -webkit-text-fill-color: #000000 !important;
+  }
+}
+

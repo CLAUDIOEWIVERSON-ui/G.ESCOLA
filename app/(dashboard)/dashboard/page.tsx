@@ -1858,11 +1858,11 @@ function TurmasListTable({
                           )}>
                             {isSelected && <Check size={10} strokeWidth={3} />}
                           </span>
-                          <span className={cn("text-[10px] font-mono font-bold shrink-0", isSelected ? "text-indigo-100" : "text-slate-400")}>
+                          <span className={cn("text-[10px] font-mono font-bold shrink-0", isSelected ? "text-white" : "text-slate-400")}>
                             {cIdx + 1}.
                           </span>
                           <span className="truncate max-w-[200px]">{c.nome}</span>
-                          <span className={cn("text-[10px] font-bold px-1 rounded", isSelected ? "bg-indigo-700 text-indigo-100" : "bg-slate-200 text-slate-600")}>
+                          <span className={cn("text-[10px] font-bold px-1 rounded", isSelected ? "bg-indigo-700 text-white" : "bg-slate-200 text-slate-600")}>
                             {c.count}
                           </span>
                         </button>
@@ -1919,11 +1919,11 @@ function TurmasListTable({
                           )}>
                             {isSelected && <Check size={10} strokeWidth={3} />}
                           </span>
-                          <span className={cn("text-[10px] font-mono font-bold shrink-0", isSelected ? "text-indigo-100" : "text-slate-400")}>
+                          <span className={cn("text-[10px] font-mono font-bold shrink-0", isSelected ? "text-white" : "text-slate-400")}>
                             {tIdx + 1}.
                           </span>
                           <span className="truncate max-w-[220px]">{t.cleanNome}</span>
-                          <span className={cn("text-[10px] font-bold px-1 rounded", isSelected ? "bg-indigo-700 text-indigo-100" : "bg-slate-200 text-slate-600")}>
+                          <span className={cn("text-[10px] font-bold px-1 rounded", isSelected ? "bg-indigo-700 text-white" : "bg-slate-200 text-slate-600")}>
                             {t.alunosCount}
                           </span>
                         </button>

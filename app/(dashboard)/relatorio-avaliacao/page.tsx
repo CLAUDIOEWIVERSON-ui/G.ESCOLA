@@ -1113,8 +1113,16 @@ function RelatorioAvaliacaoAdminContent() {
     .bg-rose-500 { background-color: #f43f5e !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
     .bg-rose-400 { background-color: #fb7185 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
     .bg-amber-500 { background-color: #f59e0b !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-    .bg-blue-500 { background-color: #3b82f6 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-    .bg-slate-800 { background-color: #334155 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    .bg-blue-500 { background-color: #3b82f6 !important; color: #ffffff !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    .bg-blue-600 { background-color: #2563eb !important; color: #ffffff !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    .bg-blue-700 { background-color: #1d4ed8 !important; color: #ffffff !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    .bg-blue-800 { background-color: #1e40af !important; color: #ffffff !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    .bg-blue-900 { background-color: #1e3a8a !important; color: #ffffff !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    .bg-indigo-600 { background-color: #4f46e5 !important; color: #ffffff !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    .bg-indigo-900 { background-color: #312e81 !important; color: #ffffff !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    .bg-\[\#002776\] { background-color: #002776 !important; color: #ffffff !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    .bg-blue-500 *, .bg-blue-600 *, .bg-blue-700 *, .bg-blue-800 *, .bg-blue-900 *, .bg-indigo-600 *, .bg-indigo-900 *, .bg-\[\#002776\] * { color: #ffffff !important; }
+    .bg-slate-800 { background-color: #334155 !important; color: #ffffff !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
     
     .text-emerald-500 { color: #10b981 !important; }
     .text-purple-500 { color: #a855f7 !important; }

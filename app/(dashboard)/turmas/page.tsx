@@ -701,6 +701,9 @@ function TurmasContent() {
   const setActiveCategory = (cat: string) => {
     const params = new URLSearchParams(searchParams ? searchParams.toString() : '');
     params.set('cat', cat);
+    if (cat === 'all' && !isSingleGroupInstructor) {
+      params.set('group', 'ALL');
+    }
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
     setCurrentPage(1);
   };
@@ -1502,10 +1505,16 @@ function TurmasContent() {
         <div className="flex flex-col items-end gap-3 w-full xl:w-auto">
           <div className="flex flex-col xl:flex-row items-center gap-3 w-full">
             <div className="flex items-center gap-1 bg-white p-1 rounded-xl shadow-sm border border-slate-200 w-max max-w-full overflow-x-auto">
-              {(isSingleGroupInstructor ? [defaultGroup] : (['ALL', 'MAN', 'GAT'] as const)).map((grp) => (
+              {(isSingleGroupInstructor ? [defaultGroup] : (['MAN', 'GAT'] as const)).map((grp) => (
                 <button
                   key={grp}
-                  onClick={() => setActiveGroup(grp)}
+                  onClick={() => {
+                    if (!isSingleGroupInstructor && activeGroup === grp) {
+                      setActiveGroup('ALL');
+                    } else {
+                      setActiveGroup(grp);
+                    }
+                  }}
                   className={cn(
                     "px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-lg text-[10px] sm:text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap cursor-pointer text-center flex items-center justify-center gap-1.5 shrink-0",
                     activeGroup === grp
@@ -1513,7 +1522,7 @@ function TurmasContent() {
                       : "text-slate-400 hover:text-slate-600 hover:bg-slate-50"
                   )}
                 >
-                  {grp === 'ALL' ? (language === 'pt' ? 'Todas' : 'All') : grp}
+                  {grp}
                 </button>
               ))}
             </div>

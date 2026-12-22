@@ -181,7 +181,7 @@ export default function BlankQuestionnaireModal({ isOpen, onClose }: BlankQuesti
           {/* ==================== PAGE 1 ==================== */}
           <div 
             id="print-page-1"
-            className="w-[210mm] min-h-[297mm] bg-white text-slate-900 p-[15mm] md:p-[20mm] rounded-lg shadow-lg flex flex-col justify-between border border-slate-200 select-none print:shadow-none print:border-none print:rounded-none print:w-full print:p-0 print:my-0 print:min-h-0"
+            className="w-[210mm] min-h-[297mm] bg-white text-slate-900 p-[15mm] md:p-[20mm] rounded-lg shadow-lg flex flex-col justify-between border border-slate-200 select-none print:shadow-none print:border-none print:rounded-none print:w-full print:p-0 print:my-0 print:min-h-[275mm]"
           >
             <div>
               {/* Header */}
@@ -238,9 +238,12 @@ export default function BlankQuestionnaireModal({ isOpen, onClose }: BlankQuesti
 
               {/* Section I */}
               <div className="mb-4 question-section-block print-avoid-break">
-                <div className="bg-indigo-900 !text-white text-white px-3 py-1.5 rounded-lg text-[10px] md:text-[11px] font-black uppercase tracking-wider mb-2 font-mono flex justify-between items-center">
-                  <span className="!text-white text-white">I. Avaliação do Curso</span>
-                  <span className="text-[9px] !text-white text-white font-mono">Págn. 1</span>
+                <div
+                  className="bg-indigo-900 !text-white text-white px-3 py-1.5 rounded-lg text-[10px] md:text-[11px] font-black uppercase tracking-wider mb-2 font-mono flex justify-between items-center section-blue-bar"
+                  style={{ backgroundColor: '#312e81', color: '#ffffff', WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}
+                >
+                  <span className="!text-white text-white" style={{ color: '#ffffff' }}>I. Avaliação do Curso</span>
+                  <span className="text-[9px] !text-white text-white font-mono" style={{ color: '#ffffff' }}>Págn. 1</span>
                 </div>
                 <table className="w-full text-[10px] md:text-[11px] border-collapse font-sans text-slate-800">
                   <tbody>
@@ -271,9 +274,12 @@ export default function BlankQuestionnaireModal({ isOpen, onClose }: BlankQuesti
 
               {/* Section II */}
               <div className="mb-4 question-section-block print-avoid-break">
-                <div className="bg-indigo-900 !text-white text-white px-3 py-1.5 rounded-lg text-[10px] md:text-[11px] font-black uppercase tracking-wider mb-2 font-mono flex justify-between items-center">
-                  <span className="!text-white text-white">II. Avaliação do Instrutor</span>
-                  <span className="text-[9px] !text-white text-white font-mono">Págn. 1</span>
+                <div
+                  className="bg-indigo-900 !text-white text-white px-3 py-1.5 rounded-lg text-[10px] md:text-[11px] font-black uppercase tracking-wider mb-2 font-mono flex justify-between items-center section-blue-bar"
+                  style={{ backgroundColor: '#312e81', color: '#ffffff', WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}
+                >
+                  <span className="!text-white text-white" style={{ color: '#ffffff' }}>II. Avaliação do Instrutor</span>
+                  <span className="text-[9px] !text-white text-white font-mono" style={{ color: '#ffffff' }}>Págn. 1</span>
                 </div>
                 <table className="w-full text-[10px] md:text-[11px] border-collapse font-sans text-slate-800">
                   <tbody>
@@ -304,9 +310,12 @@ export default function BlankQuestionnaireModal({ isOpen, onClose }: BlankQuesti
 
               {/* Section III */}
               <div className="mb-4 question-section-block print-avoid-break">
-                <div className="bg-indigo-900 !text-white text-white px-3 py-1.5 rounded-lg text-[10px] md:text-[11px] font-black uppercase tracking-wider mb-2 font-mono flex justify-between items-center">
-                  <span className="!text-white text-white">III. Autoavaliação do Aluno</span>
-                  <span className="text-[9px] !text-white text-white font-mono">Págn. 1</span>
+                <div
+                  className="bg-indigo-900 !text-white text-white px-3 py-1.5 rounded-lg text-[10px] md:text-[11px] font-black uppercase tracking-wider mb-2 font-mono flex justify-between items-center section-blue-bar"
+                  style={{ backgroundColor: '#312e81', color: '#ffffff', WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}
+                >
+                  <span className="!text-white text-white" style={{ color: '#ffffff' }}>III. Autoavaliação do Aluno</span>
+                  <span className="text-[9px] !text-white text-white font-mono" style={{ color: '#ffffff' }}>Págn. 1</span>
                 </div>
                 <table className="w-full text-[10px] md:text-[11px] border-collapse font-sans text-slate-800">
                   <tbody>
@@ -346,7 +355,7 @@ export default function BlankQuestionnaireModal({ isOpen, onClose }: BlankQuesti
           {/* ==================== PAGE 2 ==================== */}
           <div 
             id="print-page-2"
-            className="w-[210mm] min-h-[297mm] bg-white text-slate-900 p-[15mm] md:p-[20mm] rounded-lg shadow-lg flex flex-col justify-between border border-slate-200 select-none print:shadow-none print:border-none print:rounded-none print:w-full print:p-0 print:my-0 print:min-h-0 print:page-break-before"
+            className="w-[210mm] min-h-[297mm] bg-white text-slate-900 p-[15mm] md:p-[20mm] rounded-lg shadow-lg flex flex-col justify-between border border-slate-200 select-none print:shadow-none print:border-none print:rounded-none print:w-full print:p-0 print:my-0 print:min-h-[275mm] print:page-break-before"
           >
             <div>
               {/* Header Title Mini */}
@@ -367,9 +376,12 @@ export default function BlankQuestionnaireModal({ isOpen, onClose }: BlankQuesti
 
               {/* Section IV */}
               <div className="mb-4 question-section-block print-avoid-break">
-                <div className="bg-indigo-900 !text-white text-white px-3 py-1.5 rounded-lg text-[10px] md:text-[11px] font-black uppercase tracking-wider mb-2 font-mono flex justify-between items-center">
-                  <span className="!text-white text-white">IV. Infraestrutura e Apoio Administrativo</span>
-                  <span className="text-[9px] !text-white text-white font-mono">Págn. 2</span>
+                <div
+                  className="bg-indigo-900 !text-white text-white px-3 py-1.5 rounded-lg text-[10px] md:text-[11px] font-black uppercase tracking-wider mb-2 font-mono flex justify-between items-center section-blue-bar"
+                  style={{ backgroundColor: '#312e81', color: '#ffffff', WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}
+                >
+                  <span className="!text-white text-white" style={{ color: '#ffffff' }}>IV. Infraestrutura e Apoio Administrativo</span>
+                  <span className="text-[9px] !text-white text-white font-mono" style={{ color: '#ffffff' }}>Págn. 2</span>
                 </div>
                 <table className="w-full text-[10px] md:text-[11px] border-collapse font-sans text-slate-800">
                   <tbody>
@@ -400,9 +412,12 @@ export default function BlankQuestionnaireModal({ isOpen, onClose }: BlankQuesti
 
               {/* Section V */}
               <div className="mb-4">
-                <div className="bg-indigo-900 !text-white text-white px-3 py-1.5 rounded-lg text-[10px] md:text-[11px] font-black uppercase tracking-wider mb-2 font-mono flex justify-between items-center">
-                  <span className="!text-white text-white">V. Impacto do Curso</span>
-                  <span className="text-[9px] !text-white text-white font-mono">Págn. 2</span>
+                <div
+                  className="bg-indigo-900 !text-white text-white px-3 py-1.5 rounded-lg text-[10px] md:text-[11px] font-black uppercase tracking-wider mb-2 font-mono flex justify-between items-center section-blue-bar"
+                  style={{ backgroundColor: '#312e81', color: '#ffffff', WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}
+                >
+                  <span className="!text-white text-white" style={{ color: '#ffffff' }}>V. Impacto do Curso</span>
+                  <span className="text-[9px] !text-white text-white font-mono" style={{ color: '#ffffff' }}>Págn. 2</span>
                 </div>
                 <table className="w-full text-[10px] md:text-[11px] border-collapse font-sans text-slate-800">
                   <tbody>
@@ -433,9 +448,12 @@ export default function BlankQuestionnaireModal({ isOpen, onClose }: BlankQuesti
 
               {/* Section VI */}
               <div className="mb-2">
-                <div className="bg-indigo-900 !text-white text-white px-3 py-1.5 rounded-lg text-[10px] md:text-[11px] font-black uppercase tracking-wider mb-3 font-mono flex justify-between items-center">
-                  <span className="!text-white text-white">VI. Comentários, Elogios e Sugestões</span>
-                  <span className="text-[9px] !text-white text-white font-mono">Págn. 2</span>
+                <div
+                  className="bg-indigo-900 !text-white text-white px-3 py-1.5 rounded-lg text-[10px] md:text-[11px] font-black uppercase tracking-wider mb-3 font-mono flex justify-between items-center section-blue-bar"
+                  style={{ backgroundColor: '#312e81', color: '#ffffff', WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}
+                >
+                  <span className="!text-white text-white" style={{ color: '#ffffff' }}>VI. Comentários, Elogios e Sugestões</span>
+                  <span className="text-[9px] !text-white text-white font-mono" style={{ color: '#ffffff' }}>Págn. 2</span>
                 </div>
                 
                 {/* Visual Dotted Comments Block */}

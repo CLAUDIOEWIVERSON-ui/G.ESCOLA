@@ -1779,11 +1779,12 @@ export default function StudentDetailEditModal({
         <div 
           id="student-ficha-printable"
           data-document-sheet="true"
-          className="hidden print:block student-ficha-printable-doc official-document-sheet text-slate-900 bg-white px-7 py-6 font-sans text-xs w-full max-w-[210mm] mx-auto box-border"
+          className="hidden print:block student-ficha-printable-doc official-document-sheet text-slate-900 bg-white px-7 py-5 font-sans text-xs w-full max-w-[210mm] mx-auto box-border"
           style={{
             fontFamily: "'Liberation Sans', Arial, Helvetica, sans-serif"
           }}
         >
+          <div className="flex flex-col justify-between min-h-[277mm] w-full">
           {/* Cabeçalho Institucional */}
           {isManualRegistration ? (
             <header className="mb-3.5">
@@ -1867,8 +1868,10 @@ export default function StudentDetailEditModal({
             </div>
           )}
 
+          {/* Corpo central distribuído uniformemente na folha A4 */}
+          <div className="flex-1 flex flex-col justify-evenly gap-3 py-1">
           {/* Perfil do Aluno: Foto 3x4 + Identificadores Principais */}
-          <div className="flex border border-slate-500 rounded-lg p-3.5 mb-4 bg-slate-50/50 gap-4 items-center">
+          <div className="flex border border-slate-500 rounded-lg p-3.5 bg-slate-50/50 gap-4 items-center">
             {/* Foto 3x4 Oficial - Somente palavra FOTO em cadastro manual ou sem foto */}
             <div className="w-28 shrink-0 flex flex-col items-center justify-center border-r border-slate-400 pr-4">
               <div className="w-24 h-32 border-2 border-slate-800 rounded bg-white overflow-hidden shadow-sm flex flex-col items-center justify-center">
@@ -1985,7 +1988,7 @@ export default function StudentDetailEditModal({
           </div>
 
           {/* Seção 1: Dados Pessoais e Documentação Civil - Redimensionada e Ampliada */}
-          <div className="mb-4 print-avoid-break break-inside-avoid">
+          <div className="print-avoid-break break-inside-avoid">
             <h3 
               style={{ backgroundColor: '#002776', color: '#ffffff', WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}
               className="text-[10.5px] font-black uppercase tracking-wider bg-[#002776] text-white px-3.5 py-1.5 rounded-t section-blue-bar !text-white !bg-[#002776]"
@@ -2039,7 +2042,7 @@ export default function StudentDetailEditModal({
           </div>
 
           {/* Seção 2: Contato e Comunicação - Redimensionada e Ampliada */}
-          <div className="mb-5 print-avoid-break break-inside-avoid">
+          <div className="print-avoid-break break-inside-avoid">
             <h3 
               style={{ backgroundColor: '#002776', color: '#ffffff', WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}
               className="text-[10.5px] font-black uppercase tracking-wider bg-[#002776] text-white px-3.5 py-1.5 rounded-t section-blue-bar !text-white !bg-[#002776]"
@@ -2069,9 +2072,12 @@ export default function StudentDetailEditModal({
               </tbody>
             </table>
           </div>
+          </div>
 
+          {/* Bloco inferior ancorado no rodapé da folha A4 */}
+          <div className="mt-auto pt-2 shrink-0">
           {/* Declaração de Veracidade e Responsabilidade */}
-          <div className="mt-6 mb-3 text-center print-avoid-break break-inside-avoid">
+          <div className="mb-3 text-center print-avoid-break break-inside-avoid">
             <p className="text-[9.5px] font-medium text-slate-600 italic">
               Declaro sob as penas cabíveis que todas as informações acima prestadas são verdadeiras e exatas, assumindo total responsabilidade pelas mesmas.
             </p>
@@ -2101,9 +2107,11 @@ export default function StudentDetailEditModal({
           </div>
 
           {/* Rodapé Oficial da Ficha */}
-          <div className="border-t-2 border-slate-300 mt-6 pt-2 flex items-center justify-between text-[8px] font-bold text-slate-500 uppercase print-avoid-break break-inside-avoid">
+          <div className="border-t-2 border-slate-300 mt-5 pt-2 flex items-center justify-between text-[8px] font-bold text-slate-500 uppercase print-avoid-break break-inside-avoid">
             <span>MISSÃO DE ASSESSORIA NAVAL DO BRASIL EM SÃO TOMÉ E PRÍNCIPE</span>
             <span>{isManualRegistration ? 'USO INTERNO E CONTROLE • FICHA DE REGISTRO E CONTROLE ACADÊMICO' : 'FICHA DE REGISTRO E CONTROLE ACADÊMICO'}</span>
+          </div>
+          </div>
           </div>
         </div>,
         document.body

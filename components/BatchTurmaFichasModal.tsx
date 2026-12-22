@@ -271,18 +271,33 @@ export default function BatchTurmaFichasModal({
               box-shadow: none !important;
               border: none !important;
               margin: 0 auto !important;
-              padding: 4mm 6mm 6mm 6mm !important;
+              padding: 4mm 6mm 4mm 6mm !important;
               width: 100% !important;
               max-width: 190mm !important;
-              min-height: 275mm !important;
+              min-height: 277mm !important;
+              height: 277mm !important;
               box-sizing: border-box !important;
-              display: block !important;
+              display: flex !important;
+              flex-direction: column !important;
+              justify-content: space-between !important;
               background: #ffffff !important;
             }
 
             body.printing-all-fichas .batch-ficha-page:not(:last-child) {
               page-break-after: always !important;
               break-after: page !important;
+            }
+
+            body.printing-all-fichas .section-blue-bar {
+              background-color: #002776 !important;
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
+            }
+
+            body.printing-all-fichas .section-blue-bar,
+            body.printing-all-fichas .section-blue-bar * {
+              color: #ffffff !important;
+              -webkit-text-fill-color: #ffffff !important;
             }
 
             .no-print, header, nav, aside, button, input {
@@ -501,7 +516,7 @@ export default function BatchTurmaFichasModal({
                   key={`blank-copy-${copyIndex}`}
                   id={`blank-ficha-copy-${copyIndex}`}
                   data-document-sheet="true"
-                  className="batch-ficha-page official-document-sheet bg-white text-slate-950 px-7 py-5 font-sans text-xs w-full max-w-[210mm] shadow-2xl rounded-sm border border-slate-300 relative box-border"
+                  className="batch-ficha-page official-document-sheet bg-white text-slate-950 px-7 py-5 font-sans text-xs w-full max-w-[210mm] min-h-[297mm] print:min-h-[277mm] flex flex-col justify-between shadow-2xl rounded-sm border border-slate-300 relative box-border"
                   style={{
                     fontFamily: "'Liberation Sans', Arial, Helvetica, sans-serif"
                   }}
@@ -575,8 +590,10 @@ export default function BatchTurmaFichasModal({
                     </div>
                   </header>
 
+                  {/* Corpo central distribuído uniformemente na folha A4 */}
+                  <div className="flex-1 flex flex-col justify-evenly gap-3 py-1">
                   {/* Perfil do Aluno: Foto 3x4 Vazia + Identificadores Principais Vazios */}
-                  <div className="flex border border-black rounded-lg p-3.5 mb-4 bg-white gap-4 items-center">
+                  <div className="flex border border-black rounded-lg p-3.5 bg-white gap-4 items-center">
                     
                     {/* Foto 3x4 Oficial Vazia (Sem foto, apenas retângulo padrão para colar) */}
                     <div className="w-28 shrink-0 flex flex-col items-center justify-center border-r border-slate-400 pr-4">
@@ -680,7 +697,7 @@ export default function BatchTurmaFichasModal({
                   </div>
 
                   {/* Seção 1: Dados Pessoais e Documentação Civil (Sem preenchimento) */}
-                  <div className="mb-4 print-avoid-break break-inside-avoid">
+                  <div className="print-avoid-break break-inside-avoid">
                     <h3 
                       style={{ backgroundColor: '#002776', color: '#ffffff', WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}
                       className="text-[10.5px] font-black uppercase tracking-wider bg-[#002776] text-white px-3.5 py-1.5 rounded-t section-blue-bar !text-white !bg-[#002776]"
@@ -756,7 +773,7 @@ export default function BatchTurmaFichasModal({
                   </div>
 
                   {/* Seção 2: Contato e Comunicação (Sem preenchimento) */}
-                  <div className="mb-5 print-avoid-break break-inside-avoid">
+                  <div className="print-avoid-break break-inside-avoid">
                     <h3 
                       style={{ backgroundColor: '#002776', color: '#ffffff', WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}
                       className="text-[10.5px] font-black uppercase tracking-wider bg-[#002776] text-white px-3.5 py-1.5 rounded-t section-blue-bar !text-white !bg-[#002776]"
@@ -794,9 +811,12 @@ export default function BatchTurmaFichasModal({
                       </tbody>
                     </table>
                   </div>
+                  </div>
 
+                  {/* Bloco inferior ancorado no rodapé da folha A4 */}
+                  <div className="mt-auto pt-2 shrink-0">
                   {/* Declaração de Veracidade e Responsabilidade */}
-                  <div className="mt-6 mb-3 text-center print-avoid-break break-inside-avoid">
+                  <div className="mb-3 text-center print-avoid-break break-inside-avoid">
                     <p className="text-[9.5px] font-medium text-slate-800 italic">
                       Declaro sob as penas cabíveis que todas as informações acima prestadas são verdadeiras e exatas, assumindo total responsabilidade pelas mesmas.
                     </p>
@@ -830,9 +850,10 @@ export default function BatchTurmaFichasModal({
                   </div>
 
                   {/* Rodapé Oficial da Ficha */}
-                  <div className="border-t-2 border-black mt-6 pt-2 flex items-center justify-between text-[8px] font-bold text-black uppercase print-avoid-break break-inside-avoid">
+                  <div className="border-t-2 border-black mt-5 pt-2 flex items-center justify-between text-[8px] font-bold text-black uppercase print-avoid-break break-inside-avoid">
                     <span>MISSÃO DE ASSESSORIA NAVAL DO BRASIL EM SÃO TOMÉ E PRÍNCIPE</span>
                     <span>USO INTERNO E CONTROLE • FICHA DE REGISTRO E CONTROLE ACADÊMICO</span>
+                  </div>
                   </div>
                 </div>
               ))}
@@ -876,7 +897,7 @@ export default function BatchTurmaFichasModal({
                       key={aluno.id || index}
                       id={`student-ficha-item-${aluno.id}`}
                       data-document-sheet="true"
-                      className="batch-ficha-page official-document-sheet bg-white text-slate-900 px-7 py-6 font-sans text-xs w-full max-w-[210mm] shadow-2xl rounded-sm border border-slate-300 relative box-border"
+                      className="batch-ficha-page official-document-sheet bg-white text-slate-900 px-7 py-6 font-sans text-xs w-full max-w-[210mm] min-h-[297mm] print:min-h-[277mm] flex flex-col justify-between shadow-2xl rounded-sm border border-slate-300 relative box-border"
                       style={{
                         fontFamily: "'Liberation Sans', Arial, Helvetica, sans-serif"
                       }}
@@ -919,8 +940,10 @@ export default function BatchTurmaFichasModal({
                         </div>
                       </div>
 
+                      {/* Corpo central distribuído uniformemente na folha A4 */}
+                      <div className="flex-1 flex flex-col justify-evenly gap-3 py-1">
                       {/* Perfil do Aluno: Foto 3x4 + Identificadores Principais */}
-                      <div className="flex border border-slate-500 rounded-lg p-3.5 mb-4 bg-slate-50/50 gap-4 items-center">
+                      <div className="flex border border-slate-500 rounded-lg p-3.5 bg-slate-50/50 gap-4 items-center">
                         {/* Foto 3x4 Oficial */}
                         <div className="w-28 shrink-0 flex flex-col items-center justify-center border-r border-slate-400 pr-4">
                           <div className="w-24 h-32 border-2 border-slate-800 rounded bg-white overflow-hidden shadow-sm flex flex-col items-center justify-center">
@@ -1036,7 +1059,7 @@ export default function BatchTurmaFichasModal({
                       </div>
 
                       {/* Seção 1: Dados Pessoais e Documentação Civil */}
-                      <div className="mb-4 print-avoid-break break-inside-avoid">
+                      <div className="print-avoid-break break-inside-avoid">
                         <h3 
                           style={{ backgroundColor: '#002776', color: '#ffffff', WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}
                           className="text-[10.5px] font-black uppercase tracking-wider bg-[#002776] text-white px-3.5 py-1.5 rounded-t section-blue-bar !text-white !bg-[#002776]"
@@ -1094,7 +1117,7 @@ export default function BatchTurmaFichasModal({
                       </div>
 
                       {/* Seção 2: Contato e Comunicação */}
-                      <div className="mb-5 print-avoid-break break-inside-avoid">
+                      <div className="print-avoid-break break-inside-avoid">
                         <h3 
                           style={{ backgroundColor: '#002776', color: '#ffffff', WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}
                           className="text-[10.5px] font-black uppercase tracking-wider bg-[#002776] text-white px-3.5 py-1.5 rounded-t section-blue-bar !text-white !bg-[#002776]"
@@ -1124,9 +1147,12 @@ export default function BatchTurmaFichasModal({
                           </tbody>
                         </table>
                       </div>
+                      </div>
 
+                      {/* Bloco inferior ancorado no rodapé da folha A4 */}
+                      <div className="mt-auto pt-2 shrink-0">
                       {/* Declaração de Veracidade e Responsabilidade */}
-                      <div className="mt-6 mb-3 text-center print-avoid-break break-inside-avoid">
+                      <div className="mb-3 text-center print-avoid-break break-inside-avoid">
                         <p className="text-[9.5px] font-medium text-slate-600 italic">
                           Declaro sob as penas cabíveis que todas as informações acima prestadas são verdadeiras e exatas, assumindo total responsabilidade pelas mesmas.
                         </p>
@@ -1160,9 +1186,10 @@ export default function BatchTurmaFichasModal({
                       </div>
 
                       {/* Rodapé Oficial da Ficha */}
-                      <div className="border-t-2 border-slate-300 mt-6 pt-2 flex items-center justify-between text-[8px] font-bold text-slate-500 uppercase print-avoid-break break-inside-avoid">
+                      <div className="border-t-2 border-slate-300 mt-5 pt-2 flex items-center justify-between text-[8px] font-bold text-slate-500 uppercase print-avoid-break break-inside-avoid">
                         <span>MISSÃO DE ASSESSORIA NAVAL DO BRASIL EM SÃO TOMÉ E PRÍNCIPE</span>
                         <span>FICHA DE REGISTRO E CONTROLE ACADÊMICO</span>
+                      </div>
                       </div>
                     </div>
                   );

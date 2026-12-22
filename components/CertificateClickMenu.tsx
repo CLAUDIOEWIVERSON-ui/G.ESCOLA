@@ -3620,7 +3620,7 @@ export function CertificateClickMenu({
           <GripHorizontal size={16} className="text-slate-400 shrink-0" />
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded bg-blue-600 text-[10px] font-black uppercase tracking-wider shrink-0">
+              <span className="px-2 py-0.5 rounded bg-blue-600 text-white text-[10px] font-black uppercase tracking-wider shrink-0">
                 {side === 'front' ? 'Frente' : 'Verso'}
               </span>
               <h4 className="text-sm font-bold truncate">

@@ -27,11 +27,16 @@ import {
   Layers,
   Building2,
   Tv,
-  Users
+  Users,
+  Printer,
+  FileDown,
+  Loader2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
+import { downloadElementAsPDF, printElementIsolated } from '@/lib/printDocumentUtils';
+import navalMissionLogo from '@/src/assets/images/regenerated_image_1782409801823.png';
 
 type PeriodicidadeEvento = 'nenhuma' | 'diario' | 'bimestral' | 'trimestral' | 'semestral' | 'anual';
 
@@ -185,6 +190,7 @@ export default function CalendarPage() {
   const [marqueeSearch, setMarqueeSearch] = useState('');
   const [marqueeSelectionMap, setMarqueeSelectionMap] = useState<Record<string, boolean>>({});
   const [savingMarqueeBatch, setSavingMarqueeBatch] = useState(false);
+  const [isExportingPDF, setIsExportingPDF] = useState(false);
   
   const [studentClassGroup, setStudentClassGroup] = useState<string | null>(null);
   const [turmasList, setTurmasList] = useState<TurmaOption[]>([]);
@@ -1256,6 +1262,66 @@ export default function CalendarPage() {
     { name: 'Cinza Mineral (Slate)', value: 'bg-slate-600' },
   ];
 
+  const logoSrc =
+    typeof navalMissionLogo === 'string'
+      ? navalMissionLogo
+      : (navalMissionLogo as { src?: string })?.src || String(navalMissionLogo);
+
+  const handlePrintAgenda = () => {
+    if (filteredEventos.length === 0) {
+      toast.warning('Não há eventos na relação atual para imprimir.');
+      return;
+    }
+    printElementIsolated('agenda-administrativa-printable', {
+      title: 'relacao_agenda_administrativa',
+      orientation: 'landscape',
+    });
+  };
+
+  const handleDownloadAgendaPDF = async () => {
+    if (filteredEventos.length === 0) {
+      toast.warning('Não há eventos na relação atual para gerar PDF.');
+      return;
+    }
+    setIsExportingPDF(true);
+    try {
+      const dateSlug = new Date().toISOString().split('T')[0];
+      await downloadElementAsPDF('agenda-administrativa-printable', {
+        orientation: 'landscape',
+        filename: `relacao_agenda_administrativa_${dateSlug}.pdf`,
+        scale: 2,
+      });
+    } catch {
+      toast.error('Não foi possível gerar o PDF da agenda administrativa.');
+    } finally {
+      setIsExportingPDF(false);
+    }
+  };
+
+  const activeFiltersSummary = (() => {
+    const parts: string[] = [];
+    if (isAdmin && statusFilter !== 'all') {
+      parts.push(statusFilter === 'pending' ? 'Situação: Pendentes' : 'Situação: Concluídas');
+    }
+    if (isAdmin && classificationFilter !== 'all') {
+      parts.push(
+        classificationFilter === 'permanente'
+          ? 'Classificação: Permanentes'
+          : 'Classificação: Transitórias'
+      );
+    }
+    if (isAdmin && periodicityFilter !== 'all') {
+      parts.push(`Periodicidade: ${PERIODICIDADE_CONFIG[periodicityFilter].label}`);
+    }
+    if (orgaoFilter !== 'all') {
+      parts.push(`Órgão: ${orgaoFilter}`);
+    }
+    if (searchTerm.trim()) {
+      parts.push(`Busca: "${searchTerm.trim()}"`);
+    }
+    return parts.length > 0 ? parts.join(' · ') : 'Todos os registros visíveis';
+  })();
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -1274,6 +1340,30 @@ export default function CalendarPage() {
               <span>Barra Animada</span>
             </button>
           )}
+          <button
+            type="button"
+            onClick={handlePrintAgenda}
+            disabled={loading || filteredEventos.length === 0}
+            className="flex items-center justify-center gap-2 px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 rounded-lg text-sm font-semibold transition-colors border border-slate-200 shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
+            title="Imprimir relação numerada da Agenda Administrativa"
+          >
+            <Printer size={16} className="text-slate-600" />
+            <span>Imprimir</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleDownloadAgendaPDF}
+            disabled={loading || isExportingPDF || filteredEventos.length === 0}
+            className="flex items-center justify-center gap-2 px-3.5 py-2 bg-[#002776] hover:bg-[#001d59] text-white rounded-lg text-sm font-semibold transition-colors shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
+            title="Baixar relação numerada da Agenda Administrativa em PDF"
+          >
+            {isExportingPDF ? (
+              <Loader2 size={16} className="animate-spin" />
+            ) : (
+              <FileDown size={16} />
+            )}
+            <span>{isExportingPDF ? 'Gerando PDF...' : 'Baixar PDF'}</span>
+          </button>
           <Link
             href="/feriados"
             className="flex items-center justify-center gap-2 px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 rounded-lg text-sm font-semibold transition-colors border border-slate-200 shadow-sm"
@@ -2527,7 +2617,7 @@ export default function CalendarPage() {
             >
               <div className="p-5 bg-slate-900 text-white flex items-center justify-between gap-3 shrink-0">
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
                     <Tv size={18} />
                   </div>
                   <div>
@@ -2700,6 +2790,177 @@ export default function CalendarPage() {
           </div>
         )}
       </AnimatePresence>
+
+      {/* ========================================================================= */}
+      {/* RELAÇÃO OFICIAL IMPRIMÍVEL / PDF — AGENDA ADMINISTRATIVA NUMERADA         */}
+      {/* ========================================================================= */}
+      <div
+        id="agenda-administrativa-printable"
+        data-document-sheet="true"
+        className="hidden print:block official-document-sheet bg-white text-slate-950 px-8 py-6 w-full box-border"
+        style={{ fontFamily: "'Liberation Sans', Arial, Helvetica, sans-serif" }}
+      >
+        <div className="flex flex-col justify-between min-h-[188mm] w-full">
+        <div>
+        {/* Cabeçalho Institucional da Missão com Logo em Destaque */}
+        <header className="mb-4">
+          <div
+            className="h-[4px] w-full bg-[#002776] mb-3"
+            style={{
+              backgroundColor: '#002776',
+              WebkitPrintColorAdjust: 'exact',
+              printColorAdjust: 'exact',
+            }}
+          />
+
+          <div className="flex flex-col items-center text-center">
+            <div className="flex items-center justify-center w-full gap-6 mb-2">
+              <div className="flex-1 border-t border-slate-300" />
+              <div className="shrink-0 flex items-center justify-center px-2">
+                <img
+                  src={logoSrc}
+                  alt="Brasão Oficial da Missão"
+                  className="object-contain shrink-0 block"
+                  style={{ width: '108px', height: '96px' }}
+                />
+              </div>
+              <div className="flex-1 border-t border-slate-300" />
+            </div>
+
+            <h1 className="text-[11px] font-black uppercase tracking-[0.14em] text-slate-900 leading-tight">
+              MISSÃO DE ASSESSORIA NAVAL DO BRASIL EM SÃO TOMÉ E PRÍNCIPE
+            </h1>
+            <h2 className="text-[13px] font-black uppercase tracking-[0.08em] text-[#002776] leading-tight mt-0.5">
+              ESCOLA DE FORMAÇÃO E APERFEIÇOAMENTO MILITAR
+            </h2>
+          </div>
+
+          <div
+            className="mt-2.5 px-3.5 py-2 border-t border-slate-300 border-b-2 border-[#002776] bg-slate-50 flex items-center justify-between gap-4"
+            style={{
+              backgroundColor: '#f8fafc',
+              borderBottomColor: '#002776',
+              WebkitPrintColorAdjust: 'exact',
+              printColorAdjust: 'exact',
+            }}
+          >
+            <div className="min-w-0">
+              <p className="text-[12.5px] font-black uppercase tracking-[0.06em] text-slate-950 leading-tight">
+                RELAÇÃO DA AGENDA ADMINISTRATIVA
+              </p>
+              <p className="text-[9px] font-semibold text-slate-600 mt-0.5 leading-snug">
+                {activeFiltersSummary}
+              </p>
+            </div>
+
+            <div className="text-right shrink-0 space-y-0.5 font-mono tabular-nums text-[9px] text-slate-700">
+              <div>
+                Emissão: {new Date().toLocaleDateString('pt-BR')}{' '}
+                {new Date().toLocaleTimeString('pt-BR', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
+              </div>
+              <div className="font-bold text-slate-900">
+                Total: {filteredEventos.length}{' '}
+                {filteredEventos.length === 1 ? 'registro' : 'registros'}
+              </div>
+            </div>
+          </div>
+        </header>
+
+        {/* Tabela Numerada da Agenda Administrativa */}
+        <table className="w-full border-collapse border border-slate-400 text-[10px]">
+          <thead>
+            <tr
+              className="bg-[#002776] text-white"
+              style={{
+                backgroundColor: '#002776',
+                color: '#ffffff',
+                WebkitPrintColorAdjust: 'exact',
+                printColorAdjust: 'exact',
+              }}
+            >
+              <th
+                className="py-2 px-2 border border-slate-400 text-center font-black uppercase tracking-wider w-[44px] text-white"
+                style={{ color: '#ffffff' }}
+              >
+                Nº
+              </th>
+              <th
+                className="py-2 px-2.5 border border-slate-400 text-left font-black uppercase tracking-wider w-[132px] text-white"
+                style={{ color: '#ffffff' }}
+              >
+                Periodicidade
+              </th>
+              <th
+                className="py-2 px-2.5 border border-slate-400 text-left font-black uppercase tracking-wider text-white"
+                style={{ color: '#ffffff' }}
+              >
+                Evento / Descrição
+              </th>
+              <th
+                className="py-2 px-2.5 border border-slate-400 text-left font-black uppercase tracking-wider w-[156px] text-white"
+                style={{ color: '#ffffff' }}
+              >
+                Órgão Emissor
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredEventos.map((evento, idx) => {
+              const periodicidadeMeta =
+                evento.periodicidade && evento.periodicidade !== 'nenhuma'
+                  ? PERIODICIDADE_CONFIG[evento.periodicidade]
+                  : null;
+              const isPermanente = evento.tipo_tarefa === 'permanente';
+              const periodicidadeText = periodicidadeMeta
+                ? periodicidadeMeta.label
+                : isPermanente
+                  ? 'Anual'
+                  : '—';
+
+              return (
+                <tr
+                  key={`print-${evento.id}`}
+                  className={idx % 2 === 1 ? 'bg-slate-50/80' : 'bg-white'}
+                  style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}
+                >
+                  <td className="py-2 px-2 border border-slate-300 text-center font-mono tabular-nums font-bold text-slate-900 align-top">
+                    {String(idx + 1).padStart(2, '0')}
+                  </td>
+                  <td className="py-2 px-2.5 border border-slate-300 font-semibold text-slate-800 align-top leading-snug">
+                    {periodicidadeText}
+                  </td>
+                  <td className="py-2 px-2.5 border border-slate-300 align-top">
+                    <div className="font-bold text-slate-950 leading-snug">
+                      {evento.titulo}
+                    </div>
+                    {evento.descricao && (
+                      <div className="text-[9.5px] text-slate-700 mt-0.5 leading-snug whitespace-pre-wrap">
+                        {evento.descricao}
+                      </div>
+                    )}
+                  </td>
+                  <td className="py-2 px-2.5 border border-slate-300 text-slate-800 align-top leading-snug">
+                    {evento.orgao_emissor || '—'}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        </div>
+
+        {/* Rodapé Oficial */}
+        <footer className="mt-auto pt-4">
+          <div className="pt-2 border-t border-slate-400 flex items-center justify-between text-[8.5px] font-bold uppercase text-slate-600 tracking-wide">
+            <span>MISSÃO DE ASSESSORIA NAVAL DO BRASIL EM SÃO TOMÉ E PRÍNCIPE</span>
+            <span>RELAÇÃO DA AGENDA ADMINISTRATIVA &middot; USO INTERNO</span>
+          </div>
+        </footer>
+        </div>
+      </div>
     </div>
   );
 }

@@ -9,7 +9,7 @@ export function isChunkLoadError(error: unknown): boolean {
       ? String((error as { message?: unknown }).message || '')
       : String(error);
 
-  return /ChunkLoadError|Loading chunk|dynamically imported module|Failed to fetch dynamically imported/i.test(
+  return /ChunkLoadError|Loading chunk|Failed to load chunk|dynamically imported module|Failed to fetch dynamically imported/i.test(
     `${name} ${message}`
   );
 }

@@ -15,19 +15,110 @@ const FALLBACK_AVATAR_SVG = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.o
 /**
  * Robust loader for html2canvas-pro (with fallback to html2canvas) to support Tailwind v4, oklch colors and modern CSS.
  */
-export async function getHtml2Canvas(): Promise<any> {
-  try {
-    const mod = await import('html2canvas-pro');
-    return mod.default || mod;
-  } catch (err) {
-    console.warn('html2canvas-pro não encontrado, tentando html2canvas padrão:', err);
-    try {
-      const fallback = await import('html2canvas');
-      return fallback.default || fallback;
-    } catch (e: any) {
-      console.error('Falha ao carregar gerador de canvas:', e);
-      throw new Error('Falha ao carregar o gerador gráfico do PDF. Por favor, atualize a página (F5) ou use o botão "Imprimir".');
+let html2CanvasLoadPromise: Promise<any> | null = null;
+
+function extractHtml2CanvasFn(mod: any): any {
+  if (!mod) return null;
+  if (typeof mod === 'function') return mod;
+  if (typeof mod.default === 'function') return mod.default;
+  if (typeof mod.html2canvas === 'function') return mod.html2canvas;
+  return null;
+}
+
+function loadStaticHtml2CanvasPro(): Promise<any> {
+  return new Promise((resolve, reject) => {
+    if (typeof window === 'undefined' || typeof document === 'undefined') {
+      reject(new Error('Ambiente sem navegador.'));
+      return;
     }
+
+    const existingFn = extractHtml2CanvasFn((window as any).html2canvas);
+    if (existingFn) {
+      resolve(existingFn);
+      return;
+    }
+
+    const scriptId = 'html2canvas-pro-static-script';
+    const existingScript = document.getElementById(scriptId) as HTMLScriptElement | null;
+    if (existingScript) {
+      if (existingScript.dataset.loaded === 'true') {
+        const fn = extractHtml2CanvasFn((window as any).html2canvas);
+        if (fn) {
+          resolve(fn);
+          return;
+        }
+      }
+      existingScript.addEventListener(
+        'load',
+        () => {
+          const fn = extractHtml2CanvasFn((window as any).html2canvas);
+          if (fn) resolve(fn);
+          else reject(new Error('html2canvas-pro carregado sem função exportada.'));
+        },
+        { once: true }
+      );
+      existingScript.addEventListener('error', () => reject(new Error('Falha ao carregar /vendor/html2canvas-pro.min.js')), {
+        once: true,
+      });
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.id = scriptId;
+    script.src = '/vendor/html2canvas-pro.min.js';
+    script.async = true;
+    script.onload = () => {
+      script.dataset.loaded = 'true';
+      const fn = extractHtml2CanvasFn((window as any).html2canvas);
+      if (fn) resolve(fn);
+      else reject(new Error('html2canvas-pro carregado sem função exportada.'));
+    };
+    script.onerror = () => {
+      script.remove();
+      reject(new Error('Falha ao carregar /vendor/html2canvas-pro.min.js'));
+    };
+    document.head.appendChild(script);
+  });
+}
+
+export async function getHtml2Canvas(): Promise<any> {
+  if (typeof window !== 'undefined') {
+    const cached = extractHtml2CanvasFn((window as any).html2canvas);
+    if (cached) return cached;
+  }
+
+  if (html2CanvasLoadPromise) {
+    return html2CanvasLoadPromise;
+  }
+
+  html2CanvasLoadPromise = (async () => {
+    try {
+      return await loadStaticHtml2CanvasPro();
+    } catch (staticErr) {
+      console.warn('Falha ao carregar html2canvas-pro estático, tentando import dinâmico:', staticErr);
+    }
+
+    try {
+      const mod = await import('html2canvas-pro');
+      const fn = extractHtml2CanvasFn(mod);
+      if (fn) return fn;
+    } catch (esmErr) {
+      console.error('Falha ao carregar html2canvas-pro:', esmErr);
+    }
+
+    html2CanvasLoadPromise = null;
+    const chunkErr = new Error(
+      'Módulo gráfico do PDF indisponível no momento (Failed to load chunk). Recarregue a página ou use o botão "Imprimir".'
+    );
+    chunkErr.name = 'ChunkLoadError';
+    throw chunkErr;
+  })();
+
+  try {
+    return await html2CanvasLoadPromise;
+  } catch (err) {
+    html2CanvasLoadPromise = null;
+    throw err;
   }
 }
 
@@ -469,24 +560,118 @@ export async function downloadElementAsPDF(
           // Inline all images in the clone to base64 to eliminate any CORS / taint problems
           await inlineAllImagesInElement(clonedElem);
 
-          // Ensure all text elements are strictly visible and black
+          // Helpers to preserve crisp white text on solid blue / dark backgrounds (including child elements like <th>, <span>, <svg>)
+          const BLUE_OR_DARK_CLASS_RE =
+            /^(bg-\[#(?:002776|001d59|003399|003b8e|004080|0a192f|0b1f44|1e3a8a|1e40af|1d4ed8|2563eb|312e81|3730a3|4338ca|4f46e5)\]|bg-(?:blue|indigo|sky)-(?:600|700|800|900|950)|bg-cyan-(?:700|800|900|950)|bg-slate-(?:800|900|950))$/i;
+
+          const hasSolidBlueOrDarkClass = (el: HTMLElement): boolean => {
+            if (el.classList.contains('section-blue-bar') || el.classList.contains('banner-bg-blue')) {
+              return true;
+            }
+            for (const cls of Array.from(el.classList)) {
+              if (BLUE_OR_DARK_CLASS_RE.test(cls)) return true;
+            }
+            return false;
+          };
+
+          const parseBgLuminance = (bg: string): { isOpaque: boolean; lum: number } | null => {
+            if (!bg || bg === 'transparent' || bg === 'none') return null;
+            const trimmed = bg.trim().toLowerCase();
+
+            // rgb(...) / rgba(...)
+            const rgbMatch = trimmed.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+))?\s*\)$/);
+            if (rgbMatch) {
+              const r = parseFloat(rgbMatch[1]);
+              const g = parseFloat(rgbMatch[2]);
+              const b = parseFloat(rgbMatch[3]);
+              const a = rgbMatch[4] !== undefined ? parseFloat(rgbMatch[4]) : 1;
+              if (a < 0.65) return null;
+              const toLin = (v: number) => {
+                const s = v / 255;
+                return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+              };
+              const lum = 0.2126 * toLin(r) + 0.7152 * toLin(g) + 0.0722 * toLin(b);
+              return { isOpaque: true, lum };
+            }
+
+            // oklch(L C H / A)
+            const oklchMatch = trimmed.match(/^oklch\(\s*([\d.]+)%?\s+[\d.]+\s+[\d.]+(?:\s*\/\s*([\d.]+)%?)?\s*\)$/);
+            if (oklchMatch) {
+              let l = parseFloat(oklchMatch[1]);
+              if (trimmed.includes('%')) l = l / 100;
+              const aRaw = oklchMatch[2];
+              let a = 1;
+              if (aRaw !== undefined) {
+                a = parseFloat(aRaw);
+                if (a > 1) a = a / 100;
+              }
+              if (a < 0.65) return null;
+              return { isOpaque: true, lum: l < 0.62 ? 0.1 : 0.9 };
+            }
+
+            // hex #rgb / #rrggbb
+            const hexMatch = trimmed.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/);
+            if (hexMatch) {
+              const h = hexMatch[1];
+              const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h;
+              const r = parseInt(full.slice(0, 2), 16);
+              const g = parseInt(full.slice(2, 4), 16);
+              const b = parseInt(full.slice(4, 6), 16);
+              const toLin = (v: number) => {
+                const s = v / 255;
+                return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+              };
+              const lum = 0.2126 * toLin(r) + 0.7152 * toLin(g) + 0.0722 * toLin(b);
+              return { isOpaque: true, lum };
+            }
+
+            return null;
+          };
+
+          const win = clonedDoc.defaultView;
+          const isOnDarkOrBlueBackground = (el: HTMLElement): boolean => {
+            let curr: HTMLElement | null = el;
+            while (curr && curr !== clonedElem.parentElement) {
+              if (curr.classList.contains('btn-print-sheet')) return false;
+              if (hasSolidBlueOrDarkClass(curr)) return true;
+              const inlineBg = parseBgLuminance(curr.style?.backgroundColor || '');
+              if (inlineBg) {
+                return inlineBg.lum < 0.42;
+              }
+              if (win) {
+                const compBg = parseBgLuminance(win.getComputedStyle(curr).backgroundColor || '');
+                if (compBg) {
+                  return compBg.lum < 0.42;
+                }
+              }
+              if (curr === clonedElem) break;
+              curr = curr.parentElement;
+            }
+            return false;
+          };
+
+          // Ensure all text elements are strictly visible: white on blue/dark backgrounds, crisp dark otherwise
           const allText = clonedElem.querySelectorAll('*');
           allText.forEach((node) => {
             const htmlNode = node as HTMLElement;
-            if (htmlNode.style) {
-              if (htmlNode.classList.contains('text-emerald-700') || htmlNode.classList.contains('text-emerald-800')) {
-                htmlNode.style.color = '#047857';
-              } else if (htmlNode.classList.contains('text-rose-700') || htmlNode.classList.contains('text-rose-800')) {
-                htmlNode.style.color = '#be123c';
-              } else if (htmlNode.classList.contains('text-amber-700') || htmlNode.classList.contains('text-amber-800')) {
-                htmlNode.style.color = '#b45309';
-              } else if (htmlNode.classList.contains('text-blue-900')) {
-                htmlNode.style.color = '#1e3a8a';
-              } else if (htmlNode.classList.contains('text-red-600') || htmlNode.classList.contains('text-red-700') || htmlNode.classList.contains('text-red-800')) {
-                htmlNode.style.color = '#b91c1c';
-              } else if (!htmlNode.classList.contains('badge') && !htmlNode.style.backgroundColor) {
-                htmlNode.style.color = '#000000';
-              }
+            if (!htmlNode.style) return;
+            if (isOnDarkOrBlueBackground(htmlNode)) {
+              htmlNode.style.setProperty('color', '#ffffff', 'important');
+              htmlNode.style.setProperty('-webkit-text-fill-color', '#ffffff', 'important');
+              return;
+            }
+            if (htmlNode.classList.contains('text-emerald-700') || htmlNode.classList.contains('text-emerald-800')) {
+              htmlNode.style.color = '#047857';
+            } else if (htmlNode.classList.contains('text-rose-700') || htmlNode.classList.contains('text-rose-800')) {
+              htmlNode.style.color = '#be123c';
+            } else if (htmlNode.classList.contains('text-amber-700') || htmlNode.classList.contains('text-amber-800')) {
+              htmlNode.style.color = '#b45309';
+            } else if (htmlNode.classList.contains('text-blue-900')) {
+              htmlNode.style.color = '#1e3a8a';
+            } else if (htmlNode.classList.contains('text-red-600') || htmlNode.classList.contains('text-red-700') || htmlNode.classList.contains('text-red-800')) {
+              htmlNode.style.color = '#b91c1c';
+            } else if (!htmlNode.classList.contains('badge') && !htmlNode.style.backgroundColor) {
+              htmlNode.style.color = '#000000';
             }
           });
 
@@ -775,12 +960,13 @@ export async function downloadElementAsPDF(
   } catch (err: any) {
     console.error('Erro ao gerar PDF:', err);
     toast.dismiss(toastId);
-    const msg = err?.message || '';
-    if (msg.includes('Loading chunk') || msg.includes('ChunkLoadError') || msg.includes('failed to fetch')) {
-      toast.error('Módulo gráfico em atualização. Por favor, recarregue a página (F5) ou use o botão "Imprimir".', { duration: 6000 });
-    } else {
-      toast.error('Não foi possível gerar o PDF direto: ' + (msg || 'Erro inesperado.') + ' Dica: clique em "Imprimir Documento" para salvar como PDF.', { duration: 7000 });
+    const msg = `${err?.name || ''} ${err?.message || ''}`;
+    if (/Loading chunk|Failed to load chunk|ChunkLoadError|failed to fetch/i.test(msg)) {
+      toast.info('Módulo gráfico em atualização. Abrindo visualização de impressão para salvar como PDF...', { duration: 6000 });
+      printElementIsolated(elementId, { title: filename, orientation });
+      return true;
     }
+    toast.error('Não foi possível gerar o PDF direto: ' + (err?.message || 'Erro inesperado.') + ' Dica: clique em "Imprimir Documento" para salvar como PDF.', { duration: 7000 });
     return false;
   } finally {
     if (isElementHidden && targetElem) {
@@ -956,6 +1142,39 @@ export function printElementIsolated(
         }
         #${elementId} * {
           visibility: visible !important;
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
+        }
+        /* Fonte sempre branca sobre fundos azuis sólidos */
+        .section-blue-bar,
+        .section-blue-bar *,
+        .banner-bg-blue,
+        .banner-bg-blue *:not(.btn-print-sheet):not(.btn-print-sheet *),
+        .bg-\[\#002776\],
+        .bg-\[\#002776\] *,
+        .bg-\[\#001d59\],
+        .bg-\[\#001d59\] *,
+        .bg-blue-600, .bg-blue-600 *,
+        .bg-blue-700, .bg-blue-700 *,
+        .bg-blue-800, .bg-blue-800 *,
+        .bg-blue-900, .bg-blue-900 *,
+        .bg-blue-950, .bg-blue-950 *,
+        .bg-indigo-600, .bg-indigo-600 *,
+        .bg-indigo-700, .bg-indigo-700 *,
+        .bg-indigo-800, .bg-indigo-800 *,
+        .bg-indigo-900, .bg-indigo-900 *,
+        .bg-indigo-950, .bg-indigo-950 *,
+        .bg-sky-600, .bg-sky-600 *,
+        .bg-sky-700, .bg-sky-700 *,
+        .bg-sky-800, .bg-sky-800 *,
+        .bg-sky-900, .bg-sky-900 *,
+        .bg-sky-950, .bg-sky-950 *,
+        tr[style*="#002776"],
+        tr[style*="#002776"] *,
+        thead[style*="#002776"],
+        thead[style*="#002776"] * {
+          color: #ffffff !important;
+          -webkit-text-fill-color: #ffffff !important;
           -webkit-print-color-adjust: exact !important;
           print-color-adjust: exact !important;
         }
