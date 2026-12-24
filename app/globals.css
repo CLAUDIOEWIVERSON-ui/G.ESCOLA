@@ -785,3 +785,134 @@ div:not(.student-white-theme) > div:nth-of-type(2) > main:nth-of-type(1) > div:n
   }
 }
 
+/* =========================================================================
+   TEMA MARINHEIRO (NAUTICAL / NAVAL) — Cores e acabamentos (apenas tela)
+   Mantém 100% do layout, acessibilidade do aluno e impressão A4 intactos.
+   ========================================================================= */
+@media screen {
+  .nautical-theme {
+    --nautical-abyss: #061629;
+    --nautical-navy: #0b223d;
+    --nautical-royal: #00275e;
+    --nautical-ocean: #0f526b;
+    --nautical-brass: #c9a227;
+    --nautical-brass-light: #e5c663;
+    --nautical-foam: #f2f6fa;
+
+    /* Remapeamento global dos tokens Tailwind v4 dentro do tema marinheiro */
+    --color-slate-50: #f2f6fa;
+    --color-slate-100: #e5edf5;
+    --color-slate-200: #c9d8e7;
+    --color-slate-300: #9eb5cc;
+    --color-slate-400: #6b89a6;
+    --color-slate-500: #4a6887;
+    --color-slate-600: #33506e;
+    --color-slate-700: #1f3a59;
+    --color-slate-800: #132c4a;
+    --color-slate-900: #0b223d;
+    --color-slate-950: #061629;
+
+    --color-blue-50: #e8f1f9;
+    --color-blue-100: #cddff2;
+    --color-blue-200: #9ec0e4;
+    --color-blue-300: #6a9cd2;
+    --color-blue-400: #3b7ab8;
+    --color-blue-500: #1b5e96;
+    --color-blue-600: #003b73;
+    --color-blue-700: #00275e;
+    --color-blue-800: #001f4d;
+    --color-blue-900: #00183d;
+    --color-blue-950: #00102a;
+
+    --color-indigo-50: #eaf4f7;
+    --color-indigo-100: #cde5ec;
+    --color-indigo-200: #9ecad8;
+    --color-indigo-300: #69a9be;
+    --color-indigo-400: #3b89a3;
+    --color-indigo-500: #196b85;
+    --color-indigo-600: #0f526b;
+    --color-indigo-700: #0b4157;
+    --color-indigo-800: #083345;
+    --color-indigo-900: #062533;
+    --color-indigo-950: #041923;
+
+    --color-amber-50: #fbf7e8;
+    --color-amber-100: #f4e8c0;
+    --color-amber-200: #e7cf82;
+    --color-amber-300: #d8b548;
+    --color-amber-400: #c9a227;
+    --color-amber-500: #b58d19;
+    --color-amber-600: #967110;
+    --color-amber-700: #78580a;
+    --color-amber-800: #5c4308;
+    --color-amber-900: #453206;
+    --color-amber-950: #2e2003;
+
+    /* Fundo oceânico super sutil (mantém leitura limpa de cartões e tabelas) */
+    background-color: #f2f6fa;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='24' viewBox='0 0 120 24'%3E%3Cpath d='M0 12 Q 15 4, 30 12 T 60 12 T 90 12 T 120 12' fill='none' stroke='%230b223d' stroke-opacity='0.035' stroke-width='1.2'/%3E%3C/svg%3E");
+  }
+
+  .nautical-sidebar {
+    background-color: #061629;
+    background-image:
+      radial-gradient(circle at 50% 0%, rgba(27, 94, 150, 0.24) 0%, rgba(6, 22, 41, 0) 42%),
+      linear-gradient(180deg, #0a2038 0%, #061629 65%, #04101f 100%);
+  }
+
+  .nautical-wave-overlay {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='28' viewBox='0 0 96 28'%3E%3Cpath d='M0 14 Q 12 6, 24 14 T 48 14 T 72 14 T 96 14' fill='none' stroke='%23e5c663' stroke-opacity='0.45' stroke-width='1.2'/%3E%3Cpath d='M0 22 Q 12 14, 24 22 T 48 22 T 72 22 T 96 22' fill='none' stroke='%236a9cd2' stroke-opacity='0.45' stroke-width='1'/%3E%3C/svg%3E");
+    background-repeat: repeat-x;
+    background-position: bottom center;
+  }
+
+  .nautical-brass-rule {
+    border-image: linear-gradient(
+      90deg,
+      rgba(201, 162, 39, 0.08) 0%,
+      rgba(229, 198, 99, 0.65) 50%,
+      rgba(201, 162, 39, 0.08) 100%
+    ) 1;
+  }
+
+  .nautical-header-trim {
+    position: sticky;
+  }
+
+  .nautical-header-trim::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 2px;
+    pointer-events: none;
+    background: linear-gradient(
+      90deg,
+      #061629 0%,
+      #003b73 25%,
+      #c9a227 50%,
+      #003b73 75%,
+      #061629 100%
+    );
+    opacity: 0.72;
+  }
+
+  .nautical-theme .custom-scrollbar::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .nautical-theme .custom-scrollbar::-webkit-scrollbar-track {
+    background: rgba(6, 22, 41, 0.35);
+  }
+
+  .nautical-theme .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(106, 156, 210, 0.32);
+    border-radius: 9999px;
+  }
+
+  .nautical-theme .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: rgba(201, 162, 39, 0.65);
+  }
+}

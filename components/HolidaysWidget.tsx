@@ -14,7 +14,8 @@ import {
   CalendarDays,
   Flame,
   CheckCircle2,
-  Filter
+  Filter,
+  Compass
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useI18n } from '@/lib/i18n/LanguageContext';
@@ -134,7 +135,8 @@ export default function HolidaysWidget() {
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[10px] font-black tracking-widest uppercase text-indigo-600">
+                <span className="text-[10px] font-black tracking-widest uppercase text-indigo-600 flex items-center gap-1">
+                  <Compass size={11} className="text-amber-500 shrink-0" aria-hidden="true" />
                   {isPt ? 'Calendário Oficial de Feriados' : 'Official Public Holidays'}
                 </span>
                 <span className="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full font-bold flex items-center gap-1">

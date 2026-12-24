@@ -19,7 +19,8 @@ import {
   ExternalLink,
   Trash2,
   AlertTriangle,
-  Loader2
+  Loader2,
+  Navigation
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
@@ -224,8 +225,9 @@ export default function RecentAccessHistoryCard({
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-base font-bold text-slate-900 tracking-tight">
-                {isPt ? 'Histórico dos Últimos 10 Acessos' : 'Last 10 Accesses History'}
+              <h3 className="text-base font-bold text-slate-900 tracking-tight flex items-center gap-1.5">
+                <Navigation size={14} className="text-amber-500 shrink-0" aria-hidden="true" />
+                <span>{isPt ? 'Histórico dos Últimos 10 Acessos' : 'Last 10 Accesses History'}</span>
               </h3>
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
                 <Clock size={10} className="text-slate-500" />

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Clock as ClockIcon } from 'lucide-react';
+import { Clock as ClockIcon, Anchor } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface SidebarClockProps {
@@ -47,14 +47,17 @@ export function SidebarClock({ collapsed }: SidebarClockProps) {
     )}>
       {collapsed ? (
         <div className="flex flex-col items-center gap-1">
-          <ClockIcon size={16} className="text-blue-400 animate-pulse" />
-          <span className="text-[10px] font-bold text-slate-400 tabular-nums">{hours}:{minutes}</span>
+          <ClockIcon size={16} className="text-amber-400 animate-pulse" />
+          <span className="text-[10px] font-bold text-slate-300 tabular-nums">{hours}:{minutes}</span>
         </div>
       ) : (
         <>
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">Horário do Sistema</span>
-            <span className="text-[9px] font-bold text-blue-500/80 px-1.5 py-0.5 bg-blue-500/10 rounded uppercase">{timeZoneName}</span>
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[10px] font-black uppercase tracking-widest text-amber-300/80 flex items-center gap-1">
+              <Anchor size={10} className="text-amber-400 shrink-0" aria-hidden="true" />
+              Horário do Sistema
+            </span>
+            <span className="text-[9px] font-bold text-amber-300 px-1.5 py-0.5 bg-amber-400/15 border border-amber-400/25 rounded uppercase">{timeZoneName}</span>
           </div>
           <div className="flex items-baseline gap-1">
             <span className="text-xl font-bold text-white tabular-nums tracking-tighter">

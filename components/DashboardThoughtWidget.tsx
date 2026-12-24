@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Quote, Sparkles, ArrowRight, Volume2, VolumeX, Copy, Check } from 'lucide-react';
+import { Quote, Sparkles, ArrowRight, Volume2, VolumeX, Copy, Check, Ship } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/LanguageContext';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -110,12 +110,13 @@ export default function DashboardThoughtWidget({ studentTheme = false }: { stude
             <div className="flex items-center gap-2 mb-1 flex-wrap">
               <span
                 className={cn(
-                  "text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md border",
+                  "inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md border",
                   studentTheme
                     ? "text-black bg-white border-slate-300"
                     : "text-amber-700 bg-amber-100/80 border-amber-300/50"
                 )}
               >
+                {!studentTheme && <Ship size={11} className="text-amber-600 shrink-0" aria-hidden="true" />}
                 {isPt ? 'Pensamento do Dia' : 'Thought of the Day'}
               </span>
             </div>

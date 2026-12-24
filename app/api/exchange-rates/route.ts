@@ -2,12 +2,25 @@ import { NextResponse } from 'next/server';
 
 export const dynamic = 'force-dynamic';
 
+type QuoteCode = 'BRL' | 'EUR' | 'STN';
+
+type RateChange = {
+  pct: number;
+  diff: number;
+  high: number;
+  low: number;
+  prevRate: number;
+};
+
+type RatesChangesMap = Partial<Record<QuoteCode, RateChange>>;
+
 type RatesPayload = {
   rates: {
     BRL: number;
     EUR: number;
     STN: number;
   };
+  changes?: RatesChangesMap;
   lastUpdate: string | null;
   nextUpdate: string | null;
   source: string;
@@ -21,7 +34,7 @@ function isValidRate(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0;
 }
 
-async function fetchWisePair(target: 'BRL' | 'EUR' | 'STN', signal: AbortSignal) {
+async function fetchWisePair(target: QuoteCode, signal: AbortSignal) {
   const url = `https://wise.com/rates/live?source=USD&target=${target}`;
   const response = await fetch(url, {
     signal,
@@ -48,12 +61,69 @@ async function fetchWisePair(target: 'BRL' | 'EUR' | 'STN', signal: AbortSignal)
   return { value: data.value, timestamp };
 }
 
+async function fetchWiseChange(
+  target: QuoteCode,
+  currentRate: number,
+  signal: AbortSignal
+): Promise<RateChange | null> {
+  try {
+    const url = `https://wise.com/rates/history+live?source=USD&target=${target}&length=1&resolution=hourly&unit=day`;
+    const response = await fetch(url, {
+      signal,
+      cache: 'no-store',
+      headers: {
+        Accept: 'application/json',
+      },
+    });
+
+    if (!response.ok) return null;
+
+    const raw = await response.json();
+    if (!Array.isArray(raw) || raw.length < 2) return null;
+
+    const points = raw
+      .filter(
+        (item): item is { value: number; time: number } =>
+          isValidRate(item?.value) &&
+          typeof item?.time === 'number' &&
+          Number.isFinite(item.time)
+      )
+      .sort((a, b) => a.time - b.time);
+
+    if (points.length < 2) return null;
+
+    const prevRate = points[0].value;
+    const allValues = [...points.map((p) => p.value), currentRate];
+    const high = Math.max(...allValues);
+    const low = Math.min(...allValues);
+    const diff = currentRate - prevRate;
+    const pct = (diff / prevRate) * 100;
+
+    if (!Number.isFinite(pct) || !Number.isFinite(diff)) return null;
+
+    return { pct, diff, high, low, prevRate };
+  } catch {
+    return null;
+  }
+}
+
 async function fetchFromWise(signal: AbortSignal): Promise<RatesPayload> {
   const [brl, eur, stn] = await Promise.all([
     fetchWisePair('BRL', signal),
     fetchWisePair('EUR', signal),
     fetchWisePair('STN', signal),
   ]);
+
+  const [brlChange, eurChange, stnChange] = await Promise.all([
+    fetchWiseChange('BRL', brl.value, signal),
+    fetchWiseChange('EUR', eur.value, signal),
+    fetchWiseChange('STN', stn.value, signal),
+  ]);
+
+  const changes: RatesChangesMap = {};
+  if (brlChange) changes.BRL = brlChange;
+  if (eurChange) changes.EUR = eurChange;
+  if (stnChange) changes.STN = stnChange;
 
   const timestamps = [brl.timestamp, eur.timestamp, stn.timestamp].filter(
     (t): t is number => t !== null
@@ -66,6 +136,7 @@ async function fetchFromWise(signal: AbortSignal): Promise<RatesPayload> {
       EUR: eur.value,
       STN: stn.value,
     },
+    ...(Object.keys(changes).length > 0 ? { changes } : {}),
     lastUpdate: latestTs ? new Date(latestTs).toISOString() : new Date().toISOString(),
     nextUpdate: null,
     source: 'Wise',

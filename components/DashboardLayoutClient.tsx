@@ -37,7 +37,10 @@ import {
   Quote,
   Award,
   Calculator,
-  StickyNote
+  StickyNote,
+  Anchor,
+  Compass,
+  Radar
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
@@ -612,7 +615,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       "flex min-h-screen w-full max-w-full overflow-x-clip font-sans print:block print:bg-white print:text-black print:min-h-0",
       isStudentUser
         ? "student-white-theme bg-white text-black"
-        : "bg-slate-50 text-slate-900"
+        : "nautical-theme bg-slate-50 text-slate-900"
     )}>
       {/* Sidebar Overlay (Mobile only) */}
       <AnimatePresence>
@@ -622,7 +625,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setSidebarOpen(false)}
-            className="fixed inset-0 bg-[rgba(15,23,42,0.6)] z-40 lg:hidden"
+            className="fixed inset-0 bg-[rgba(6,22,41,0.68)] z-40 lg:hidden"
           />
         )}
       </AnimatePresence>
@@ -633,14 +636,20 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           "fixed inset-y-0 left-0 z-50 transition-all duration-300 ease-in-out lg:static lg:translate-x-0 overflow-hidden print:hidden",
           isStudentUser
             ? "bg-white text-black border-r border-slate-300 shadow-sm"
-            : "bg-slate-950 text-slate-300 border-r border-white/5 shadow-2xl",
+            : "nautical-sidebar text-slate-200 border-r border-amber-400/20 shadow-2xl",
           sidebarOpen ? "w-64" : "w-20 -translate-x-full lg:translate-x-0"
         )}
       >
-        <div className="flex flex-col h-full">
+        <div className="flex flex-col h-full relative">
+          {!isStudentUser && (
+            <div
+              aria-hidden="true"
+              className="nautical-wave-overlay pointer-events-none absolute inset-x-0 bottom-0 h-10 opacity-20"
+            />
+          )}
           <div className={cn(
             "flex flex-col items-center justify-center border-b overflow-hidden transition-all duration-300 shrink-0",
-            isStudentUser ? "border-slate-200 bg-white" : "border-white/5 bg-white/[0.02]",
+            isStudentUser ? "border-slate-200 bg-white" : "nautical-brass-rule bg-white/[0.02]",
             isStudentUser
               ? sidebarOpen
                 ? "px-3 py-2.5 h-auto"
@@ -663,10 +672,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <div>
                 <div className={cn(
                   "text-[10px] font-black uppercase tracking-[0.2em] flex items-center gap-2",
-                  isStudentUser ? "text-black mb-1.5 px-2" : "text-slate-500 mb-4 px-3",
+                  isStudentUser ? "text-black mb-1.5 px-2" : "text-amber-300/80 mb-4 px-3",
                   !sidebarOpen && "opacity-0 invisible h-0 mb-0"
                 )}>
-                  <div className={cn("w-1 h-1 rounded-full", isStudentUser ? "bg-black" : "bg-blue-500")} />
+                  {isStudentUser ? (
+                    <div className="w-1 h-1 rounded-full bg-black" />
+                  ) : (
+                    <Anchor size={11} className="text-amber-400 shrink-0" />
+                  )}
                   {language === 'pt' ? 'Módulos' : 'Modules'}
                 </div>
                 <div className={cn(isStudentUser ? "space-y-1" : "space-y-1.5")}>
@@ -691,10 +704,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                             ? "student-solid-btn mobile-only-neon-3d font-black border border-black " + (MOBILE_NAV_COLORS[item.path] || 'neon-tone-blue')
                             : "bg-white text-black border border-slate-300 hover:bg-slate-100 font-bold mobile-only-neon-3d " + (MOBILE_NAV_COLORS[item.path] || 'neon-tone-blue')
                           : isActive 
-                            ? "bg-blue-600/10 text-white border border-blue-500/20 shadow-[0_0_15px_rgba(37,99,235,0.1)]" 
+                            ? "bg-blue-500/20 text-white border border-amber-400/35 shadow-[0_0_16px_rgba(201,162,39,0.12)]" 
                             : isCalendar
-                              ? "bg-amber-500/5 text-amber-500/70 hover:bg-amber-500/10 hover:text-amber-400 border border-transparent hover:border-amber-500/20"
-                              : "text-slate-400 hover:text-white hover:bg-white/[0.03]",
+                              ? "bg-amber-500/10 text-amber-300/90 hover:bg-amber-500/15 hover:text-amber-200 border border-transparent hover:border-amber-400/25"
+                              : "text-slate-300 hover:text-white hover:bg-white/[0.06]",
                         !isStudentUser && isItemExpanded && hasSubItems && "bg-slate-900 rounded-b-none"
                       )}>
                         {isStudentUser && <span aria-hidden="true" className="glossy-3d-sheen" />}
@@ -704,14 +717,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                             layoutId="active-indicator"
                             className={cn(
                               "absolute left-0 top-0 bottom-0 w-1 rounded-r-full z-10",
-                              isStudentUser ? "bg-white/95" : "bg-blue-500"
+                              isStudentUser ? "bg-white/95" : "bg-amber-400"
                             )}
                           />
                         )}
                         
                         {item.name === t.nav.classes ? (
                           <div className="shrink-0 w-[18px] flex justify-center text-xs font-bold" style={{ letterSpacing: '-2px' }}>
-                            <span className={cn(isStudentUser ? (isActive ? "text-white" : "text-black") : isActive ? "text-blue-400" : "text-slate-500 group-hover:text-slate-300")}>||\</span>
+                            <span className={cn(isStudentUser ? (isActive ? "text-white" : "text-black") : isActive ? "text-amber-300" : "text-slate-400 group-hover:text-amber-200")}>||\</span>
                           </div>
                         ) : (
                           <item.icon size={18} className={cn(
@@ -719,12 +732,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                             isStudentUser
                               ? (isActive ? "text-white" : "text-black")
                               : isActive 
-                                ? "text-blue-400" 
+                                ? "text-amber-300" 
                                 : isCalendar 
-                                  ? "text-amber-500" 
+                                  ? "text-amber-400" 
                                   : needsPasswordChange
-                                    ? "text-amber-500 animate-pulse bg-amber-500/10 p-0.5 rounded-md"
-                                    : "text-slate-500 group-hover:text-slate-300"
+                                    ? "text-amber-400 animate-pulse bg-amber-500/10 p-0.5 rounded-md"
+                                    : "text-slate-400 group-hover:text-amber-200"
                           )} />
                         )}
                         
@@ -856,7 +869,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </nav>
           </div>
 
-          <div className={cn("border-t shrink-0", isStudentUser ? "px-3 py-2.5 pb-[80px] lg:pb-2.5 border-slate-200 bg-white" : "p-4 border-white/5 bg-white/[0.01]")}>
+          <div className={cn("border-t shrink-0 relative z-10", isStudentUser ? "px-3 py-2.5 pb-[80px] lg:pb-2.5 border-slate-200 bg-white" : "p-4 nautical-brass-rule bg-white/[0.02]")}>
             <div className={cn(
               "flex items-center",
               isStudentUser
@@ -871,7 +884,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                       ? "w-11 h-11 rounded-xl shadow-xs"
                       : "w-9 h-9 rounded-xl"
                     : "w-9 h-9 rounded-xl",
-                  isStudentUser ? "border-slate-300 bg-white" : "border-white/20 shadow-lg shadow-black/20 bg-slate-800"
+                  isStudentUser ? "border-slate-300 bg-white" : "border-amber-400/35 shadow-lg shadow-black/20 bg-slate-800"
                 )}>
                   <Image 
                     src={profile.foto_url} 
@@ -890,8 +903,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   isStudentUser
                     ? "bg-white border-black text-black font-bold"
                     : profile?.role === 'admin' 
-                      ? "bg-gradient-to-br from-blue-900 to-indigo-950 border-blue-500/40 text-blue-300 font-bold shadow-lg shadow-black/20" 
-                      : "bg-slate-800 border-white/10 text-white font-bold shadow-lg shadow-black/20"
+                      ? "bg-gradient-to-br from-blue-900 to-slate-900 border-amber-400/50 text-amber-300 font-bold shadow-lg shadow-black/25" 
+                      : "bg-slate-800 border-amber-400/25 text-white font-bold shadow-lg shadow-black/20"
                 )}>
                   {profile?.role === 'admin' ? <ShieldCheck size={16} /> : userInitials}
                 </div>
@@ -903,15 +916,18 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 <p className={cn("text-xs font-bold truncate uppercase tracking-tight", isStudentUser ? "text-black" : "text-white")}>
                   {profile?.posto_graduacao || profile?.nome_guerra ? `${profile.posto_graduacao || ''} ${profile.nome_guerra || profile.full_name}`.trim() : (profile?.full_name || profile?.id.slice(0, 8))}
                 </p>
-                <p className={cn("text-[10px] truncate font-semibold uppercase tracking-wider", isStudentUser ? "text-black" : "text-slate-500")}>{roleName}</p>
+                <p className={cn("text-[10px] truncate font-semibold uppercase tracking-wider", isStudentUser ? "text-black" : "text-amber-300/80")}>{roleName}</p>
               </div>
             </div>
             {sidebarOpen && (
               <div id="sidebar-footer-credit" className={cn(
                 "border-t text-center font-medium leading-snug tracking-wide normal-case",
-                isStudentUser ? "mt-2 pt-2 border-slate-200 text-black text-[8.5px]" : "mt-4 pt-3 border-white/5 text-slate-500 text-[9px] leading-normal"
+                isStudentUser ? "mt-2 pt-2 border-slate-200 text-black text-[8.5px]" : "mt-4 pt-3 border-amber-400/15 text-slate-300/80 text-[9px] leading-normal"
               )}>
-                Made by &ldquo;an old sailor radar operator&rdquo;<br />advisory mission of 2025.
+                {!isStudentUser && <Radar size={10} className="inline-block mr-1 -mt-0.5 text-amber-400/90" />}
+                Made by &ldquo;an old sailor radar operator&rdquo;
+                {!isStudentUser && <Anchor size={10} className="inline-block ml-1 -mt-0.5 text-amber-400/90" />}
+                <br />advisory mission of 2025.
               </div>
             )}
           </div>
@@ -925,7 +941,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </div>
         <header className={cn(
           "min-h-14 lg:h-16 bg-white flex flex-wrap md:flex-nowrap items-center justify-between gap-y-1.5 gap-x-2 px-2.5 sm:px-4 lg:px-6 xl:px-8 py-1.5 md:py-0 sticky top-0 z-40 print:hidden border-b w-full max-w-full",
-          isStudentUser ? "border-slate-300 text-black" : "border-slate-200"
+          isStudentUser ? "border-slate-300 text-black" : "border-slate-200 nautical-header-trim"
         )}>
           <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
             <button 
@@ -981,8 +997,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               </Link>
             </div>
             
-            <div className="flex flex-col min-w-0">
-              <h1 className={cn("text-sm sm:text-base xl:text-lg font-bold leading-none truncate", isStudentUser ? "text-black" : "text-slate-800")}>
+            <div className="flex items-center gap-1.5 min-w-0">
+              {!isStudentUser && (
+                <Compass size={16} className="hidden sm:inline-block text-amber-500 shrink-0" aria-hidden="true" />
+              )}
+              <h1 className={cn("text-sm sm:text-base xl:text-lg font-bold leading-none truncate", isStudentUser ? "text-black" : "text-slate-900")}>
                 {navItems.find(item => item.path === pathname)?.name || (isStudentUser && pathname === '/dashboard' ? (language === 'pt' ? 'Carteira Digital do Aluno' : 'Digital Student ID Card') : t.dashboard.title)}
               </h1>
             </div>
@@ -1160,15 +1179,19 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               </Link>
             </div>
 
+            {!isStudentUser && (
+              <Anchor size={14} className="hidden sm:inline-block text-amber-500/75 mx-auto shrink-0" aria-hidden="true" />
+            )}
+
             <Link
               href={nextPagePath}
               prefetch={false}
               title={`${language === 'pt' ? 'Próximo módulo' : 'Next module'}: ${nextModule.name}`}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold transition-all active:scale-95 ml-auto",
+                "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold transition-all active:scale-95",
                 isStudentUser
-                  ? "bg-white text-black border-slate-300 hover:border-black hover:bg-slate-100"
-                  : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100 hover:text-slate-900 shadow-2xs"
+                  ? "bg-white text-black border-slate-300 hover:border-black hover:bg-slate-100 ml-auto"
+                  : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100 hover:text-slate-900 shadow-2xs ml-auto sm:ml-0"
               )}
             >
               <span className="truncate max-w-[160px] sm:max-w-[220px]">

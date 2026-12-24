@@ -7,7 +7,7 @@ import { useI18n } from '@/lib/i18n/LanguageContext';
 import { useUser } from '@/lib/auth/UserContext';
 import { Logo } from '@/components/Logo';
 import { EnergyLoadingBar } from '@/components/EnergyLoadingBar';
-import { LogIn, Mail, Lock, AlertCircle, QrCode, RefreshCw, Upload, KeyRound } from 'lucide-react';
+import { LogIn, Mail, Lock, AlertCircle, QrCode, RefreshCw, Upload, KeyRound, Anchor } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '@/lib/utils';
 import jsQR from 'jsqr';
@@ -492,22 +492,27 @@ function LoginContent() {
   };
 
   return (
-    <div className="w-full max-w-sm bg-white text-slate-900 rounded-xl shadow-xl shadow-slate-200/50 p-6 sm:p-8 border border-slate-200 overflow-hidden min-h-[420px] flex flex-col justify-between">
+    <div className="w-full max-w-sm bg-white text-slate-900 rounded-xl shadow-xl shadow-slate-200/50 p-6 sm:p-8 border border-[#c9d8e7] overflow-hidden min-h-[420px] flex flex-col justify-between relative">
+      <div
+        aria-hidden="true"
+        className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#061629] via-[#c9a227] to-[#061629]"
+      />
       <div>
         <div className="flex flex-col items-center mb-4">
           <Logo className="mb-0" dark={true} />
         </div>
 
         {/* Language selector toggle */}
-        <div className="flex justify-center gap-2 mb-6">
+        <div className="flex items-center justify-center gap-2 mb-6">
+          <Anchor size={12} className="text-[#c9a227] shrink-0" aria-hidden="true" />
           <button
             type="button"
             onClick={() => setLanguage('pt')}
             className={cn(
               "px-3 py-1 text-[10px] font-black rounded-lg border transition-all cursor-pointer",
               language === 'pt' 
-                ? "bg-slate-900 text-white border-slate-900 shadow-sm" 
-                : "bg-white text-slate-500 border-slate-200 hover:bg-slate-50"
+                ? "bg-[#0b223d] text-white border-[#0b223d] shadow-sm" 
+                : "bg-white text-[#4a6887] border-[#c9d8e7] hover:bg-[#f2f6fa]"
             )}
           >
             Português (PT)
@@ -518,12 +523,13 @@ function LoginContent() {
             className={cn(
               "px-3 py-1 text-[10px] font-black rounded-lg border transition-all cursor-pointer",
               language === 'en' 
-                ? "bg-slate-900 text-white border-slate-900 shadow-sm" 
-                : "bg-white text-slate-500 border-slate-200 hover:bg-slate-50"
+                ? "bg-[#0b223d] text-white border-[#0b223d] shadow-sm" 
+                : "bg-white text-[#4a6887] border-[#c9d8e7] hover:bg-[#f2f6fa]"
             )}
           >
             English (EN)
           </button>
+          <Anchor size={12} className="text-[#c9a227] shrink-0" aria-hidden="true" />
         </div>
 
         <AnimatePresence mode="wait">

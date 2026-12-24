@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase/client';
 import { useUser } from '@/lib/auth/UserContext';
 import { motion } from 'motion/react';
 import Link from 'next/link';
-import { Bell } from 'lucide-react';
+import { Bell, Anchor } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface Evento {
@@ -375,15 +375,16 @@ export function EventMarquee({ thought }: EventMarqueeProps = {}) {
       "w-full hidden md:flex overflow-hidden h-9 items-center border-b relative z-50 shrink-0",
       isStudentView
         ? "bg-white text-black border-slate-300"
-        : "bg-slate-900 text-white border-white/10"
+        : "bg-slate-950 text-white border-amber-400/30"
     )}>
       <div className={cn(
         "absolute left-0 top-0 bottom-0 px-4 flex items-center gap-2 z-20",
         isStudentView
           ? "bg-white text-black border-r border-slate-300"
-          : "bg-blue-600 text-white shadow-[4px_0_15px_rgba(0,0,0,0.3)]"
+          : "bg-blue-700 text-white border-r border-amber-400/40 shadow-[4px_0_15px_rgba(0,0,0,0.35)]"
       )}>
-        <Bell size={14} className={cn("animate-pulse", isStudentView ? "text-black" : "text-white")} />
+        {!isStudentView && <Anchor size={12} className="text-amber-300 shrink-0" />}
+        <Bell size={13} className={cn("animate-pulse shrink-0", isStudentView ? "text-black" : "text-amber-200")} />
         <span className="text-[10px] font-black uppercase tracking-tighter whitespace-nowrap">Eventos Próximos</span>
       </div>
       

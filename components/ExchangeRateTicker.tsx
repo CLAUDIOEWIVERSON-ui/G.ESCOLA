@@ -8,7 +8,12 @@ import {
   Copy,
   DollarSign,
   ExternalLink,
+  Info,
+  Minus,
   RefreshCw,
+  TrendingDown,
+  TrendingUp,
+  Waves,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useI18n } from '@/lib/i18n/LanguageContext';
@@ -23,8 +28,19 @@ interface RatesMap {
   STN: number;
 }
 
+interface RateChange {
+  pct: number;
+  diff: number;
+  high: number;
+  low: number;
+  prevRate: number;
+}
+
+type RatesChangesMap = Partial<Record<QuoteCode, RateChange>>;
+
 interface CachedPayload {
   rates: RatesMap;
+  changes?: RatesChangesMap;
   lastUpdate: string | null;
   nextUpdate?: string | null;
   source?: string;
@@ -90,12 +106,42 @@ function isValidRates(value: unknown): value is RatesMap {
   );
 }
 
+function isValidChange(value: unknown): value is RateChange {
+  if (!value || typeof value !== 'object') return false;
+  const c = value as Record<string, unknown>;
+  return (
+    typeof c.pct === 'number' &&
+    Number.isFinite(c.pct) &&
+    typeof c.diff === 'number' &&
+    Number.isFinite(c.diff) &&
+    typeof c.high === 'number' &&
+    Number.isFinite(c.high) &&
+    typeof c.low === 'number' &&
+    Number.isFinite(c.low) &&
+    typeof c.prevRate === 'number' &&
+    Number.isFinite(c.prevRate)
+  );
+}
+
+function sanitizeChanges(value: unknown): RatesChangesMap {
+  if (!value || typeof value !== 'object') return {};
+  const raw = value as Record<string, unknown>;
+  const result: RatesChangesMap = {};
+  for (const code of ['BRL', 'EUR', 'STN'] as QuoteCode[]) {
+    if (isValidChange(raw[code])) {
+      result[code] = raw[code];
+    }
+  }
+  return result;
+}
+
 export default function ExchangeRateTicker() {
   const { language } = useI18n();
   const isPt = language === 'pt';
   const locale = isPt ? 'pt-BR' : 'en-US';
 
   const [rates, setRates] = useState<RatesMap | null>(null);
+  const [changes, setChanges] = useState<RatesChangesMap>({});
   const [lastUpdate, setLastUpdate] = useState<Date | null>(null);
   const [sourceName, setSourceName] = useState<string>('Wise');
   const [sourceUrl, setSourceUrl] = useState<string>(
@@ -137,6 +183,7 @@ export default function ExchangeRateTicker() {
         EUR: data.rates.EUR,
         STN: data.rates.STN,
       };
+      const nextChanges = sanitizeChanges(data.changes);
       const nextUpdate = data.lastUpdate ? new Date(data.lastUpdate) : null;
       const nextSource =
         typeof data.source === 'string' && data.source ? data.source : 'Wise';
@@ -146,6 +193,7 @@ export default function ExchangeRateTicker() {
           : 'https://wise.com/br/currency-converter/dolar-hoje';
 
       setRates(nextRates);
+      setChanges(nextChanges);
       setLastUpdate(nextUpdate);
       setSourceName(nextSource);
       setSourceUrl(nextSourceUrl);
@@ -155,6 +203,7 @@ export default function ExchangeRateTicker() {
       try {
         const toStore: CachedPayload = {
           rates: nextRates,
+          changes: nextChanges,
           lastUpdate: nextUpdate ? nextUpdate.toISOString() : null,
           nextUpdate: data.nextUpdate ?? null,
           source: nextSource,
@@ -193,6 +242,9 @@ export default function ExchangeRateTicker() {
         const parsed = JSON.parse(raw) as CachedPayload;
         if (isValidRates(parsed?.rates)) {
           setRates(parsed.rates);
+          if (parsed.changes) {
+            setChanges(sanitizeChanges(parsed.changes));
+          }
           if (parsed.lastUpdate) {
             setLastUpdate(new Date(parsed.lastUpdate));
           }
@@ -268,6 +320,68 @@ export default function ExchangeRateTicker() {
     const result = parsedAmount * unitRate;
     return { unitRate, result };
   }, [rates, fromCurrency, toCurrency, parsedAmount]);
+
+  const movementCommentary = useMemo(() => {
+    const brl = changes.BRL;
+    const eur = changes.EUR;
+
+    if (!brl) {
+      return {
+        tone: 'info' as const,
+        text: isPt
+          ? 'Cotação comercial de referência atualizada; comparativo de variação das últimas 24h temporariamente indisponível.'
+          : 'Live mid-market reference rate displayed; 24h variation comparison is temporarily unavailable.',
+      };
+    }
+
+    const absPct = Math.abs(brl.pct);
+    const diffDigits = Math.abs(brl.diff) < 0.01 ? 3 : 2;
+    const pctText = `${formatNumber(absPct, 2)}%`;
+    const diffText = `R$ ${formatNumber(Math.abs(brl.diff), diffDigits)}`;
+    const lowText = `R$ ${formatNumber(brl.low, 2)}`;
+    const highText = `R$ ${formatNumber(brl.high, 2)}`;
+
+    let eurClausePt = '';
+    let eurClauseEn = '';
+    if (eur) {
+      const eurAbsPct = formatNumber(Math.abs(eur.pct), 2);
+      if (Math.abs(eur.pct) < 0.05) {
+        eurClausePt = ' Ante o euro, segue estável.';
+        eurClauseEn = ' Flat against the euro.';
+      } else if (eur.pct > 0) {
+        eurClausePt = ` Ante o euro, avança ${eurAbsPct}%.`;
+        eurClauseEn = ` Up ${eurAbsPct}% vs. the euro.`;
+      } else {
+        eurClausePt = ` Ante o euro, recua ${eurAbsPct}%.`;
+        eurClauseEn = ` Down ${eurAbsPct}% vs. the euro.`;
+      }
+    }
+
+    if (absPct < 0.05) {
+      return {
+        tone: 'stable' as const,
+        text: isPt
+          ? `Dólar estável frente ao real nas últimas 24h (${pctText}), oscilando entre ${lowText} e ${highText} sem pressão direcional relevante.${eurClausePt}`
+          : `Dollar steady vs. the real over the last 24h (${pctText}), trading between ${lowText} and ${highText} with no strong directional pressure.${eurClauseEn}`,
+      };
+    }
+
+    if (brl.pct > 0) {
+      return {
+        tone: 'up' as const,
+        text: isPt
+          ? `Dólar em alta de ${pctText} (+${diffText}) frente ao real nas últimas 24h, entre ${lowText} e ${highText}, refletindo maior demanda pela moeda americana.${eurClausePt}`
+          : `Dollar up ${pctText} (+${diffText}) vs. the real over the last 24h (${lowText}–${highText}), reflecting stronger demand for the US currency.${eurClauseEn}`,
+      };
+    }
+
+    return {
+      tone: 'down' as const,
+      text: isPt
+        ? `Dólar em queda de ${pctText} (-${diffText}) frente ao real nas últimas 24h, entre ${lowText} e ${highText}, refletindo menor pressão cambial.${eurClausePt}`
+        : `Dollar down ${pctText} (-${diffText}) vs. the real over the last 24h (${lowText}–${highText}), reflecting lighter FX pressure.${eurClauseEn}`,
+    };
+  }, [changes.BRL, changes.EUR, formatNumber, isPt]);
 
   if (loading && !rates) {
     return (
@@ -352,8 +466,9 @@ export default function ExchangeRateTicker() {
             <DollarSign size={18} strokeWidth={2.25} />
           </div>
           <div className="min-w-0">
-            <h3 className="text-sm sm:text-base font-bold tracking-tight text-slate-900 leading-tight">
-              {isPt ? 'Cotação do Dólar' : 'US Dollar Exchange Rates'}
+            <h3 className="text-sm sm:text-base font-bold tracking-tight text-slate-900 leading-tight flex items-center gap-1.5">
+              <span>{isPt ? 'Cotação do Dólar' : 'US Dollar Exchange Rates'}</span>
+              <Waves size={15} className="text-blue-500/80 shrink-0" aria-hidden="true" />
             </h3>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 mt-0.5">
               <span>{isPt ? 'Base 1 USD' : 'Base 1 USD'}</span>
@@ -426,6 +541,9 @@ export default function ExchangeRateTicker() {
           const value = rates[code];
           const inverseUsd = 1 / value;
           const isCopied = copiedCode === code;
+          const change = changes[code];
+          const isFlat = change ? Math.abs(change.pct) < 0.05 : false;
+          const isUp = change ? change.pct >= 0.05 : false;
 
           return (
             <div
@@ -433,7 +551,7 @@ export default function ExchangeRateTicker() {
               className="px-4 py-4 sm:px-5 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors min-w-0"
             >
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                <div className="flex items-center gap-1.5 text-xs text-slate-500 min-w-0">
                   <span className="font-mono font-semibold text-slate-700">
                     {code}
                   </span>
@@ -441,6 +559,26 @@ export default function ExchangeRateTicker() {
                   <span className="truncate">
                     {isPt ? meta.namePt : meta.nameEn}
                   </span>
+                  {change && (
+                    <span
+                      className={cn(
+                        'ml-auto sm:ml-1 font-mono tabular-nums font-semibold shrink-0',
+                        isFlat
+                          ? 'text-slate-500'
+                          : isUp
+                            ? 'text-emerald-700'
+                            : 'text-rose-700'
+                      )}
+                      title={
+                        isPt
+                          ? 'Variação nas últimas 24 horas'
+                          : '24-hour change'
+                      }
+                    >
+                      {change.pct >= 0.005 ? '+' : ''}
+                      {formatNumber(Math.abs(change.pct) < 0.005 ? 0 : change.pct, 2)}%
+                    </span>
+                  )}
                 </div>
 
                 <div className="mt-1 flex items-baseline gap-1.5 min-w-0">
@@ -478,6 +616,28 @@ export default function ExchangeRateTicker() {
             </div>
           );
         })}
+      </div>
+
+      {/* Brief 2-line max movement commentary */}
+      <div className="px-4 py-2.5 sm:px-5 border-t border-slate-200/80 bg-slate-50/60 flex items-start gap-2.5">
+        <span
+          aria-hidden="true"
+          className={cn(
+            'mt-0.5 shrink-0',
+            movementCommentary.tone === 'up' && 'text-emerald-700',
+            movementCommentary.tone === 'down' && 'text-rose-700',
+            movementCommentary.tone === 'stable' && 'text-slate-500',
+            movementCommentary.tone === 'info' && 'text-slate-400'
+          )}
+        >
+          {movementCommentary.tone === 'up' && <TrendingUp size={15} />}
+          {movementCommentary.tone === 'down' && <TrendingDown size={15} />}
+          {movementCommentary.tone === 'stable' && <Minus size={15} />}
+          {movementCommentary.tone === 'info' && <Info size={15} />}
+        </span>
+        <p className="text-xs leading-snug text-slate-600 line-clamp-2 min-w-0">
+          {movementCommentary.text}
+        </p>
       </div>
 
       {/* Expandable Inline Currency Converter */}

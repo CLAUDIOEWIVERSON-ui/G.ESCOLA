@@ -1,6 +1,7 @@
 'use client';
 
 import { motion } from 'motion/react';
+import { Anchor } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Image from 'next/image';
 import schoolLogo from '@/src/assets/images/school_logo_1778971528475.png';
@@ -111,26 +112,27 @@ export function Logo({
           <span className={cn(
             "font-black uppercase tracking-wider leading-none whitespace-normal break-words transition-colors",
             compact ? "text-[9.5px] mt-0.5" : finalSize === 'lg' ? "text-sm mt-1" : "text-[10px] mt-1",
-            dark ? "text-black" : "text-white"
+            dark ? "text-black" : "text-[#e5c663]"
           )}>
             GESTÃO ESCOLAR
           </span>
           {userRole && (
             <div className={cn("shrink-0", compact ? "mt-1" : "mt-2")}>
               <span className={cn(
-                "inline-flex items-center px-2.5 py-0.5 text-[9px] font-black tracking-widest rounded-full uppercase transition-all duration-300 select-none",
+                "inline-flex items-center gap-1 px-2.5 py-0.5 text-[9px] font-black tracking-widest rounded-full uppercase transition-all duration-300 select-none",
                 userRole.toLowerCase() === 'administrador' || userRole.toLowerCase() === 'administrator' || userRole.toLowerCase() === 'admin'
                   ? dark 
                     ? "bg-gradient-to-b from-blue-50 to-blue-100/50 border-t border-t-white border-x border-x-blue-100/80 border-b-2 border-b-blue-300/80 text-blue-700 shadow-[0_2px_3px_rgba(0,0,0,0.08),inset_0_1px_0_rgba(255,255,255,0.8)]" 
-                    : "bg-gradient-to-b from-blue-500/25 to-blue-600/5 border-t border-t-blue-400/40 border-x border-x-blue-500/20 border-b-2 border-b-blue-600/50 text-white shadow-[0_2.5px_4px_rgba(0,0,0,0.25),inset_0_1px_0_rgba(255,255,255,0.15)]"
+                    : "bg-gradient-to-b from-amber-400/25 to-amber-500/10 border-t border-t-amber-300/50 border-x border-x-amber-400/30 border-b-2 border-b-amber-500/60 text-amber-100 shadow-[0_2.5px_4px_rgba(0,0,0,0.25),inset_0_1px_0_rgba(255,255,255,0.18)]"
                   : userRole.toLowerCase() === 'instrutor' || userRole.toLowerCase() === 'instructor'
                     ? dark 
                       ? "bg-gradient-to-b from-amber-50 to-amber-100/50 border-t border-t-white border-x border-x-amber-100/80 border-b-2 border-b-amber-300/80 text-amber-700 shadow-[0_2px_3px_rgba(0,0,0,0.08),inset_0_1px_0_rgba(255,255,255,0.8)]" 
-                      : "bg-gradient-to-b from-amber-500/25 to-amber-600/5 border-t border-t-amber-400/40 border-x border-x-amber-500/20 border-b-2 border-b-amber-600/50 text-white shadow-[0_2.5px_4px_rgba(0,0,0,0.25),inset_0_1px_0_rgba(255,255,255,0.15)]"
+                      : "bg-gradient-to-b from-blue-400/25 to-blue-600/10 border-t border-t-blue-300/45 border-x border-x-blue-400/25 border-b-2 border-b-blue-500/55 text-white shadow-[0_2.5px_4px_rgba(0,0,0,0.25),inset_0_1px_0_rgba(255,255,255,0.15)]"
                     : dark 
                       ? "bg-white border border-black text-black" 
                       : "bg-gradient-to-b from-slate-500/25 to-slate-600/5 border-t border-t-slate-400/30 border-x border-x-slate-500/10 border-b-2 border-b-slate-600/50 text-white shadow-[0_2.5px_4px_rgba(0,0,0,0.25),inset_0_1px_0_rgba(255,255,255,0.1)]"
               )}>
+                {!dark && <Anchor size={9} className="text-[#e5c663] shrink-0" />}
                 {userRole}
               </span>
             </div>
