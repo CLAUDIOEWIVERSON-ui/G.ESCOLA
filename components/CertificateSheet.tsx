@@ -142,14 +142,21 @@ function MarinhaBrasilCrest({
   compact = false,
   size,
   opacity = 1,
+  scaleW = 100,
+  scaleH = 100,
 }: {
   customUrl?: string;
   label?: string;
   compact?: boolean;
   size?: number;
   opacity?: number;
+  scaleW?: number;
+  scaleH?: number;
 }) {
   const resolvedSize = size ?? (compact ? 54 : 74);
+  const widthPx = Math.round(resolvedSize * (scaleW / 100));
+  const heightPx = Math.round(resolvedSize * (scaleH / 100));
+  const isStretched = scaleW !== scaleH;
   const labelFontSize = compact
     ? size !== undefined
       ? `${Math.max(8, Math.min(13, Math.round(resolvedSize * 0.145)))}px`
@@ -157,9 +164,9 @@ function MarinhaBrasilCrest({
     : `${Math.max(9, Math.min(16, Math.round(resolvedSize * 0.148)))}px`;
   const maxLabelWidth = compact
     ? size !== undefined
-      ? `${Math.max(48, Math.round(resolvedSize * 1.55))}px`
-      : '95px'
-    : `${Math.max(56, Math.round(resolvedSize * 1.48))}px`;
+      ? `${Math.max(48, Math.round(widthPx * 1.55))}px`
+      : `${Math.max(95, Math.round(widthPx * 1.4))}px`
+    : `${Math.max(56, Math.round(widthPx * 1.48))}px`;
 
   return (
     <div
@@ -181,23 +188,24 @@ function MarinhaBrasilCrest({
           loading="eager"
           draggable={false}
           style={{
-            width: `${resolvedSize}px`,
-            height: `${resolvedSize}px`,
+            width: `${widthPx}px`,
+            height: `${heightPx}px`,
             display: 'block',
             flexShrink: 0,
-            objectFit: 'contain',
+            objectFit: isStretched ? 'fill' : 'contain',
           }}
         />
       ) : (
         <svg
-          width={resolvedSize}
-          height={resolvedSize}
+          width={widthPx}
+          height={heightPx}
           viewBox="0 0 120 120"
+          preserveAspectRatio={isStretched ? 'none' : 'xMidYMid meet'}
           xmlns="http://www.w3.org/2000/svg"
           aria-label="Brasão Marinha do Brasil"
           style={{
-            width: `${resolvedSize}px`,
-            height: `${resolvedSize}px`,
+            width: `${widthPx}px`,
+            height: `${heightPx}px`,
             display: 'block',
             flexShrink: 0,
           }}
@@ -1812,7 +1820,26 @@ export function CertificateSheet({
     | 'tamanhoLogoCentroVerso'
     | 'tamanhoLogoDireitaVerso';
 
-  const handleCrestResizeMove = (e: React.PointerEvent<HTMLElement>, crestKey: CrestResizeKey) => {
+  type CrestScaleKey =
+    | 'escalaLarguraLogoEsquerda'
+    | 'escalaAlturaLogoEsquerda'
+    | 'escalaLarguraLogoCentro'
+    | 'escalaAlturaLogoCentro'
+    | 'escalaLarguraLogoDireita'
+    | 'escalaAlturaLogoDireita'
+    | 'escalaLarguraLogoEsquerdaVerso'
+    | 'escalaAlturaLogoEsquerdaVerso'
+    | 'escalaLarguraLogoCentroVerso'
+    | 'escalaAlturaLogoCentroVerso'
+    | 'escalaLarguraLogoDireitaVerso'
+    | 'escalaAlturaLogoDireitaVerso';
+
+  const handleCrestResizeMove = (
+    e: React.PointerEvent<HTMLElement>,
+    crestKey: CrestResizeKey,
+    scaleWKey?: CrestScaleKey,
+    scaleHKey?: CrestScaleKey
+  ) => {
     const r = resizeRef.current;
     if (!r || r.kind !== 'crest' || r.targetKey !== crestKey || !onUpdateTemplate) return;
     const effectiveScale = scale > 0 ? scale : 1;
@@ -1822,6 +1849,30 @@ export function CertificateSheet({
       r.moved = true;
     }
     if (!r.moved) return;
+    if (r.axis === 'e' && scaleWKey) {
+      const nextScaleW = clamp(
+        Math.round(((r.origWidth + dx) / Math.max(16, r.refWidth)) * 100),
+        20,
+        400
+      );
+      onUpdateTemplate((prev) => ({
+        ...prev,
+        [scaleWKey]: nextScaleW,
+      }));
+      return;
+    }
+    if (r.axis === 's' && scaleHKey) {
+      const nextScaleH = clamp(
+        Math.round(((r.origHeight + dy) / Math.max(16, r.refWidth)) * 100),
+        20,
+        400
+      );
+      onUpdateTemplate((prev) => ({
+        ...prev,
+        [scaleHKey]: nextScaleH,
+      }));
+      return;
+    }
     const delta = Math.abs(dy) >= Math.abs(dx) ? dy : dx;
     const nextSize = clamp(r.origSize + delta, r.minVal, r.maxVal);
     onUpdateTemplate((prev) => ({
@@ -1851,137 +1902,385 @@ export function CertificateSheet({
     currentSize: number,
     minSize = 16,
     maxSize = 480,
-    label = 'Brasão'
+    label = 'Brasão',
+    scaleWKey?: CrestScaleKey,
+    scaleHKey?: CrestScaleKey,
+    currentScaleW = 100,
+    currentScaleH = 100
   ) => {
     if (!isInteractiveEditor || !onUpdateTemplate || placingTextBoxId || selectedObject !== selectKey) {
       return null;
     }
+    const curW = Math.round(currentSize * (currentScaleW / 100));
+    const curH = Math.round(currentSize * (currentScaleH / 100));
     return (
-      <span
-        data-html2canvas-ignore="true"
-        title={`Arraste para aumentar ou diminuir ${label}`}
-        onClick={(e) => e.stopPropagation()}
-        onDoubleClick={(e) => e.stopPropagation()}
-        onPointerDown={(e) => {
-          if (e.button !== 0) return;
-          e.preventDefault();
-          e.stopPropagation();
-          try {
-            e.currentTarget.setPointerCapture(e.pointerId);
-          } catch {
-            // ignore
-          }
-          resizeRef.current = {
-            kind: 'crest',
-            targetKey: crestKey,
-            axis: 'se',
-            startClientX: e.clientX,
-            startClientY: e.clientY,
-            origSize: currentSize,
-            origWidth: currentSize,
-            origHeight: currentSize,
-            refWidth: currentSize,
-            minVal: minSize,
-            maxVal: maxSize,
-            moved: false,
-          };
-        }}
-        onPointerMove={(e) => handleCrestResizeMove(e, crestKey)}
-        onPointerUp={handleResizePointerEnd}
-        onPointerCancel={handleResizePointerEnd}
-        style={{
-          position: 'absolute',
-          right: '-7px',
-          bottom: '-7px',
-          width: '13px',
-          height: '13px',
-          borderRadius: '3px',
-          backgroundColor: '#2563eb',
-          border: '2px solid #ffffff',
-          boxShadow: '0 1px 4px rgba(15, 23, 42, 0.35)',
-          cursor: 'nwse-resize',
-          zIndex: 90,
-          touchAction: 'none',
-          display: 'block',
-        }}
-      />
+      <>
+        {scaleWKey && (
+          <span
+            data-html2canvas-ignore="true"
+            title={`Arraste na horizontal para expandir ${label}`}
+            onClick={(e) => e.stopPropagation()}
+            onDoubleClick={(e) => e.stopPropagation()}
+            onPointerDown={(e) => {
+              if (e.button !== 0) return;
+              e.preventDefault();
+              e.stopPropagation();
+              try {
+                e.currentTarget.setPointerCapture(e.pointerId);
+              } catch {
+                // ignore
+              }
+              resizeRef.current = {
+                kind: 'crest',
+                targetKey: crestKey,
+                axis: 'e',
+                startClientX: e.clientX,
+                startClientY: e.clientY,
+                origSize: currentSize,
+                origWidth: curW,
+                origHeight: curH,
+                refWidth: currentSize,
+                minVal: 20,
+                maxVal: 400,
+                moved: false,
+              };
+            }}
+            onPointerMove={(e) => handleCrestResizeMove(e, crestKey, scaleWKey, scaleHKey)}
+            onPointerUp={handleResizePointerEnd}
+            onPointerCancel={handleResizePointerEnd}
+            style={{
+              position: 'absolute',
+              right: '-6px',
+              top: '50%',
+              transform: 'translateY(-50%)',
+              width: '9px',
+              height: '24px',
+              borderRadius: '999px',
+              backgroundColor: '#2563eb',
+              border: '2px solid #ffffff',
+              boxShadow: '0 1px 4px rgba(15, 23, 42, 0.35)',
+              cursor: 'ew-resize',
+              zIndex: 90,
+              touchAction: 'none',
+              display: 'block',
+            }}
+          />
+        )}
+        {scaleHKey && (
+          <span
+            data-html2canvas-ignore="true"
+            title={`Arraste na vertical para expandir ${label}`}
+            onClick={(e) => e.stopPropagation()}
+            onDoubleClick={(e) => e.stopPropagation()}
+            onPointerDown={(e) => {
+              if (e.button !== 0) return;
+              e.preventDefault();
+              e.stopPropagation();
+              try {
+                e.currentTarget.setPointerCapture(e.pointerId);
+              } catch {
+                // ignore
+              }
+              resizeRef.current = {
+                kind: 'crest',
+                targetKey: crestKey,
+                axis: 's',
+                startClientX: e.clientX,
+                startClientY: e.clientY,
+                origSize: currentSize,
+                origWidth: curW,
+                origHeight: curH,
+                refWidth: currentSize,
+                minVal: 20,
+                maxVal: 400,
+                moved: false,
+              };
+            }}
+            onPointerMove={(e) => handleCrestResizeMove(e, crestKey, scaleWKey, scaleHKey)}
+            onPointerUp={handleResizePointerEnd}
+            onPointerCancel={handleResizePointerEnd}
+            style={{
+              position: 'absolute',
+              bottom: '-6px',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              width: '24px',
+              height: '9px',
+              borderRadius: '999px',
+              backgroundColor: '#2563eb',
+              border: '2px solid #ffffff',
+              boxShadow: '0 1px 4px rgba(15, 23, 42, 0.35)',
+              cursor: 'ns-resize',
+              zIndex: 90,
+              touchAction: 'none',
+              display: 'block',
+            }}
+          />
+        )}
+        <span
+          data-html2canvas-ignore="true"
+          title={`Arraste para aumentar ou diminuir ${label}`}
+          onClick={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => e.stopPropagation()}
+          onPointerDown={(e) => {
+            if (e.button !== 0) return;
+            e.preventDefault();
+            e.stopPropagation();
+            try {
+              e.currentTarget.setPointerCapture(e.pointerId);
+            } catch {
+              // ignore
+            }
+            resizeRef.current = {
+              kind: 'crest',
+              targetKey: crestKey,
+              axis: 'se',
+              startClientX: e.clientX,
+              startClientY: e.clientY,
+              origSize: currentSize,
+              origWidth: curW,
+              origHeight: curH,
+              refWidth: currentSize,
+              minVal: minSize,
+              maxVal: maxSize,
+              moved: false,
+            };
+          }}
+          onPointerMove={(e) => handleCrestResizeMove(e, crestKey, scaleWKey, scaleHKey)}
+          onPointerUp={handleResizePointerEnd}
+          onPointerCancel={handleResizePointerEnd}
+          style={{
+            position: 'absolute',
+            right: '-7px',
+            bottom: '-7px',
+            width: '13px',
+            height: '13px',
+            borderRadius: '3px',
+            backgroundColor: '#2563eb',
+            border: '2px solid #ffffff',
+            boxShadow: '0 1px 4px rgba(15, 23, 42, 0.35)',
+            cursor: 'nwse-resize',
+            zIndex: 90,
+            touchAction: 'none',
+            display: 'block',
+          }}
+        />
+      </>
     );
   };
 
-  const renderWatermarkResizeHandle = (wmSide: 'front' | 'back', currentSize: number) => {
+  const renderWatermarkResizeHandle = (
+    wmSide: 'front' | 'back',
+    currentSize: number,
+    currentScaleW = 100,
+    currentScaleH = 100
+  ) => {
     const selectKey: CertificateSelectableObject =
       wmSide === 'front' ? 'marcaDaguaFrente' : 'marcaDaguaVerso';
     const sizeKey =
       wmSide === 'front' ? 'tamanhoMarcaDaguaFrente' : 'tamanhoMarcaDaguaVerso';
+    const scaleWKey =
+      wmSide === 'front' ? 'escalaLarguraMarcaDaguaFrente' : 'escalaLarguraMarcaDaguaVerso';
+    const scaleHKey =
+      wmSide === 'front' ? 'escalaAlturaMarcaDaguaFrente' : 'escalaAlturaMarcaDaguaVerso';
     const resizeKind = wmSide === 'front' ? 'watermarkFront' : 'watermarkBack';
     if (!isInteractiveEditor || !onUpdateTemplate || placingTextBoxId || selectedObject !== selectKey) {
       return null;
     }
+    const curW = Math.round(currentSize * (currentScaleW / 100));
+    const curH = Math.round(currentSize * (currentScaleH / 100));
+
+    const handleWmMove = (e: React.PointerEvent<HTMLElement>) => {
+      const r = resizeRef.current;
+      if (!r || r.kind !== resizeKind || !onUpdateTemplate) return;
+      const effectiveScale = scale > 0 ? scale : 1;
+      const dx = Math.round((e.clientX - r.startClientX) / effectiveScale);
+      const dy = Math.round((e.clientY - r.startClientY) / effectiveScale);
+      if (!r.moved && (Math.abs(dx) > 2 || Math.abs(dy) > 2)) {
+        r.moved = true;
+      }
+      if (!r.moved) return;
+      if (r.axis === 'e') {
+        const nextScaleW = clamp(
+          Math.round(((r.origWidth + dx) / Math.max(80, r.refWidth)) * 100),
+          20,
+          400
+        );
+        onUpdateTemplate((prev) => ({
+          ...prev,
+          [scaleWKey]: nextScaleW,
+        }));
+        return;
+      }
+      if (r.axis === 's') {
+        const nextScaleH = clamp(
+          Math.round(((r.origHeight + dy) / Math.max(80, r.refWidth)) * 100),
+          20,
+          400
+        );
+        onUpdateTemplate((prev) => ({
+          ...prev,
+          [scaleHKey]: nextScaleH,
+        }));
+        return;
+      }
+      const delta = Math.abs(dy) >= Math.abs(dx) ? dy : dx;
+      const nextSize = clamp(r.origSize + delta, r.minVal, r.maxVal);
+      onUpdateTemplate((prev) => ({
+        ...prev,
+        [sizeKey]: nextSize,
+      }));
+    };
+
     return (
-      <span
-        data-html2canvas-ignore="true"
-        title="Arraste para aumentar ou diminuir a Marca d'Água"
-        onClick={(e) => e.stopPropagation()}
-        onDoubleClick={(e) => e.stopPropagation()}
-        onPointerDown={(e) => {
-          if (e.button !== 0) return;
-          e.preventDefault();
-          e.stopPropagation();
-          try {
-            e.currentTarget.setPointerCapture(e.pointerId);
-          } catch {
-            // ignore
-          }
-          resizeRef.current = {
-            kind: resizeKind,
-            targetKey: sizeKey,
-            axis: 'se',
-            startClientX: e.clientX,
-            startClientY: e.clientY,
-            origSize: currentSize,
-            origWidth: currentSize,
-            origHeight: currentSize,
-            refWidth: currentSize,
-            minVal: 80,
-            maxVal: 1400,
-            moved: false,
-          };
-        }}
-        onPointerMove={(e) => {
-          const r = resizeRef.current;
-          if (!r || r.kind !== resizeKind || !onUpdateTemplate) return;
-          const effectiveScale = scale > 0 ? scale : 1;
-          const dx = Math.round((e.clientX - r.startClientX) / effectiveScale);
-          const dy = Math.round((e.clientY - r.startClientY) / effectiveScale);
-          if (!r.moved && (Math.abs(dx) > 2 || Math.abs(dy) > 2)) {
-            r.moved = true;
-          }
-          if (!r.moved) return;
-          const delta = Math.abs(dy) >= Math.abs(dx) ? dy : dx;
-          const nextSize = clamp(r.origSize + delta, r.minVal, r.maxVal);
-          onUpdateTemplate((prev) => ({
-            ...prev,
-            [sizeKey]: nextSize,
-          }));
-        }}
-        onPointerUp={handleResizePointerEnd}
-        onPointerCancel={handleResizePointerEnd}
-        style={{
-          position: 'absolute',
-          right: '-7px',
-          bottom: '-7px',
-          width: '14px',
-          height: '14px',
-          borderRadius: '3px',
-          backgroundColor: '#2563eb',
-          border: '2px solid #ffffff',
-          boxShadow: '0 1px 4px rgba(15, 23, 42, 0.35)',
-          cursor: 'nwse-resize',
-          zIndex: 90,
-          touchAction: 'none',
-          display: 'block',
-        }}
-      />
+      <>
+        <span
+          data-html2canvas-ignore="true"
+          title="Arraste na horizontal para expandir a Marca d'Água"
+          onClick={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => e.stopPropagation()}
+          onPointerDown={(e) => {
+            if (e.button !== 0) return;
+            e.preventDefault();
+            e.stopPropagation();
+            try {
+              e.currentTarget.setPointerCapture(e.pointerId);
+            } catch {
+              // ignore
+            }
+            resizeRef.current = {
+              kind: resizeKind,
+              targetKey: sizeKey,
+              axis: 'e',
+              startClientX: e.clientX,
+              startClientY: e.clientY,
+              origSize: currentSize,
+              origWidth: curW,
+              origHeight: curH,
+              refWidth: currentSize,
+              minVal: 20,
+              maxVal: 400,
+              moved: false,
+            };
+          }}
+          onPointerMove={handleWmMove}
+          onPointerUp={handleResizePointerEnd}
+          onPointerCancel={handleResizePointerEnd}
+          style={{
+            position: 'absolute',
+            right: '-6px',
+            top: '50%',
+            transform: 'translateY(-50%)',
+            width: '10px',
+            height: '34px',
+            borderRadius: '999px',
+            backgroundColor: '#2563eb',
+            border: '2px solid #ffffff',
+            boxShadow: '0 1px 4px rgba(15, 23, 42, 0.35)',
+            cursor: 'ew-resize',
+            zIndex: 90,
+            touchAction: 'none',
+            display: 'block',
+          }}
+        />
+        <span
+          data-html2canvas-ignore="true"
+          title="Arraste na vertical para expandir a Marca d'Água"
+          onClick={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => e.stopPropagation()}
+          onPointerDown={(e) => {
+            if (e.button !== 0) return;
+            e.preventDefault();
+            e.stopPropagation();
+            try {
+              e.currentTarget.setPointerCapture(e.pointerId);
+            } catch {
+              // ignore
+            }
+            resizeRef.current = {
+              kind: resizeKind,
+              targetKey: sizeKey,
+              axis: 's',
+              startClientX: e.clientX,
+              startClientY: e.clientY,
+              origSize: currentSize,
+              origWidth: curW,
+              origHeight: curH,
+              refWidth: currentSize,
+              minVal: 20,
+              maxVal: 400,
+              moved: false,
+            };
+          }}
+          onPointerMove={handleWmMove}
+          onPointerUp={handleResizePointerEnd}
+          onPointerCancel={handleResizePointerEnd}
+          style={{
+            position: 'absolute',
+            bottom: '-6px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            width: '34px',
+            height: '10px',
+            borderRadius: '999px',
+            backgroundColor: '#2563eb',
+            border: '2px solid #ffffff',
+            boxShadow: '0 1px 4px rgba(15, 23, 42, 0.35)',
+            cursor: 'ns-resize',
+            zIndex: 90,
+            touchAction: 'none',
+            display: 'block',
+          }}
+        />
+        <span
+          data-html2canvas-ignore="true"
+          title="Arraste para aumentar ou diminuir a Marca d'Água"
+          onClick={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => e.stopPropagation()}
+          onPointerDown={(e) => {
+            if (e.button !== 0) return;
+            e.preventDefault();
+            e.stopPropagation();
+            try {
+              e.currentTarget.setPointerCapture(e.pointerId);
+            } catch {
+              // ignore
+            }
+            resizeRef.current = {
+              kind: resizeKind,
+              targetKey: sizeKey,
+              axis: 'se',
+              startClientX: e.clientX,
+              startClientY: e.clientY,
+              origSize: currentSize,
+              origWidth: curW,
+              origHeight: curH,
+              refWidth: currentSize,
+              minVal: 80,
+              maxVal: 1600,
+              moved: false,
+            };
+          }}
+          onPointerMove={handleWmMove}
+          onPointerUp={handleResizePointerEnd}
+          onPointerCancel={handleResizePointerEnd}
+          style={{
+            position: 'absolute',
+            right: '-7px',
+            bottom: '-7px',
+            width: '14px',
+            height: '14px',
+            borderRadius: '3px',
+            backgroundColor: '#2563eb',
+            border: '2px solid #ffffff',
+            boxShadow: '0 1px 4px rgba(15, 23, 42, 0.35)',
+            cursor: 'nwse-resize',
+            zIndex: 90,
+            touchAction: 'none',
+            display: 'block',
+          }}
+        />
+      </>
     );
   };
 
@@ -2583,14 +2882,20 @@ export function CertificateSheet({
 
   const leftLogoSize = template.tamanhoLogoEsquerda ?? 90;
   const leftLogoOpacity = template.opacidadeLogoEsquerda ?? 1;
+  const leftLogoScaleW = template.escalaLarguraLogoEsquerda ?? 100;
+  const leftLogoScaleH = template.escalaAlturaLogoEsquerda ?? 100;
   const centerLogoSize = template.tamanhoLogoCentro ?? 84;
   const centerLogoOpacity = template.opacidadeLogoCentro ?? 1;
+  const centerLogoScaleW = template.escalaLarguraLogoCentro ?? 100;
+  const centerLogoScaleH = template.escalaAlturaLogoCentro ?? 100;
   const centerCaptionText =
     template.mostrarLegendaLogoCentro && template.logoCentroTexto
       ? template.logoCentroTexto.trim()
       : '';
   const rightLogoSize = template.tamanhoLogoDireita ?? 74;
   const rightLogoOpacity = template.opacidadeLogoDireita ?? 1;
+  const rightLogoScaleW = template.escalaLarguraLogoDireita ?? 100;
+  const rightLogoScaleH = template.escalaAlturaLogoDireita ?? 100;
   const hasCustomRightLogo = Boolean(template.logoDireitaUrl && template.logoDireitaUrl.trim());
   const showRightCaption = hasCustomRightLogo
     ? template.mostrarLegendaLogoDireita === true
@@ -3455,6 +3760,8 @@ export function CertificateSheet({
             <MarinhaBrasilCrest
               size={baseSize}
               opacity={imgOpacity}
+              scaleW={imgBox.larguraPct ?? 100}
+              scaleH={imgBox.alturaPct ?? 100}
               label={imgBox.mostrarLegenda ? imgBox.legenda || 'MARINHA DO BRASIL' : ''}
             />
           ) : hasUrl ? (
@@ -3470,7 +3777,8 @@ export function CertificateSheet({
                   width: `${widthPx}px`,
                   height: `${heightPx}px`,
                   display: 'block',
-                  objectFit: 'contain',
+                  objectFit:
+                    (imgBox.larguraPct ?? 100) === (imgBox.alturaPct ?? 100) ? 'contain' : 'fill',
                   opacity: imgOpacity,
                   pointerEvents: 'none',
                 }}
@@ -3512,76 +3820,207 @@ export function CertificateSheet({
               Imagem extra — clique para escolher
             </div>
           )}
-          {isInteractiveEditor && isSelected && !placingTextBoxId && onUpdateTemplate && (
-            <span
-              data-html2canvas-ignore="true"
-              title="Arraste para aumentar ou diminuir a imagem"
-              onClick={(e) => e.stopPropagation()}
-              onDoubleClick={(e) => e.stopPropagation()}
-              onPointerDown={(e) => {
-                if (e.button !== 0) return;
-                e.preventDefault();
-                e.stopPropagation();
-                try {
-                  e.currentTarget.setPointerCapture(e.pointerId);
-                } catch {
-                  // ignore
-                }
-                resizeRef.current = {
-                  kind: 'customImageSize',
-                  targetKey: imgBox.id,
-                  axis: 'se',
-                  startClientX: e.clientX,
-                  startClientY: e.clientY,
-                  origSize: baseSize,
-                  origWidth: baseSize,
-                  origHeight: baseSize,
-                  refWidth: baseSize,
-                  minVal: 16,
-                  maxVal: 640,
-                  moved: false,
-                };
-              }}
-              onPointerMove={(e) => {
-                const r = resizeRef.current;
-                if (!r || r.kind !== 'customImageSize' || r.targetKey !== imgBox.id || !onUpdateTemplate) {
-                  return;
-                }
-                const effectiveScale = scale > 0 ? scale : 1;
-                const dx = Math.round((e.clientX - r.startClientX) / effectiveScale);
-                const dy = Math.round((e.clientY - r.startClientY) / effectiveScale);
-                if (!r.moved && (Math.abs(dx) > 2 || Math.abs(dy) > 2)) {
-                  r.moved = true;
-                }
-                if (!r.moved) return;
-                const delta = Math.abs(dy) >= Math.abs(dx) ? dy : dx;
-                const nextSize = clamp(r.origSize + delta, r.minVal, r.maxVal);
+          {isInteractiveEditor && isSelected && !placingTextBoxId && onUpdateTemplate && (() => {
+            const handleCustomImageResizeMove = (e: React.PointerEvent<HTMLElement>) => {
+              const r = resizeRef.current;
+              if (!r || r.kind !== 'customImageSize' || r.targetKey !== imgBox.id || !onUpdateTemplate) {
+                return;
+              }
+              const effectiveScale = scale > 0 ? scale : 1;
+              const dx = Math.round((e.clientX - r.startClientX) / effectiveScale);
+              const dy = Math.round((e.clientY - r.startClientY) / effectiveScale);
+              if (!r.moved && (Math.abs(dx) > 2 || Math.abs(dy) > 2)) {
+                r.moved = true;
+              }
+              if (!r.moved) return;
+              if (r.axis === 'e') {
+                const nextLarguraPct = clamp(
+                  Math.round(((r.origWidth + dx) / Math.max(16, r.refWidth)) * 100),
+                  20,
+                  400
+                );
                 onUpdateTemplate((prev) => ({
                   ...prev,
                   imagensExtra: (prev.imagensExtra || []).map((item) =>
-                    item.id === imgBox.id ? { ...item, tamanhoPx: nextSize } : item
+                    item.id === imgBox.id ? { ...item, larguraPct: nextLarguraPct } : item
                   ),
                 }));
-              }}
-              onPointerUp={handleResizePointerEnd}
-              onPointerCancel={handleResizePointerEnd}
-              style={{
-                position: 'absolute',
-                right: '-7px',
-                bottom: '-7px',
-                width: '13px',
-                height: '13px',
-                borderRadius: '3px',
-                backgroundColor: '#2563eb',
-                border: '2px solid #ffffff',
-                boxShadow: '0 1px 4px rgba(15, 23, 42, 0.35)',
-                cursor: 'nwse-resize',
-                zIndex: 90,
-                touchAction: 'none',
-                display: 'block',
-              }}
-            />
-          )}
+                return;
+              }
+              if (r.axis === 's') {
+                const nextAlturaPct = clamp(
+                  Math.round(((r.origHeight + dy) / Math.max(16, r.refWidth)) * 100),
+                  20,
+                  400
+                );
+                onUpdateTemplate((prev) => ({
+                  ...prev,
+                  imagensExtra: (prev.imagensExtra || []).map((item) =>
+                    item.id === imgBox.id ? { ...item, alturaPct: nextAlturaPct } : item
+                  ),
+                }));
+                return;
+              }
+              const delta = Math.abs(dy) >= Math.abs(dx) ? dy : dx;
+              const nextSize = clamp(r.origSize + delta, r.minVal, r.maxVal);
+              onUpdateTemplate((prev) => ({
+                ...prev,
+                imagensExtra: (prev.imagensExtra || []).map((item) =>
+                  item.id === imgBox.id ? { ...item, tamanhoPx: nextSize } : item
+                ),
+              }));
+            };
+            return (
+              <>
+                <span
+                  data-html2canvas-ignore="true"
+                  title="Arraste na horizontal para expandir a imagem"
+                  onClick={(e) => e.stopPropagation()}
+                  onDoubleClick={(e) => e.stopPropagation()}
+                  onPointerDown={(e) => {
+                    if (e.button !== 0) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    try {
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                    } catch {
+                      // ignore
+                    }
+                    resizeRef.current = {
+                      kind: 'customImageSize',
+                      targetKey: imgBox.id,
+                      axis: 'e',
+                      startClientX: e.clientX,
+                      startClientY: e.clientY,
+                      origSize: baseSize,
+                      origWidth: widthPx,
+                      origHeight: heightPx,
+                      refWidth: baseSize,
+                      minVal: 20,
+                      maxVal: 400,
+                      moved: false,
+                    };
+                  }}
+                  onPointerMove={handleCustomImageResizeMove}
+                  onPointerUp={handleResizePointerEnd}
+                  onPointerCancel={handleResizePointerEnd}
+                  style={{
+                    position: 'absolute',
+                    right: '-6px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    width: '9px',
+                    height: '24px',
+                    borderRadius: '999px',
+                    backgroundColor: '#2563eb',
+                    border: '2px solid #ffffff',
+                    boxShadow: '0 1px 4px rgba(15, 23, 42, 0.35)',
+                    cursor: 'ew-resize',
+                    zIndex: 90,
+                    touchAction: 'none',
+                    display: 'block',
+                  }}
+                />
+                <span
+                  data-html2canvas-ignore="true"
+                  title="Arraste na vertical para expandir a imagem"
+                  onClick={(e) => e.stopPropagation()}
+                  onDoubleClick={(e) => e.stopPropagation()}
+                  onPointerDown={(e) => {
+                    if (e.button !== 0) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    try {
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                    } catch {
+                      // ignore
+                    }
+                    resizeRef.current = {
+                      kind: 'customImageSize',
+                      targetKey: imgBox.id,
+                      axis: 's',
+                      startClientX: e.clientX,
+                      startClientY: e.clientY,
+                      origSize: baseSize,
+                      origWidth: widthPx,
+                      origHeight: heightPx,
+                      refWidth: baseSize,
+                      minVal: 20,
+                      maxVal: 400,
+                      moved: false,
+                    };
+                  }}
+                  onPointerMove={handleCustomImageResizeMove}
+                  onPointerUp={handleResizePointerEnd}
+                  onPointerCancel={handleResizePointerEnd}
+                  style={{
+                    position: 'absolute',
+                    bottom: '-6px',
+                    left: '50%',
+                    transform: 'translateX(-50%)',
+                    width: '24px',
+                    height: '9px',
+                    borderRadius: '999px',
+                    backgroundColor: '#2563eb',
+                    border: '2px solid #ffffff',
+                    boxShadow: '0 1px 4px rgba(15, 23, 42, 0.35)',
+                    cursor: 'ns-resize',
+                    zIndex: 90,
+                    touchAction: 'none',
+                    display: 'block',
+                  }}
+                />
+                <span
+                  data-html2canvas-ignore="true"
+                  title="Arraste para aumentar ou diminuir a imagem"
+                  onClick={(e) => e.stopPropagation()}
+                  onDoubleClick={(e) => e.stopPropagation()}
+                  onPointerDown={(e) => {
+                    if (e.button !== 0) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    try {
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                    } catch {
+                      // ignore
+                    }
+                    resizeRef.current = {
+                      kind: 'customImageSize',
+                      targetKey: imgBox.id,
+                      axis: 'se',
+                      startClientX: e.clientX,
+                      startClientY: e.clientY,
+                      origSize: baseSize,
+                      origWidth: widthPx,
+                      origHeight: heightPx,
+                      refWidth: baseSize,
+                      minVal: 16,
+                      maxVal: 1150,
+                      moved: false,
+                    };
+                  }}
+                  onPointerMove={handleCustomImageResizeMove}
+                  onPointerUp={handleResizePointerEnd}
+                  onPointerCancel={handleResizePointerEnd}
+                  style={{
+                    position: 'absolute',
+                    right: '-7px',
+                    bottom: '-7px',
+                    width: '13px',
+                    height: '13px',
+                    borderRadius: '3px',
+                    backgroundColor: '#2563eb',
+                    border: '2px solid #ffffff',
+                    boxShadow: '0 1px 4px rgba(15, 23, 42, 0.35)',
+                    cursor: 'nwse-resize',
+                    zIndex: 90,
+                    touchAction: 'none',
+                    display: 'block',
+                  }}
+                />
+              </>
+            );
+          })()}
         </div>
       );
     });
@@ -3836,7 +4275,7 @@ export function CertificateSheet({
                         borderRadius: frontWmShapeRadius,
                       }}
                     />
-                    {renderWatermarkResizeHandle('front', frontWmBase)}
+                    {renderWatermarkResizeHandle('front', frontWmBase, frontWmScaleW, frontWmScaleH)}
                   </div>
                 </div>
               );
@@ -3938,8 +4377,8 @@ export function CertificateSheet({
                             getLayerZ('brasaoEsquerdo', 'logoEsquerda'),
                             frontFrameZ + 2
                           ),
-                          minWidth: `${Math.max(16, leftLogoSize)}px`,
-                          minHeight: `${Math.max(16, leftLogoSize)}px`,
+                          minWidth: `${Math.max(16, Math.round(leftLogoSize * (leftLogoScaleW / 100)))}px`,
+                          minHeight: `${Math.max(16, Math.round(leftLogoSize * (leftLogoScaleH / 100)))}px`,
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
@@ -3955,11 +4394,11 @@ export function CertificateSheet({
                             loading="eager"
                             draggable={false}
                             style={{
-                              width: `${leftLogoSize}px`,
-                              height: `${leftLogoSize}px`,
+                              width: `${Math.round(leftLogoSize * (leftLogoScaleW / 100))}px`,
+                              height: `${Math.round(leftLogoSize * (leftLogoScaleH / 100))}px`,
                               display: 'block',
                               flexShrink: 0,
-                              objectFit: 'contain',
+                              objectFit: leftLogoScaleW === leftLogoScaleH ? 'contain' : 'fill',
                               opacity: leftLogoOpacity,
                             }}
                           />
@@ -3995,7 +4434,11 @@ export function CertificateSheet({
                           leftLogoSize,
                           16,
                           480,
-                          'Brasão Esquerdo'
+                          'Brasão Esquerdo',
+                          'escalaLarguraLogoEsquerda',
+                          'escalaAlturaLogoEsquerda',
+                          leftLogoScaleW,
+                          leftLogoScaleH
                         )}
                       </div>
                     );
@@ -4070,11 +4513,11 @@ export function CertificateSheet({
                             loading="eager"
                             draggable={false}
                             style={{
-                              width: `${centerLogoSize}px`,
-                              height: `${centerLogoSize}px`,
+                              width: `${Math.round(centerLogoSize * (centerLogoScaleW / 100))}px`,
+                              height: `${Math.round(centerLogoSize * (centerLogoScaleH / 100))}px`,
                               display: 'block',
                               flexShrink: 0,
-                              objectFit: 'contain',
+                              objectFit: centerLogoScaleW === centerLogoScaleH ? 'contain' : 'fill',
                               opacity: centerLogoOpacity,
                             }}
                           />
@@ -4093,7 +4536,10 @@ export function CertificateSheet({
                                 '"Segoe UI", system-ui, -apple-system, Arial, sans-serif',
                               textAlign: 'center',
                               lineHeight: 1.2,
-                              maxWidth: `${Math.max(120, Math.round(centerLogoSize * 1.65))}px`,
+                              maxWidth: `${Math.max(
+                                120,
+                                Math.round(centerLogoSize * (centerLogoScaleW / 100) * 1.65)
+                              )}px`,
                               opacity: centerLogoOpacity,
                             }}
                           >
@@ -4106,7 +4552,11 @@ export function CertificateSheet({
                           centerLogoSize,
                           16,
                           480,
-                          'Brasão Central'
+                          'Brasão Central',
+                          'escalaLarguraLogoCentro',
+                          'escalaAlturaLogoCentro',
+                          centerLogoScaleW,
+                          centerLogoScaleH
                         )}
                       </div>
                     );
@@ -4149,6 +4599,8 @@ export function CertificateSheet({
                             label={rightCaptionText}
                             size={rightLogoSize}
                             opacity={rightLogoOpacity}
+                            scaleW={rightLogoScaleW}
+                            scaleH={rightLogoScaleH}
                           />
                         ) : (
                           <div
@@ -4182,7 +4634,11 @@ export function CertificateSheet({
                           rightLogoSize,
                           16,
                           480,
-                          'Brasão Direito'
+                          'Brasão Direito',
+                          'escalaLarguraLogoDireita',
+                          'escalaAlturaLogoDireita',
+                          rightLogoScaleW,
+                          rightLogoScaleH
                         )}
                       </div>
                     );
@@ -5846,6 +6302,8 @@ export function CertificateSheet({
       ? template.logoEsquerdaVersoUrl
       : template.logoEsquerdaUrl;
   const leftLogoBackOpacity = template.opacidadeLogoEsquerdaVerso ?? leftLogoOpacity;
+  const leftLogoBackScaleW = template.escalaLarguraLogoEsquerdaVerso ?? leftLogoScaleW;
+  const leftLogoBackScaleH = template.escalaAlturaLogoEsquerdaVerso ?? leftLogoScaleH;
 
   const showCenterLogoBack = template.mostrarLogoCentroVerso === true;
   const centerLogoBackUrl =
@@ -5854,6 +6312,8 @@ export function CertificateSheet({
       : template.logoCentroUrl;
   const centerLogoBackSize = template.tamanhoLogoCentroVerso ?? 54;
   const centerLogoBackOpacity = template.opacidadeLogoCentroVerso ?? centerLogoOpacity;
+  const centerLogoBackScaleW = template.escalaLarguraLogoCentroVerso ?? centerLogoScaleW;
+  const centerLogoBackScaleH = template.escalaAlturaLogoCentroVerso ?? centerLogoScaleH;
   const showCenterCaptionBack =
     template.mostrarLegendaLogoCentroVerso !== undefined
       ? template.mostrarLegendaLogoCentroVerso
@@ -5876,6 +6336,8 @@ export function CertificateSheet({
       ? template.usarBrasaoPadraoDireitaVerso
       : allowDefaultMarinhaCrest;
   const rightLogoBackOpacity = template.opacidadeLogoDireitaVerso ?? rightLogoOpacity;
+  const rightLogoBackScaleW = template.escalaLarguraLogoDireitaVerso ?? rightLogoScaleW;
+  const rightLogoBackScaleH = template.escalaAlturaLogoDireitaVerso ?? rightLogoScaleH;
   const hasCustomRightLogoBack = Boolean(rightLogoBackUrl && rightLogoBackUrl.trim());
   const showRightCaptionBack =
     template.mostrarLegendaLogoDireitaVerso !== undefined
@@ -6105,15 +6567,35 @@ export function CertificateSheet({
                           getLayerZ('brasaoEsquerdoVerso', 'logoEsquerdaVerso'),
                           backFrameZ + 2
                         ),
-                        width: backLeftSize === undefined ? '70px' : undefined,
-                        height: backLeftSize === undefined ? '72px' : undefined,
+                        width:
+                          backLeftSize === undefined &&
+                          leftLogoBackScaleW === 100 &&
+                          leftLogoBackScaleH === 100
+                            ? '70px'
+                            : undefined,
+                        height:
+                          backLeftSize === undefined &&
+                          leftLogoBackScaleW === 100 &&
+                          leftLogoBackScaleH === 100
+                            ? '72px'
+                            : undefined,
                         minWidth:
-                          backLeftSize !== undefined
-                            ? `${Math.max(16, backLeftSize + 4)}px`
+                          backLeftSize !== undefined ||
+                          leftLogoBackScaleW !== 100 ||
+                          leftLogoBackScaleH !== 100
+                            ? `${Math.max(
+                                16,
+                                Math.round((backLeftSize ?? 66) * (leftLogoBackScaleW / 100)) + 4
+                              )}px`
                             : undefined,
                         minHeight:
-                          backLeftSize !== undefined
-                            ? `${Math.max(16, backLeftSize + 4)}px`
+                          backLeftSize !== undefined ||
+                          leftLogoBackScaleW !== 100 ||
+                          leftLogoBackScaleH !== 100
+                            ? `${Math.max(
+                                16,
+                                Math.round((backLeftSize ?? 70) * (leftLogoBackScaleH / 100)) + 4
+                              )}px`
                             : undefined,
                         display: 'flex',
                         alignItems: 'center',
@@ -6132,11 +6614,16 @@ export function CertificateSheet({
                           loading="eager"
                           draggable={false}
                           style={{
-                            width: backLeftSize !== undefined ? `${backLeftSize}px` : '66px',
-                            height: backLeftSize !== undefined ? `${backLeftSize}px` : '70px',
+                            width: `${Math.round(
+                              (backLeftSize ?? 66) * (leftLogoBackScaleW / 100)
+                            )}px`,
+                            height: `${Math.round(
+                              (backLeftSize ?? 70) * (leftLogoBackScaleH / 100)
+                            )}px`,
                             display: 'block',
                             flexShrink: 0,
-                            objectFit: 'contain',
+                            objectFit:
+                              leftLogoBackScaleW === leftLogoBackScaleH ? 'contain' : 'fill',
                             opacity: leftLogoBackOpacity,
                           }}
                         />
@@ -6164,8 +6651,12 @@ export function CertificateSheet({
                         'tamanhoLogoEsquerdaVerso',
                         backLeftSize ?? template.tamanhoLogoEsquerda ?? 66,
                         16,
-                        360,
-                        'Brasão Esquerdo (Verso)'
+                        900,
+                        'Brasão Esquerdo (Verso)',
+                        'escalaLarguraLogoEsquerdaVerso',
+                        'escalaAlturaLogoEsquerdaVerso',
+                        leftLogoBackScaleW,
+                        leftLogoBackScaleH
                       )}
                     </div>
                   );
@@ -6241,11 +6732,16 @@ export function CertificateSheet({
                             loading="eager"
                             draggable={false}
                             style={{
-                              width: `${centerLogoBackSize}px`,
-                              height: `${centerLogoBackSize}px`,
+                              width: `${Math.round(
+                                centerLogoBackSize * (centerLogoBackScaleW / 100)
+                              )}px`,
+                              height: `${Math.round(
+                                centerLogoBackSize * (centerLogoBackScaleH / 100)
+                              )}px`,
                               display: 'block',
                               flexShrink: 0,
-                              objectFit: 'contain',
+                              objectFit:
+                                centerLogoBackScaleW === centerLogoBackScaleH ? 'contain' : 'fill',
                               opacity: centerLogoBackOpacity,
                             }}
                           />
@@ -6264,7 +6760,10 @@ export function CertificateSheet({
                                 '"Segoe UI", system-ui, -apple-system, Arial, sans-serif',
                               textAlign: 'center',
                               lineHeight: 1.15,
-                              maxWidth: `${Math.max(110, Math.round(centerLogoBackSize * 1.8))}px`,
+                              maxWidth: `${Math.max(
+                                110,
+                                Math.round(centerLogoBackSize * (centerLogoBackScaleW / 100) * 1.8)
+                              )}px`,
                               opacity: centerLogoBackOpacity,
                             }}
                           >
@@ -6276,8 +6775,12 @@ export function CertificateSheet({
                           'tamanhoLogoCentroVerso',
                           centerLogoBackSize,
                           16,
-                          360,
-                          'Brasão Central (Verso)'
+                          900,
+                          'Brasão Central (Verso)',
+                          'escalaLarguraLogoCentroVerso',
+                          'escalaAlturaLogoCentroVerso',
+                          centerLogoBackScaleW,
+                          centerLogoBackScaleH
                         )}
                       </div>
                     );
@@ -6470,12 +6973,22 @@ export function CertificateSheet({
                         backgroundColor: 'transparent',
                         flexShrink: 0,
                         minWidth:
-                          backRightSize !== undefined
-                            ? `${Math.max(16, backRightSize + 4)}px`
+                          backRightSize !== undefined ||
+                          rightLogoBackScaleW !== 100 ||
+                          rightLogoBackScaleH !== 100
+                            ? `${Math.max(
+                                16,
+                                Math.round((backRightSize ?? 54) * (rightLogoBackScaleW / 100)) + 4
+                              )}px`
                             : '70px',
                         minHeight:
-                          backRightSize !== undefined
-                            ? `${Math.max(16, backRightSize + 4)}px`
+                          backRightSize !== undefined ||
+                          rightLogoBackScaleW !== 100 ||
+                          rightLogoBackScaleH !== 100
+                            ? `${Math.max(
+                                16,
+                                Math.round((backRightSize ?? 54) * (rightLogoBackScaleH / 100)) + 4
+                              )}px`
                             : '72px',
                         display: 'flex',
                         alignItems: 'center',
@@ -6490,6 +7003,8 @@ export function CertificateSheet({
                           compact={true}
                           size={backRightSize}
                           opacity={rightLogoBackOpacity}
+                          scaleW={rightLogoBackScaleW}
+                          scaleH={rightLogoBackScaleH}
                         />
                       ) : (
                         <div
@@ -6515,8 +7030,12 @@ export function CertificateSheet({
                         'tamanhoLogoDireitaVerso',
                         backRightSize ?? template.tamanhoLogoDireita ?? 54,
                         16,
-                        360,
-                        'Brasão Direito (Verso)'
+                        900,
+                        'Brasão Direito (Verso)',
+                        'escalaLarguraLogoDireitaVerso',
+                        'escalaAlturaLogoDireitaVerso',
+                        rightLogoBackScaleW,
+                        rightLogoBackScaleH
                       )}
                     </div>
                   );
@@ -6600,7 +7119,7 @@ export function CertificateSheet({
                             pointerEvents: 'none',
                           }}
                         />
-                        {renderWatermarkResizeHandle('back', backWmBase)}
+                        {renderWatermarkResizeHandle('back', backWmBase, backWmScaleW, backWmScaleH)}
                       </div>
                     </div>
                   );

@@ -1228,11 +1228,47 @@ export function CertificateInspectorPanel({
           ? ('opacidadeLogoCentro' as const)
           : ('opacidadeLogoDireita' as const);
 
+    const scaleWKey = isBack
+      ? isLeft
+        ? ('escalaLarguraLogoEsquerdaVerso' as const)
+        : isCenter
+          ? ('escalaLarguraLogoCentroVerso' as const)
+          : ('escalaLarguraLogoDireitaVerso' as const)
+      : isLeft
+        ? ('escalaLarguraLogoEsquerda' as const)
+        : isCenter
+          ? ('escalaLarguraLogoCentro' as const)
+          : ('escalaLarguraLogoDireita' as const);
+
+    const scaleHKey = isBack
+      ? isLeft
+        ? ('escalaAlturaLogoEsquerdaVerso' as const)
+        : isCenter
+          ? ('escalaAlturaLogoCentroVerso' as const)
+          : ('escalaAlturaLogoDireitaVerso' as const)
+      : isLeft
+        ? ('escalaAlturaLogoEsquerda' as const)
+        : isCenter
+          ? ('escalaAlturaLogoCentro' as const)
+          : ('escalaAlturaLogoDireita' as const);
+
     const frontOpacity = isLeft
       ? template.opacidadeLogoEsquerda ?? 1
       : isCenter
         ? template.opacidadeLogoCentro ?? 1
         : template.opacidadeLogoDireita ?? 1;
+
+    const frontScaleW = isLeft
+      ? template.escalaLarguraLogoEsquerda ?? 100
+      : isCenter
+        ? template.escalaLarguraLogoCentro ?? 100
+        : template.escalaLarguraLogoDireita ?? 100;
+
+    const frontScaleH = isLeft
+      ? template.escalaAlturaLogoEsquerda ?? 100
+      : isCenter
+        ? template.escalaAlturaLogoCentro ?? 100
+        : template.escalaAlturaLogoDireita ?? 100;
 
     const defaultSize = isBack
       ? isLeft
@@ -1272,6 +1308,8 @@ export function CertificateInspectorPanel({
     const valSize = template[sizeKey] ?? defaultSize;
     const valBackSize = backSizeKey ? template[backSizeKey] : undefined;
     const valOpacity = isBack ? template[opacityKey] ?? frontOpacity : template[opacityKey] ?? 1;
+    const valScaleW = isBack ? template[scaleWKey] ?? frontScaleW : template[scaleWKey] ?? 100;
+    const valScaleH = isBack ? template[scaleHKey] ?? frontScaleH : template[scaleHKey] ?? 100;
 
     const frontUrl = isLeft
       ? template.logoEsquerdaUrl || ''
@@ -1371,6 +1409,8 @@ export function CertificateInspectorPanel({
         template[uploadField] !== undefined ||
         template[sizeKey] !== undefined ||
         template[opacityKey] !== undefined ||
+        template[scaleWKey] !== undefined ||
+        template[scaleHKey] !== undefined ||
         valX !== 0 ||
         valY !== 0 ||
         (isRight &&
@@ -1706,9 +1746,9 @@ export function CertificateInspectorPanel({
                 <input
                   type="range"
                   min={16}
-                  max={isBack ? 360 : 480}
+                  max={isBack ? 900 : 480}
                   step={2}
-                  value={Math.max(16, Math.min(isBack ? 360 : 480, valSize))}
+                  value={Math.max(16, Math.min(isBack ? 900 : 480, valSize))}
                   onChange={(e) =>
                     setTemplate((prev) => ({
                       ...prev,
@@ -1722,7 +1762,7 @@ export function CertificateInspectorPanel({
                   onClick={() =>
                     setTemplate((prev) => ({
                       ...prev,
-                      [sizeKey]: Math.min(isBack ? 360 : 480, valSize + 4),
+                      [sizeKey]: Math.min(isBack ? 900 : 480, valSize + 4),
                     }))
                   }
                   className="px-2 py-0.5 rounded border border-slate-200 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700 cursor-pointer"
@@ -1775,9 +1815,9 @@ export function CertificateInspectorPanel({
                   <input
                     type="range"
                     min={16}
-                    max={360}
+                    max={900}
                     step={2}
-                    value={Math.max(16, Math.min(360, valBackSize ?? backDefaultSize))}
+                    value={Math.max(16, Math.min(900, valBackSize ?? backDefaultSize))}
                     onChange={(e) =>
                       setTemplate((prev) => ({
                         ...prev,
@@ -1791,7 +1831,7 @@ export function CertificateInspectorPanel({
                     onClick={() =>
                       setTemplate((prev) => ({
                         ...prev,
-                        [backSizeKey]: Math.min(360, (valBackSize ?? backDefaultSize) + 4),
+                        [backSizeKey]: Math.min(900, (valBackSize ?? backDefaultSize) + 4),
                       }))
                     }
                     className="px-2 py-0.5 rounded border border-slate-200 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700 cursor-pointer"
@@ -1802,6 +1842,68 @@ export function CertificateInspectorPanel({
                 </div>
               </div>
             )}
+            <div className="space-y-1.5 pt-1 border-t border-slate-200/70">
+              <div className="flex items-center justify-between text-[10px] font-semibold text-slate-600">
+                <span>Expansão Horizontal e Vertical</span>
+                {(valScaleW !== 100 || valScaleH !== 100) && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setTemplate((prev) => ({
+                        ...prev,
+                        [scaleWKey]: 100,
+                        [scaleHKey]: 100,
+                      }))
+                    }
+                    className="text-[10px] text-blue-700 hover:text-blue-900 underline cursor-pointer"
+                  >
+                    Restaurar 100%
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="flex items-center justify-between text-[10px] font-semibold text-slate-600">
+                    <span>Largura (H)</span>
+                    <span className="font-mono text-slate-800">{valScaleW}%</span>
+                  </label>
+                  <input
+                    type="range"
+                    min={20}
+                    max={400}
+                    step={5}
+                    value={Math.max(20, Math.min(400, valScaleW))}
+                    onChange={(e) =>
+                      setTemplate((prev) => ({
+                        ...prev,
+                        [scaleWKey]: Number(e.target.value),
+                      }))
+                    }
+                    className="w-full accent-blue-800"
+                  />
+                </div>
+                <div>
+                  <label className="flex items-center justify-between text-[10px] font-semibold text-slate-600">
+                    <span>Altura (V)</span>
+                    <span className="font-mono text-slate-800">{valScaleH}%</span>
+                  </label>
+                  <input
+                    type="range"
+                    min={20}
+                    max={400}
+                    step={5}
+                    value={Math.max(20, Math.min(400, valScaleH))}
+                    onChange={(e) =>
+                      setTemplate((prev) => ({
+                        ...prev,
+                        [scaleHKey]: Number(e.target.value),
+                      }))
+                    }
+                    className="w-full accent-blue-800"
+                  />
+                </div>
+              </div>
+            </div>
             <div>
               <div className="flex justify-between text-[10px] font-semibold text-slate-600">
                 <span>Opacidade</span>
@@ -4314,9 +4416,9 @@ export function CertificateInspectorPanel({
                 <input
                   type="range"
                   min={200}
-                  max={1150}
+                  max={1600}
                   step={10}
-                  value={template.tamanhoMarcaDaguaFrente ?? 545}
+                  value={Math.min(1600, template.tamanhoMarcaDaguaFrente ?? 545)}
                   onChange={(e) =>
                     setTemplate((prev) => ({
                       ...prev,
@@ -4327,50 +4429,77 @@ export function CertificateInspectorPanel({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="flex items-center justify-between text-[10px] font-bold text-slate-600">
-                    <span>Largura</span>
-                    <span className="font-mono">
-                      {template.escalaLarguraMarcaDaguaFrente ?? 100}%
-                    </span>
-                  </label>
-                  <input
-                    type="range"
-                    min={40}
-                    max={200}
-                    step={5}
-                    value={template.escalaLarguraMarcaDaguaFrente ?? 100}
-                    onChange={(e) =>
-                      setTemplate((prev) => ({
-                        ...prev,
-                        escalaLarguraMarcaDaguaFrente: Number(e.target.value),
-                      }))
-                    }
-                    className="w-full accent-blue-800"
-                  />
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[10px] font-bold text-slate-600">
+                  <span>Expansão Horizontal e Vertical</span>
+                  {((template.escalaLarguraMarcaDaguaFrente ?? 100) !== 100 ||
+                    (template.escalaAlturaMarcaDaguaFrente ?? 100) !== 100) && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setTemplate((prev) => ({
+                          ...prev,
+                          escalaLarguraMarcaDaguaFrente: 100,
+                          escalaAlturaMarcaDaguaFrente: 100,
+                        }))
+                      }
+                      className="text-[10px] text-blue-700 hover:text-blue-900 underline cursor-pointer font-semibold"
+                    >
+                      Restaurar 100%
+                    </button>
+                  )}
                 </div>
-                <div>
-                  <label className="flex items-center justify-between text-[10px] font-bold text-slate-600">
-                    <span>Altura</span>
-                    <span className="font-mono">
-                      {template.escalaAlturaMarcaDaguaFrente ?? 100}%
-                    </span>
-                  </label>
-                  <input
-                    type="range"
-                    min={40}
-                    max={200}
-                    step={5}
-                    value={template.escalaAlturaMarcaDaguaFrente ?? 100}
-                    onChange={(e) =>
-                      setTemplate((prev) => ({
-                        ...prev,
-                        escalaAlturaMarcaDaguaFrente: Number(e.target.value),
-                      }))
-                    }
-                    className="w-full accent-blue-800"
-                  />
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="flex items-center justify-between text-[10px] font-bold text-slate-600">
+                      <span>Largura (H)</span>
+                      <span className="font-mono">
+                        {template.escalaLarguraMarcaDaguaFrente ?? 100}%
+                      </span>
+                    </label>
+                    <input
+                      type="range"
+                      min={20}
+                      max={400}
+                      step={5}
+                      value={Math.max(
+                        20,
+                        Math.min(400, template.escalaLarguraMarcaDaguaFrente ?? 100)
+                      )}
+                      onChange={(e) =>
+                        setTemplate((prev) => ({
+                          ...prev,
+                          escalaLarguraMarcaDaguaFrente: Number(e.target.value),
+                        }))
+                      }
+                      className="w-full accent-blue-800"
+                    />
+                  </div>
+                  <div>
+                    <label className="flex items-center justify-between text-[10px] font-bold text-slate-600">
+                      <span>Altura (V)</span>
+                      <span className="font-mono">
+                        {template.escalaAlturaMarcaDaguaFrente ?? 100}%
+                      </span>
+                    </label>
+                    <input
+                      type="range"
+                      min={20}
+                      max={400}
+                      step={5}
+                      value={Math.max(
+                        20,
+                        Math.min(400, template.escalaAlturaMarcaDaguaFrente ?? 100)
+                      )}
+                      onChange={(e) =>
+                        setTemplate((prev) => ({
+                          ...prev,
+                          escalaAlturaMarcaDaguaFrente: Number(e.target.value),
+                        }))
+                      }
+                      className="w-full accent-blue-800"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -5991,9 +6120,9 @@ export function CertificateInspectorPanel({
                 <input
                   type="range"
                   min={200}
-                  max={1150}
+                  max={1600}
                   step={10}
-                  value={template.tamanhoMarcaDaguaVerso ?? 580}
+                  value={Math.min(1600, template.tamanhoMarcaDaguaVerso ?? 580)}
                   onChange={(e) =>
                     setTemplate((prev) => ({
                       ...prev,
@@ -6004,50 +6133,77 @@ export function CertificateInspectorPanel({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="flex items-center justify-between text-[10px] font-bold text-slate-600">
-                    <span>Largura</span>
-                    <span className="font-mono">
-                      {template.escalaLarguraMarcaDaguaVerso ?? 100}%
-                    </span>
-                  </label>
-                  <input
-                    type="range"
-                    min={40}
-                    max={200}
-                    step={5}
-                    value={template.escalaLarguraMarcaDaguaVerso ?? 100}
-                    onChange={(e) =>
-                      setTemplate((prev) => ({
-                        ...prev,
-                        escalaLarguraMarcaDaguaVerso: Number(e.target.value),
-                      }))
-                    }
-                    className="w-full accent-blue-800"
-                  />
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[10px] font-bold text-slate-600">
+                  <span>Expansão Horizontal e Vertical</span>
+                  {((template.escalaLarguraMarcaDaguaVerso ?? 100) !== 100 ||
+                    (template.escalaAlturaMarcaDaguaVerso ?? 100) !== 100) && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setTemplate((prev) => ({
+                          ...prev,
+                          escalaLarguraMarcaDaguaVerso: 100,
+                          escalaAlturaMarcaDaguaVerso: 100,
+                        }))
+                      }
+                      className="text-[10px] text-blue-700 hover:text-blue-900 underline cursor-pointer font-semibold"
+                    >
+                      Restaurar 100%
+                    </button>
+                  )}
                 </div>
-                <div>
-                  <label className="flex items-center justify-between text-[10px] font-bold text-slate-600">
-                    <span>Altura</span>
-                    <span className="font-mono">
-                      {template.escalaAlturaMarcaDaguaVerso ?? 100}%
-                    </span>
-                  </label>
-                  <input
-                    type="range"
-                    min={40}
-                    max={200}
-                    step={5}
-                    value={template.escalaAlturaMarcaDaguaVerso ?? 100}
-                    onChange={(e) =>
-                      setTemplate((prev) => ({
-                        ...prev,
-                        escalaAlturaMarcaDaguaVerso: Number(e.target.value),
-                      }))
-                    }
-                    className="w-full accent-blue-800"
-                  />
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="flex items-center justify-between text-[10px] font-bold text-slate-600">
+                      <span>Largura (H)</span>
+                      <span className="font-mono">
+                        {template.escalaLarguraMarcaDaguaVerso ?? 100}%
+                      </span>
+                    </label>
+                    <input
+                      type="range"
+                      min={20}
+                      max={400}
+                      step={5}
+                      value={Math.max(
+                        20,
+                        Math.min(400, template.escalaLarguraMarcaDaguaVerso ?? 100)
+                      )}
+                      onChange={(e) =>
+                        setTemplate((prev) => ({
+                          ...prev,
+                          escalaLarguraMarcaDaguaVerso: Number(e.target.value),
+                        }))
+                      }
+                      className="w-full accent-blue-800"
+                    />
+                  </div>
+                  <div>
+                    <label className="flex items-center justify-between text-[10px] font-bold text-slate-600">
+                      <span>Altura (V)</span>
+                      <span className="font-mono">
+                        {template.escalaAlturaMarcaDaguaVerso ?? 100}%
+                      </span>
+                    </label>
+                    <input
+                      type="range"
+                      min={20}
+                      max={400}
+                      step={5}
+                      value={Math.max(
+                        20,
+                        Math.min(400, template.escalaAlturaMarcaDaguaVerso ?? 100)
+                      )}
+                      onChange={(e) =>
+                        setTemplate((prev) => ({
+                          ...prev,
+                          escalaAlturaMarcaDaguaVerso: Number(e.target.value),
+                        }))
+                      }
+                      className="w-full accent-blue-800"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -6491,8 +6647,143 @@ export function CertificateInspectorPanel({
                     <span>Apagar</span>
                   </button>
                 </div>
+                <div>
+                  <div className="flex justify-between text-[10px] font-semibold text-slate-600">
+                    <span>Tamanho da Imagem / Brasão Extra</span>
+                    <span className="font-mono text-slate-800">
+                      {Math.round(activeImg.tamanhoPx || 90)}px
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 mt-1">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setTemplate((prev) => ({
+                          ...prev,
+                          imagensExtra: (prev.imagensExtra || []).map((i) =>
+                            i.id === activeImg.id
+                              ? { ...i, tamanhoPx: Math.max(16, (i.tamanhoPx || 90) - 8) }
+                              : i
+                          ),
+                        }))
+                      }
+                      className="px-2 py-0.5 rounded border border-slate-200 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700 cursor-pointer"
+                      title="Diminuir imagem / brasão extra"
+                    >
+                      −
+                    </button>
+                    <input
+                      type="range"
+                      min={16}
+                      max={1150}
+                      step={2}
+                      value={Math.max(16, Math.min(1150, activeImg.tamanhoPx || 90))}
+                      onChange={(e) => {
+                        const nextVal = Number(e.target.value);
+                        setTemplate((prev) => ({
+                          ...prev,
+                          imagensExtra: (prev.imagensExtra || []).map((i) =>
+                            i.id === activeImg.id ? { ...i, tamanhoPx: nextVal } : i
+                          ),
+                        }));
+                      }}
+                      className="flex-1 accent-blue-800"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setTemplate((prev) => ({
+                          ...prev,
+                          imagensExtra: (prev.imagensExtra || []).map((i) =>
+                            i.id === activeImg.id
+                              ? { ...i, tamanhoPx: Math.min(1150, (i.tamanhoPx || 90) + 8) }
+                              : i
+                          ),
+                        }))
+                      }
+                      className="px-2 py-0.5 rounded border border-slate-200 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700 cursor-pointer"
+                      title="Aumentar imagem / brasão extra"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+                <div className="space-y-1.5 pt-1 border-t border-slate-200/70">
+                  <div className="flex items-center justify-between text-[10px] font-semibold text-slate-600">
+                    <span>Expansão Horizontal e Vertical</span>
+                    {((activeImg.larguraPct ?? 100) !== 100 ||
+                      (activeImg.alturaPct ?? 100) !== 100) && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setTemplate((prev) => ({
+                            ...prev,
+                            imagensExtra: (prev.imagensExtra || []).map((i) =>
+                              i.id === activeImg.id ? { ...i, larguraPct: 100, alturaPct: 100 } : i
+                            ),
+                          }))
+                        }
+                        className="text-[10px] text-blue-700 hover:text-blue-900 underline cursor-pointer"
+                      >
+                        Restaurar 100%
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="flex items-center justify-between text-[10px] font-semibold text-slate-600">
+                        <span>Largura (H)</span>
+                        <span className="font-mono text-slate-800">
+                          {activeImg.larguraPct ?? 100}%
+                        </span>
+                      </label>
+                      <input
+                        type="range"
+                        min={20}
+                        max={400}
+                        step={5}
+                        value={Math.max(20, Math.min(400, activeImg.larguraPct ?? 100))}
+                        onChange={(e) => {
+                          const nextVal = Number(e.target.value);
+                          setTemplate((prev) => ({
+                            ...prev,
+                            imagensExtra: (prev.imagensExtra || []).map((i) =>
+                              i.id === activeImg.id ? { ...i, larguraPct: nextVal } : i
+                            ),
+                          }));
+                        }}
+                        className="w-full accent-blue-800"
+                      />
+                    </div>
+                    <div>
+                      <label className="flex items-center justify-between text-[10px] font-semibold text-slate-600">
+                        <span>Altura (V)</span>
+                        <span className="font-mono text-slate-800">
+                          {activeImg.alturaPct ?? 100}%
+                        </span>
+                      </label>
+                      <input
+                        type="range"
+                        min={20}
+                        max={400}
+                        step={5}
+                        value={Math.max(20, Math.min(400, activeImg.alturaPct ?? 100))}
+                        onChange={(e) => {
+                          const nextVal = Number(e.target.value);
+                          setTemplate((prev) => ({
+                            ...prev,
+                            imagensExtra: (prev.imagensExtra || []).map((i) =>
+                              i.id === activeImg.id ? { ...i, alturaPct: nextVal } : i
+                            ),
+                          }));
+                        }}
+                        className="w-full accent-blue-800"
+                      />
+                    </div>
+                  </div>
+                </div>
                 <p className="text-[11px] text-slate-600">
-                  Arraste a imagem diretamente na folha ou clique esquerdo sobre ela para trocar o arquivo, ajustar tamanho, opacidade, legenda e camada.
+                  Arraste a imagem diretamente na folha, use as alças azuis (direita/base para expandir horizontal ou vertical, canto para tamanho geral) ou clique esquerdo sobre ela para trocar o arquivo, ajustar opacidade, legenda e camada.
                 </p>
               </div>
             );

@@ -1286,10 +1286,74 @@ export function CertificateClickMenu({
             'Tamanho da Imagem',
             activeCustomImage.tamanhoPx || 90,
             16,
-            640,
+            1150,
             4,
             (next) => updateCustomImage(activeCustomImage.id, (img) => ({ ...img, tamanhoPx: next }))
           )}
+
+          <div className="space-y-1">
+            <div className="flex items-center justify-between text-[10px] font-bold text-slate-700">
+              <span>Expansão (H / V)</span>
+              {((activeCustomImage.larguraPct ?? 100) !== 100 ||
+                (activeCustomImage.alturaPct ?? 100) !== 100) && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateCustomImage(activeCustomImage.id, (img) => ({
+                      ...img,
+                      larguraPct: 100,
+                      alturaPct: 100,
+                    }))
+                  }
+                  className="text-[10px] text-blue-700 hover:text-blue-900 underline font-semibold cursor-pointer"
+                >
+                  100%
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <div className="flex justify-between text-[9px] font-bold text-slate-600">
+                  <span>Largura (H)</span>
+                  <span className="font-mono">{activeCustomImage.larguraPct ?? 100}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={20}
+                  max={400}
+                  step={5}
+                  value={Math.max(20, Math.min(400, activeCustomImage.larguraPct ?? 100))}
+                  onChange={(e) =>
+                    updateCustomImage(activeCustomImage.id, (img) => ({
+                      ...img,
+                      larguraPct: Number(e.target.value),
+                    }))
+                  }
+                  className="w-full accent-blue-800"
+                />
+              </div>
+              <div>
+                <div className="flex justify-between text-[9px] font-bold text-slate-600">
+                  <span>Altura (V)</span>
+                  <span className="font-mono">{activeCustomImage.alturaPct ?? 100}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={20}
+                  max={400}
+                  step={5}
+                  value={Math.max(20, Math.min(400, activeCustomImage.alturaPct ?? 100))}
+                  onChange={(e) =>
+                    updateCustomImage(activeCustomImage.id, (img) => ({
+                      ...img,
+                      alturaPct: Number(e.target.value),
+                    }))
+                  }
+                  className="w-full accent-blue-800"
+                />
+              </div>
+            </div>
+          </div>
 
           <div>
             <div className="flex justify-between text-[10px] font-bold text-slate-700 mb-0.5">
@@ -3031,6 +3095,8 @@ export function CertificateClickMenu({
             return {
               size: template.tamanhoLogoEsquerda ?? 90,
               opacity: template.opacidadeLogoEsquerda ?? 1,
+              scaleW: template.escalaLarguraLogoEsquerda ?? 100,
+              scaleH: template.escalaAlturaLogoEsquerda ?? 100,
               offsetX: template.logoEsquerdaOffsetX ?? 0,
               offsetY: template.logoEsquerdaOffsetY ?? 0,
               setOffset: (nx: number, ny: number) =>
@@ -3047,11 +3113,17 @@ export function CertificateClickMenu({
                 setTemplate((prev) => ({ ...prev, tamanhoLogoEsquerda: v })),
               setOpacity: (v: number) =>
                 setTemplate((prev) => ({ ...prev, opacidadeLogoEsquerda: v })),
+              setScaleW: (v: number) =>
+                setTemplate((prev) => ({ ...prev, escalaLarguraLogoEsquerda: v })),
+              setScaleH: (v: number) =>
+                setTemplate((prev) => ({ ...prev, escalaAlturaLogoEsquerda: v })),
             };
           case 'brasaoCentro':
             return {
               size: template.tamanhoLogoCentro ?? 84,
               opacity: template.opacidadeLogoCentro ?? 1,
+              scaleW: template.escalaLarguraLogoCentro ?? 100,
+              scaleH: template.escalaAlturaLogoCentro ?? 100,
               offsetX: template.logoCentroOffsetX ?? 0,
               offsetY: template.logoCentroOffsetY ?? 0,
               setOffset: (nx: number, ny: number) =>
@@ -3068,6 +3140,10 @@ export function CertificateClickMenu({
                 setTemplate((prev) => ({ ...prev, tamanhoLogoCentro: v })),
               setOpacity: (v: number) =>
                 setTemplate((prev) => ({ ...prev, opacidadeLogoCentro: v })),
+              setScaleW: (v: number) =>
+                setTemplate((prev) => ({ ...prev, escalaLarguraLogoCentro: v })),
+              setScaleH: (v: number) =>
+                setTemplate((prev) => ({ ...prev, escalaAlturaLogoCentro: v })),
               setLegendText: (v: string) =>
                 setTemplate((prev) => ({ ...prev, logoCentroTexto: v })),
               setShowLegend: (v: boolean) =>
@@ -3077,6 +3153,8 @@ export function CertificateClickMenu({
             return {
               size: template.tamanhoLogoDireita ?? 74,
               opacity: template.opacidadeLogoDireita ?? 1,
+              scaleW: template.escalaLarguraLogoDireita ?? 100,
+              scaleH: template.escalaAlturaLogoDireita ?? 100,
               offsetX: template.logoDireitaOffsetX ?? 0,
               offsetY: template.logoDireitaOffsetY ?? 0,
               setOffset: (nx: number, ny: number) =>
@@ -3093,6 +3171,10 @@ export function CertificateClickMenu({
                 setTemplate((prev) => ({ ...prev, tamanhoLogoDireita: v })),
               setOpacity: (v: number) =>
                 setTemplate((prev) => ({ ...prev, opacidadeLogoDireita: v })),
+              setScaleW: (v: number) =>
+                setTemplate((prev) => ({ ...prev, escalaLarguraLogoDireita: v })),
+              setScaleH: (v: number) =>
+                setTemplate((prev) => ({ ...prev, escalaAlturaLogoDireita: v })),
               setLegendText: (v: string) =>
                 setTemplate((prev) => ({ ...prev, logoDireitaTexto: v })),
               setShowLegend: (v: boolean) =>
@@ -3102,6 +3184,14 @@ export function CertificateClickMenu({
             return {
               size: template.tamanhoLogoEsquerdaVerso ?? template.tamanhoLogoEsquerda ?? 90,
               opacity: template.opacidadeLogoEsquerdaVerso ?? template.opacidadeLogoEsquerda ?? 1,
+              scaleW:
+                template.escalaLarguraLogoEsquerdaVerso ??
+                template.escalaLarguraLogoEsquerda ??
+                100,
+              scaleH:
+                template.escalaAlturaLogoEsquerdaVerso ??
+                template.escalaAlturaLogoEsquerda ??
+                100,
               offsetX: template.logoEsquerdaVersoOffsetX ?? 0,
               offsetY: template.logoEsquerdaVersoOffsetY ?? 0,
               setOffset: (nx: number, ny: number) =>
@@ -3118,11 +3208,19 @@ export function CertificateClickMenu({
                 setTemplate((prev) => ({ ...prev, tamanhoLogoEsquerdaVerso: v })),
               setOpacity: (v: number) =>
                 setTemplate((prev) => ({ ...prev, opacidadeLogoEsquerdaVerso: v })),
+              setScaleW: (v: number) =>
+                setTemplate((prev) => ({ ...prev, escalaLarguraLogoEsquerdaVerso: v })),
+              setScaleH: (v: number) =>
+                setTemplate((prev) => ({ ...prev, escalaAlturaLogoEsquerdaVerso: v })),
             };
           case 'brasaoCentroVerso':
             return {
               size: template.tamanhoLogoCentroVerso ?? 54,
               opacity: template.opacidadeLogoCentroVerso ?? template.opacidadeLogoCentro ?? 1,
+              scaleW:
+                template.escalaLarguraLogoCentroVerso ?? template.escalaLarguraLogoCentro ?? 100,
+              scaleH:
+                template.escalaAlturaLogoCentroVerso ?? template.escalaAlturaLogoCentro ?? 100,
               offsetX: template.logoCentroVersoOffsetX ?? 0,
               offsetY: template.logoCentroVersoOffsetY ?? 0,
               setOffset: (nx: number, ny: number) =>
@@ -3141,6 +3239,10 @@ export function CertificateClickMenu({
                 setTemplate((prev) => ({ ...prev, tamanhoLogoCentroVerso: v })),
               setOpacity: (v: number) =>
                 setTemplate((prev) => ({ ...prev, opacidadeLogoCentroVerso: v })),
+              setScaleW: (v: number) =>
+                setTemplate((prev) => ({ ...prev, escalaLarguraLogoCentroVerso: v })),
+              setScaleH: (v: number) =>
+                setTemplate((prev) => ({ ...prev, escalaAlturaLogoCentroVerso: v })),
               setLegendText: (v: string) =>
                 setTemplate((prev) => ({ ...prev, logoCentroVersoTexto: v })),
               setShowLegend: (v: boolean) =>
@@ -3150,6 +3252,10 @@ export function CertificateClickMenu({
             return {
               size: template.tamanhoLogoDireitaVerso ?? template.tamanhoLogoDireita ?? 74,
               opacity: template.opacidadeLogoDireitaVerso ?? template.opacidadeLogoDireita ?? 1,
+              scaleW:
+                template.escalaLarguraLogoDireitaVerso ?? template.escalaLarguraLogoDireita ?? 100,
+              scaleH:
+                template.escalaAlturaLogoDireitaVerso ?? template.escalaAlturaLogoDireita ?? 100,
               offsetX: template.logoDireitaVersoOffsetX ?? 0,
               offsetY: template.logoDireitaVersoOffsetY ?? 0,
               setOffset: (nx: number, ny: number) =>
@@ -3169,6 +3275,10 @@ export function CertificateClickMenu({
                 setTemplate((prev) => ({ ...prev, tamanhoLogoDireitaVerso: v })),
               setOpacity: (v: number) =>
                 setTemplate((prev) => ({ ...prev, opacidadeLogoDireitaVerso: v })),
+              setScaleW: (v: number) =>
+                setTemplate((prev) => ({ ...prev, escalaLarguraLogoDireitaVerso: v })),
+              setScaleH: (v: number) =>
+                setTemplate((prev) => ({ ...prev, escalaAlturaLogoDireitaVerso: v })),
               setLegendText: (v: string) =>
                 setTemplate((prev) => ({ ...prev, logoDireitaVersoTexto: v })),
               setShowLegend: (v: boolean) =>
@@ -3187,10 +3297,60 @@ export function CertificateClickMenu({
             'Tamanho do Brasão',
             crestConfig.size,
             16,
-            activeTarget.includes('Verso') ? 360 : 480,
+            activeTarget.includes('Verso') ? 900 : 480,
             2,
             crestConfig.setSize
           )}
+
+          <div className="space-y-1">
+            <div className="flex items-center justify-between text-[10px] font-bold text-slate-700">
+              <span>Expansão (H / V)</span>
+              {(crestConfig.scaleW !== 100 || crestConfig.scaleH !== 100) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    crestConfig.setScaleW(100);
+                    crestConfig.setScaleH(100);
+                  }}
+                  className="text-[10px] text-blue-700 hover:text-blue-900 underline font-semibold cursor-pointer"
+                >
+                  100%
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <div className="flex justify-between text-[9px] font-bold text-slate-600">
+                  <span>Largura (H)</span>
+                  <span className="font-mono">{crestConfig.scaleW}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={20}
+                  max={400}
+                  step={5}
+                  value={Math.max(20, Math.min(400, crestConfig.scaleW))}
+                  onChange={(e) => crestConfig.setScaleW(Number(e.target.value))}
+                  className="w-full accent-blue-800"
+                />
+              </div>
+              <div>
+                <div className="flex justify-between text-[9px] font-bold text-slate-600">
+                  <span>Altura (V)</span>
+                  <span className="font-mono">{crestConfig.scaleH}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={20}
+                  max={400}
+                  step={5}
+                  value={Math.max(20, Math.min(400, crestConfig.scaleH))}
+                  onChange={(e) => crestConfig.setScaleH(Number(e.target.value))}
+                  className="w-full accent-blue-800"
+                />
+              </div>
+            </div>
+          </div>
 
           <div>
             <div className="flex justify-between text-[10px] font-bold text-slate-700 mb-0.5">
@@ -3378,7 +3538,7 @@ export function CertificateClickMenu({
                 ? template.tamanhoMarcaDaguaFrente ?? 545
                 : template.tamanhoMarcaDaguaVerso ?? 580,
               180,
-              900,
+              1600,
               10,
               (next) =>
                 setTemplate((prev) =>
@@ -3387,6 +3547,85 @@ export function CertificateClickMenu({
                     : { ...prev, tamanhoMarcaDaguaVerso: next }
                 )
             )}
+            {(() => {
+              const isFrontWm = activeTarget === 'marcaDaguaFrente';
+              const wmScaleW = isFrontWm
+                ? template.escalaLarguraMarcaDaguaFrente ?? 100
+                : template.escalaLarguraMarcaDaguaVerso ?? 100;
+              const wmScaleH = isFrontWm
+                ? template.escalaAlturaMarcaDaguaFrente ?? 100
+                : template.escalaAlturaMarcaDaguaVerso ?? 100;
+              const wmScaleWKey = isFrontWm
+                ? 'escalaLarguraMarcaDaguaFrente'
+                : 'escalaLarguraMarcaDaguaVerso';
+              const wmScaleHKey = isFrontWm
+                ? 'escalaAlturaMarcaDaguaFrente'
+                : 'escalaAlturaMarcaDaguaVerso';
+              return (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[10px] font-bold text-slate-700">
+                    <span>Expansão (H / V)</span>
+                    {(wmScaleW !== 100 || wmScaleH !== 100) && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setTemplate((prev) => ({
+                            ...prev,
+                            [wmScaleWKey]: 100,
+                            [wmScaleHKey]: 100,
+                          }))
+                        }
+                        className="text-[10px] text-blue-700 hover:text-blue-900 underline font-semibold cursor-pointer"
+                      >
+                        100%
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <div className="flex justify-between text-[9px] font-bold text-slate-600">
+                        <span>Largura (H)</span>
+                        <span className="font-mono">{wmScaleW}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={20}
+                        max={400}
+                        step={5}
+                        value={Math.max(20, Math.min(400, wmScaleW))}
+                        onChange={(e) =>
+                          setTemplate((prev) => ({
+                            ...prev,
+                            [wmScaleWKey]: Number(e.target.value),
+                          }))
+                        }
+                        className="w-full accent-blue-800"
+                      />
+                    </div>
+                    <div>
+                      <div className="flex justify-between text-[9px] font-bold text-slate-600">
+                        <span>Altura (V)</span>
+                        <span className="font-mono">{wmScaleH}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={20}
+                        max={400}
+                        step={5}
+                        value={Math.max(20, Math.min(400, wmScaleH))}
+                        onChange={(e) =>
+                          setTemplate((prev) => ({
+                            ...prev,
+                            [wmScaleHKey]: Number(e.target.value),
+                          }))
+                        }
+                        className="w-full accent-blue-800"
+                      />
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
             <div>
               <div className="flex justify-between text-[10px] font-bold text-slate-700 mb-0.5">
                 <span>Opacidade</span>

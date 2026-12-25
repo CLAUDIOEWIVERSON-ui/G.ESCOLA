@@ -209,11 +209,17 @@ export interface CertificateTemplateConfig {
   tamanhoLogoEsquerda?: number;
   tamanhoLogoEsquerdaVerso?: number;
   opacidadeLogoEsquerda?: number;
+  escalaLarguraLogoEsquerda?: number;
+  escalaAlturaLogoEsquerda?: number;
   tamanhoLogoCentro?: number;
   opacidadeLogoCentro?: number;
+  escalaLarguraLogoCentro?: number;
+  escalaAlturaLogoCentro?: number;
   tamanhoLogoDireita?: number;
   tamanhoLogoDireitaVerso?: number;
   opacidadeLogoDireita?: number;
+  escalaLarguraLogoDireita?: number;
+  escalaAlturaLogoDireita?: number;
 
   // Back (Verso) Crest Overrides (inherit Front defaults when undefined)
   mostrarLogoEsquerdaVerso?: boolean;
@@ -231,6 +237,12 @@ export interface CertificateTemplateConfig {
   opacidadeLogoEsquerdaVerso?: number;
   opacidadeLogoCentroVerso?: number;
   opacidadeLogoDireitaVerso?: number;
+  escalaLarguraLogoEsquerdaVerso?: number;
+  escalaAlturaLogoEsquerdaVerso?: number;
+  escalaLarguraLogoCentroVerso?: number;
+  escalaAlturaLogoCentroVerso?: number;
+  escalaLarguraLogoDireitaVerso?: number;
+  escalaAlturaLogoDireitaVerso?: number;
   logoEsquerdaVersoOffsetX?: number;
   logoEsquerdaVersoOffsetY?: number;
   logoCentroVersoOffsetX?: number;
