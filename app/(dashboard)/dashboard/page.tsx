@@ -50,7 +50,7 @@ import {
   Printer,
   ShieldCheck
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import ExchangeRateTicker from '@/components/ExchangeRateTicker';
 import HolidaysWidget from '@/components/HolidaysWidget';
 import DashboardThoughtWidget from '@/components/DashboardThoughtWidget';

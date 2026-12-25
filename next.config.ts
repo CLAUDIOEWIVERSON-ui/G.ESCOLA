@@ -28,7 +28,7 @@ export default function nextConfig(phase: string): NextConfig {
       webpackBuildWorker: process.env.TURBOPACK ? undefined : false,
       parallelServerCompiles: false,
       parallelServerBuildTraces: false,
-      turbopackMemoryLimit: isDev ? 83886080 : 134217728,
+      turbopackMemoryLimit: isDev ? 268435456 : 536870912,
       serverSourceMaps: false,
       serverMinification: false,
       turbopackSourceMaps: false,
@@ -36,7 +36,7 @@ export default function nextConfig(phase: string): NextConfig {
       turbopackScopeHoisting: false,
       turbopackTreeShaking: false,
       webpackMemoryOptimizations: true,
-      optimizePackageImports: ["lucide-react", "recharts", "motion", "framer-motion", "date-fns"],
+      optimizePackageImports: ["lucide-react", "recharts", "motion", "date-fns"],
     },
     outputFileTracingExcludes: {
       "*": [
@@ -91,8 +91,8 @@ export default function nextConfig(phase: string): NextConfig {
       ],
     },
     onDemandEntries: {
-      maxInactiveAge: 3 * 60 * 1000,
-      pagesBufferLength: 2,
+      maxInactiveAge: 60 * 1000,
+      pagesBufferLength: 1,
     },
     images: {
       unoptimized: true,

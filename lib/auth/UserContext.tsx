@@ -251,11 +251,21 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
       }
     };
 
-    sendHeartbeat();
-    const timer = setInterval(sendHeartbeat, 20000);
+    const runIfVisible = () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      void sendHeartbeat();
+    };
+
+    runIfVisible();
+    const timer = setInterval(runIfVisible, 30000);
+    const handleVisibility = () => {
+      if (!document.hidden) void sendHeartbeat();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
     return () => {
       active = false;
       clearInterval(timer);
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, [profile?.id, profile?.full_name, profile?.nome, profile?.email, profile?.role]);
 

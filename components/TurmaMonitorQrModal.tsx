@@ -17,7 +17,6 @@ import {
   Mail,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import QRCodeLib from 'qrcode';
 
 export interface TurmaMonitorInfo {
   turma_id: string;
@@ -82,6 +81,7 @@ export default function TurmaMonitorQrModal({
       }
       try {
         const loginUrl = `${window.location.origin}/login?code=${encodeURIComponent(monitor.access_code)}`;
+        const { default: QRCodeLib } = await import('qrcode');
         const url = await QRCodeLib.toDataURL(loginUrl, {
           width: 320,
           margin: 2,

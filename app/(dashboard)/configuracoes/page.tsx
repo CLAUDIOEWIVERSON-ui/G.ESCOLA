@@ -31,7 +31,7 @@ import {
   FileText,
   Bell
 } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import { cn } from '@/lib/utils';
 
 import { Toaster, toast } from 'sonner';

@@ -38,7 +38,7 @@ import {
   Loader2,
   Trash2
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
 
 interface ThoughtItem {

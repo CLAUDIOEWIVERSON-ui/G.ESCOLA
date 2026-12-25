@@ -85,7 +85,7 @@ export function useTurmas() {
     async () => {
       const { data: dbData, error: dbError } = await supabase
         .from('turmas')
-        .select('*, curso:cursos(nome, documento_criacao, categoria, qtd_modulos, grupo_responsavel)')
+        .select('*, curso:cursos(nome, documento_criacao, categoria, internacional, qtd_modulos, grupo_responsavel)')
         .is('deleted_at', null)
         .order('nome');
 
@@ -224,7 +224,7 @@ export function useDashboardStats() {
           .select('*')
           .is('deleted_at', null),
         supabase.from('turmas')
-          .select('*, curso:cursos(id, nome, categoria, grupo_responsavel, documento_criacao, qtd_modulos)')
+          .select('*, curso:cursos(id, nome, categoria, internacional, grupo_responsavel, documento_criacao, qtd_modulos)')
           .is('deleted_at', null),
         supabase.from('alunos')
           .select('*')

@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo, useCallback, Suspense, Fragment } 
 import { useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase/client';
 import { useCursos, useTurmas, useDisciplinas, useConfiguracoes } from '@/hooks/useCachedData';
+import { isTurmaEmVigorPermitida, isTurmaExterior } from '@/lib/turmaFilters';
 import { useI18n } from '@/lib/i18n/LanguageContext';
 import { 
   FileText, 
@@ -30,7 +31,7 @@ import {
   Trash2,
   CheckCheck
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { cn, getCleanTurmaName } from '@/lib/utils';
@@ -226,17 +227,27 @@ function BoletimContent() {
   const { configuracoes } = useConfiguracoes();
   const searchParams = useSearchParams();
 
-  const cursos = useMemo(() => {
-    return (rawCursos || []).filter((c: any) => !c.internacional);
+  const rawCursoById = useMemo(() => {
+    const map = new Map<string, any>();
+    (rawCursos || []).forEach((c: any) => {
+      if (c?.id) map.set(c.id, c);
+    });
+    return map;
   }, [rawCursos]);
 
   const turmas = useMemo(() => {
     return (rawTurmas || []).filter((t: any) => {
-      const statusLower = (t.status || '').toString().toLowerCase().trim();
-      const isArquivada = Boolean(t.arquivada) === true || statusLower === 'arquivada' || statusLower === 'arquivado';
-      return !t.internacional && !isArquivada;
+      const linkedCurso = t.curso_id ? rawCursoById.get(t.curso_id) : undefined;
+      return isTurmaEmVigorPermitida(t, linkedCurso) && !isTurmaExterior(t, linkedCurso);
     });
-  }, [rawTurmas]);
+  }, [rawTurmas, rawCursoById]);
+
+  const cursos = useMemo(() => {
+    const activeCursoIds = new Set(
+      turmas.map((t: any) => t.curso_id).filter(Boolean)
+    );
+    return (rawCursos || []).filter((c: any) => activeCursoIds.has(c.id));
+  }, [rawCursos, turmas]);
 
   const anos = useMemo(() => {
     return Array.from(new Set(turmas.map((t: any) => t.ano))).sort((a: any, b: any) => b - a);
@@ -295,12 +306,17 @@ function BoletimContent() {
       } else {
         const paramCurso = searchParams?.get('cursoId') || (typeof window !== 'undefined' ? sessionStorage.getItem('boletim_selected_curso') : null);
         if (paramCurso) {
-          setSelectedCurso(paramCurso);
+          const isAllowedCurso = cursos.some((c: any) => c.id === paramCurso);
+          if (isAllowedCurso) {
+            setSelectedCurso(paramCurso);
+          } else if (!searchParams?.get('cursoId')) {
+            setSelectedCurso('');
+          }
         }
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams, turmas]);
+  }, [searchParams, turmas, cursos]);
   const [courseModules, setCourseModules] = useState(4);
   
   const [boletimData, setBoletimData] = useState<any[]>([]);

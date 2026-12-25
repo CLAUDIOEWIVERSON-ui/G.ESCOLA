@@ -42,7 +42,7 @@ import {
   Compass,
   Radar
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '@/lib/utils';
 
 import { useUser } from '@/lib/auth/UserContext';
@@ -156,9 +156,20 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   useEffect(() => {
     if (!isAdmin) return;
-    fetchOnlineUsers();
-    const interval = setInterval(fetchOnlineUsers, 10000); // refresh every 10s for admins
-    return () => clearInterval(interval);
+    const pollIfVisible = () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      void fetchOnlineUsers();
+    };
+    pollIfVisible();
+    const interval = setInterval(pollIfVisible, 30000); // refresh every 30s for admins while visible
+    const handleVisibility = () => {
+      if (!document.hidden) void fetchOnlineUsers();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAdmin]);
 
@@ -940,73 +951,76 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <EventMarquee />
         </div>
         <header className={cn(
-          "min-h-14 lg:h-16 bg-white flex flex-wrap md:flex-nowrap items-center justify-between gap-y-1.5 gap-x-2 px-2.5 sm:px-4 lg:px-6 xl:px-8 py-1.5 md:py-0 sticky top-0 z-40 print:hidden border-b w-full max-w-full",
+          "min-h-14 lg:min-h-16 bg-white flex flex-wrap items-center justify-between gap-y-2 gap-x-3 px-2.5 sm:px-4 lg:px-6 xl:px-8 py-2 sticky top-0 z-40 print:hidden border-b w-full max-w-full",
           isStudentUser ? "border-slate-300 text-black" : "border-slate-200 nautical-header-trim"
         )}>
-          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
-            <button 
-              onClick={() => setSidebarOpen(!sidebarOpen)}
-              className={cn(
-                "p-1.5 sm:p-2 lg:p-1 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer shrink-0",
-                isStudentUser ? "text-black" : "text-slate-500"
-              )}
-            >
-              {sidebarOpen ? <X size={18} /> : <Menu size={18} />}
-            </button>
-
-            <BackButton
-              fallbackPath={prevPagePath}
-              isStudentUser={isStudentUser}
-              excludeLogin={true}
-              className="rounded-lg px-2 sm:px-2.5 py-1 sm:py-1.5"
-            />
-
-            <div className={cn(
-              "inline-flex items-center rounded-lg border overflow-hidden shrink-0 print:hidden divide-x",
-              isStudentUser
-                ? "bg-white border-slate-300 divide-slate-300"
-                : "bg-slate-50 border-slate-200 divide-slate-200"
-            )}>
-              <Link
-                href={prevPagePath}
-                prefetch={false}
-                title={`${language === 'pt' ? 'Módulo anterior' : 'Previous module'}: ${prevModule.name}`}
-                aria-label={`${language === 'pt' ? 'Módulo anterior' : 'Previous module'}: ${prevModule.name}`}
+          <div className="flex items-center gap-1.5 sm:gap-2.5 flex-1 min-w-[155px] sm:min-w-[220px] max-w-full">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              <button 
+                onClick={() => setSidebarOpen(!sidebarOpen)}
+                aria-label={sidebarOpen ? (language === 'pt' ? 'Fechar menu' : 'Close menu') : (language === 'pt' ? 'Abrir menu' : 'Open menu')}
                 className={cn(
-                  "px-2 py-1 sm:py-1.5 inline-flex items-center justify-center transition-colors",
-                  isStudentUser
-                    ? "text-black hover:bg-slate-100"
-                    : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+                  "p-1.5 sm:p-2 lg:p-1 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer shrink-0",
+                  isStudentUser ? "text-black" : "text-slate-500"
                 )}
               >
-                <ArrowLeft size={15} />
-              </Link>
-              <Link
-                href={nextPagePath}
-                prefetch={false}
-                title={`${language === 'pt' ? 'Próximo módulo' : 'Next module'}: ${nextModule.name}`}
-                aria-label={`${language === 'pt' ? 'Próximo módulo' : 'Next module'}: ${nextModule.name}`}
-                className={cn(
-                  "px-2 py-1 sm:py-1.5 inline-flex items-center justify-center transition-colors",
-                  isStudentUser
-                    ? "text-black hover:bg-slate-100"
-                    : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
-                )}
-              >
-                <ArrowRight size={15} />
-              </Link>
+                {sidebarOpen ? <X size={18} /> : <Menu size={18} />}
+              </button>
+
+              <BackButton
+                fallbackPath={prevPagePath}
+                isStudentUser={isStudentUser}
+                excludeLogin={true}
+                className="rounded-lg px-2 sm:px-2.5 py-1.5 min-h-[34px] lg:min-h-0 whitespace-nowrap"
+              />
+
+              <div className={cn(
+                "inline-flex items-center rounded-lg border overflow-hidden shrink-0 print:hidden divide-x",
+                isStudentUser
+                  ? "bg-white border-slate-300 divide-slate-300"
+                  : "bg-slate-50 border-slate-200 divide-slate-200"
+              )}>
+                <Link
+                  href={prevPagePath}
+                  prefetch={false}
+                  title={`${language === 'pt' ? 'Módulo anterior' : 'Previous module'}: ${prevModule.name}`}
+                  aria-label={`${language === 'pt' ? 'Módulo anterior' : 'Previous module'}: ${prevModule.name}`}
+                  className={cn(
+                    "px-2 py-1.5 inline-flex items-center justify-center transition-colors",
+                    isStudentUser
+                      ? "text-black hover:bg-slate-100"
+                      : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+                  )}
+                >
+                  <ArrowLeft size={15} />
+                </Link>
+                <Link
+                  href={nextPagePath}
+                  prefetch={false}
+                  title={`${language === 'pt' ? 'Próximo módulo' : 'Next module'}: ${nextModule.name}`}
+                  aria-label={`${language === 'pt' ? 'Próximo módulo' : 'Next module'}: ${nextModule.name}`}
+                  className={cn(
+                    "px-2 py-1.5 inline-flex items-center justify-center transition-colors",
+                    isStudentUser
+                      ? "text-black hover:bg-slate-100"
+                      : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+                  )}
+                >
+                  <ArrowRight size={15} />
+                </Link>
+              </div>
             </div>
             
-            <div className="flex items-center gap-1.5 min-w-0">
+            <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
               {!isStudentUser && (
                 <Compass size={16} className="hidden sm:inline-block text-amber-500 shrink-0" aria-hidden="true" />
               )}
-              <h1 className={cn("text-sm sm:text-base xl:text-lg font-bold leading-none truncate", isStudentUser ? "text-black" : "text-slate-900")}>
+              <h1 className={cn("text-sm sm:text-base xl:text-lg font-bold leading-tight truncate", isStudentUser ? "text-black" : "text-slate-900")}>
                 {navItems.find(item => item.path === pathname)?.name || (isStudentUser && pathname === '/dashboard' ? (language === 'pt' ? 'Carteira Digital do Aluno' : 'Digital Student ID Card') : t.dashboard.title)}
               </h1>
             </div>
           </div>
-          <div className="flex items-center gap-1.5 sm:gap-2 xl:gap-3 shrink-0 max-w-full justify-end">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 max-w-full justify-end ml-auto">
             {isAdmin && (
               <button 
                 type="button"
@@ -1019,7 +1033,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-600"></span>
                 </div>
                 <div className="flex items-center gap-1">
-                  <span className="text-[11px] font-bold text-emerald-700 hidden xl:inline uppercase tracking-wider">
+                  <span className="text-[11px] font-bold text-emerald-700 hidden 2xl:inline uppercase tracking-wider">
                     {language === 'pt' ? 'Simultâneos:' : 'Concurrent:'}
                   </span>
                   <span className="text-xs font-black font-mono bg-white px-1.5 py-0.2 rounded-md text-emerald-800 border border-emerald-200 shadow-2xs">
@@ -1028,7 +1042,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 </div>
               </button>
             )}
-            <div className="hidden xl:flex items-center gap-2">
+            <div className="hidden 2xl:flex items-center gap-2">
                <Suspense fallback={<div className="w-36 h-8 bg-slate-50 border border-slate-200 rounded-lg animate-pulse" />}>
                  <HeaderSearchBar />
                </Suspense>
@@ -1051,7 +1065,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               title={language === 'pt' ? 'Abrir Calculadora Flutuante (permanece aberta ao trocar de página ou janela)' : 'Open Floating Calculator'}
             >
               <Calculator size={14} className={cn("shrink-0", !isStudentUser && !isCalculatorOpen && "text-blue-600")} />
-              <span className="hidden xl:inline">{language === 'pt' ? 'Calculadora' : 'Calculator'}</span>
+              <span className="hidden 2xl:inline">{language === 'pt' ? 'Calculadora' : 'Calculator'}</span>
             </button>
             {/* Assistente IA toggle on régua / header */}
             {!isStudentUser && (
@@ -1066,7 +1080,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 title={language === 'pt' ? 'Solicitar Assistente IA' : 'Request AI Assistant'}
               >
                 <Sparkles size={14} className={cn("shrink-0", showAssistant ? "text-amber-300 animate-spin" : "text-indigo-500")} />
-                <span className="hidden xl:inline">{language === 'pt' ? 'Assistente' : 'Assistant'}</span>
+                <span className="hidden 2xl:inline">{language === 'pt' ? 'Assistente' : 'Assistant'}</span>
               </button>
             )}
             {/* Language toggle */}

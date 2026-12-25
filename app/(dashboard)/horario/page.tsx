@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { supabase } from "@/lib/supabase/client";
 import { useI18n } from "@/lib/i18n/LanguageContext";
+import { isTurmaEmVigorPermitida } from "@/lib/turmaFilters";
 import {
   Calendar,
   Download,
@@ -478,33 +479,15 @@ export default function HorarioPage() {
         .is("deleted_at", null)
         .order("nome");
       const studentTurmaRow = (tu || []).find((item: any) => item.id === profile?.turma_id);
-      let filteredCuts = (c || []).filter(
-        (item: any) => !item.internacional || (studentTurmaRow && item.id === studentTurmaRow.curso_id)
-      );
-      if (profile?.role === "instrutor" && profile?.grupo_responsavel) {
-        if (profile.grupo_responsavel === "MAN") {
-          filteredCuts = filteredCuts.filter(
-            (item: any) => item.grupo_responsavel === "MAN",
-          );
-        } else if (profile.grupo_responsavel === "GAT") {
-          filteredCuts = filteredCuts.filter(
-            (item: any) => item.grupo_responsavel === "GAT",
-          );
-        } else if (profile.grupo_responsavel === "AMBOS") {
-          filteredCuts = filteredCuts.filter(
-            (item: any) =>
-              item.grupo_responsavel === "MAN" ||
-              item.grupo_responsavel === "GAT",
-          );
-        }
-      }
-      setCursos(filteredCuts);
+      const cursoById = new Map<string, any>();
+      (c || []).forEach((item: any) => {
+        if (item?.id) cursoById.set(item.id, item);
+      });
 
       let filteredCls = (tu || []).filter((item: any) => {
-        const statusLower = (item.status || "").toString().toLowerCase().trim();
-        const isArquivada = Boolean(item.arquivada) === true || statusLower === "arquivada" || statusLower === "arquivado";
         if (item.id === profile?.turma_id) return true;
-        return !item.internacional && !isArquivada;
+        const linkedCurso = item.curso_id ? cursoById.get(item.curso_id) : undefined;
+        return isTurmaEmVigorPermitida(item, linkedCurso);
       });
       if (profile?.role === "instrutor" && profile?.grupo_responsavel) {
         if (profile.grupo_responsavel === "MAN") {
@@ -524,6 +507,33 @@ export default function HorarioPage() {
         }
       }
       setTurmas(filteredCls);
+
+      const activeCursoIds = new Set(
+        filteredCls.map((item: any) => item.curso_id).filter(Boolean),
+      );
+      let filteredCuts = (c || []).filter(
+        (item: any) =>
+          activeCursoIds.has(item.id) ||
+          (studentTurmaRow && item.id === studentTurmaRow.curso_id),
+      );
+      if (profile?.role === "instrutor" && profile?.grupo_responsavel) {
+        if (profile.grupo_responsavel === "MAN") {
+          filteredCuts = filteredCuts.filter(
+            (item: any) => item.grupo_responsavel === "MAN",
+          );
+        } else if (profile.grupo_responsavel === "GAT") {
+          filteredCuts = filteredCuts.filter(
+            (item: any) => item.grupo_responsavel === "GAT",
+          );
+        } else if (profile.grupo_responsavel === "AMBOS") {
+          filteredCuts = filteredCuts.filter(
+            (item: any) =>
+              item.grupo_responsavel === "MAN" ||
+              item.grupo_responsavel === "GAT",
+          );
+        }
+      }
+      setCursos(filteredCuts);
 
       const { data: d } = await supabase
         .from("disciplinas")

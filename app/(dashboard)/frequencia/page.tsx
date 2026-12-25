@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { supabase } from '@/lib/supabase/client';
 import { useI18n } from '@/lib/i18n/LanguageContext';
 import { useUser } from '@/lib/auth/UserContext';
+import { isTurmaEmVigorPermitida, isTurmaExterior } from '@/lib/turmaFilters';
 import { 
   CalendarDays, 
   Search, 
@@ -31,7 +32,7 @@ import {
   Check,
   Download
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import Image from 'next/image';
 import maleAvatar from '@/src/assets/images/avatar_male_1778977230783.png';
 import femaleAvatar from '@/src/assets/images/avatar_female_1778977246051.png';
@@ -833,7 +834,7 @@ export default function FrequenciaPage() {
 
   useEffect(() => {
     const fetchFilters = async () => {
-      const { data: cursosData } = await supabase.from('cursos').select('id, nome, documento_criacao, internacional, grupo_responsavel, data_inicio, data_fim').is('deleted_at', null).order('nome');
+      const { data: cursosData } = await supabase.from('cursos').select('id, nome, categoria, documento_criacao, internacional, grupo_responsavel, data_inicio, data_fim').is('deleted_at', null).order('nome');
       let filteredCuts = cursosData || [];
       if (profile?.role === 'instrutor' && profile?.grupo_responsavel) {
         if (profile.grupo_responsavel === 'MAN') {
@@ -844,9 +845,13 @@ export default function FrequenciaPage() {
           filteredCuts = filteredCuts.filter((c: any) => c.grupo_responsavel === 'MAN' || c.grupo_responsavel === 'GAT');
         }
       }
-      if (cursosData) setCursos(filteredCuts.filter((c: any) => !c.internacional));
 
-      const { data: turmasData } = await supabase.from('turmas').select('id, nome, curso_id, instrutor, documento_criacao, internacional, data_inicio, data_fim, data_postergacao, grupo_responsavel, arquivada, status').is('deleted_at', null).order('nome');
+      const cursoById = new Map<string, any>();
+      (cursosData || []).forEach((c: any) => {
+        if (c?.id) cursoById.set(c.id, c);
+      });
+
+      const { data: turmasData } = await supabase.from('turmas').select('id, nome, curso_id, categoria, instrutor, documento_criacao, internacional, data_inicio, data_fim, data_postergacao, grupo_responsavel, arquivada, status, ativa').is('deleted_at', null).order('nome');
       let filteredCls = turmasData || [];
       if (profile?.role === 'instrutor' && profile?.grupo_responsavel) {
         if (profile.grupo_responsavel === 'MAN') {
@@ -859,9 +864,8 @@ export default function FrequenciaPage() {
       }
       if (turmasData) {
         let activeList = filteredCls.filter((t: any) => {
-          const statusLower = (t.status || '').toString().toLowerCase().trim();
-          const isArquivada = Boolean(t.arquivada) === true || statusLower === 'arquivada' || statusLower === 'arquivado';
-          return !t.internacional && !isArquivada;
+          const linkedCurso = t.curso_id ? cursoById.get(t.curso_id) : undefined;
+          return isTurmaEmVigorPermitida(t, linkedCurso) && !isTurmaExterior(t, linkedCurso);
         });
 
         if (profile?.role === 'acompanhante' && profile?.turma_id) {
@@ -874,7 +878,20 @@ export default function FrequenciaPage() {
           }
         }
 
+        const activeCursoIds = new Set(activeList.map((t: any) => t.curso_id).filter(Boolean));
+        if (cursosData) {
+          setCursos(filteredCuts.filter((c: any) => activeCursoIds.has(c.id)));
+        }
+
         setTurmas(activeList);
+        setSelectedTurma((prev: string) =>
+          prev && !activeList.some((t: any) => t.id === prev) ? '' : prev
+        );
+        setSelectedCurso((prev: string) =>
+          prev && !activeCursoIds.has(prev) ? '' : prev
+        );
+      } else if (cursosData) {
+        setCursos([]);
       }
 
       const { data: disciplinasData } = await supabase.from('disciplinas').select('id, nome, curso_id').is('deleted_at', null).order('nome');

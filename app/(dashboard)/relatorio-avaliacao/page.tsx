@@ -6,7 +6,8 @@ import { useState, useEffect, useMemo, useRef, Suspense } from 'react';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { supabase } from '@/lib/supabase/client';
 import { useUser } from '@/lib/auth/UserContext';
-import { motion, AnimatePresence } from 'framer-motion';
+import { isTurmaEmVigorPermitida } from '@/lib/turmaFilters';
+import { motion, AnimatePresence } from 'motion/react';
 import { 
   BarChart3, 
   Users, 
@@ -342,20 +343,21 @@ function RelatorioAvaliacaoAdminContent() {
     try {
       setLoading(true);
       
-      // Fetch Cursos (excluindo cursos do exterior)
+      // Fetch Cursos
       const { data: cursosData } = await supabase
         .from('cursos')
-        .select('id, nome, grupo_responsavel, internacional')
+        .select('id, nome, categoria, grupo_responsavel, internacional')
         .is('deleted_at', null);
-      if (cursosData) {
-        const nonInternationalCursos = cursosData.filter((c: any) => !c.internacional);
-        setCursos(nonInternationalCursos);
-      }
+
+      const cursoById = new Map<string, any>();
+      (cursosData || []).forEach((c: any) => {
+        if (c?.id) cursoById.set(c.id, c);
+      });
 
       // Fetch Turmas with registered instructor and group fields
       const { data: turmasData, error: turmasError } = await supabase
         .from('turmas')
-        .select('id, nome, curso_id, periodo, instrutor, internacional, grupo_responsavel, data_inicio, data_fim, localizacao, documento_criacao, status, arquivada')
+        .select('id, nome, curso_id, categoria, periodo, instrutor, internacional, grupo_responsavel, data_inicio, data_fim, localizacao, documento_criacao, status, arquivada, ativa')
         .is('deleted_at', null)
         .order('nome');
       
@@ -363,36 +365,17 @@ function RelatorioAvaliacaoAdminContent() {
         console.error('Erro ao carregar turmas no relatório de avaliação:', turmasError);
       }
 
-      // Manter apenas turmas nacionais em vigor (ativas) e não arquivadas no filtro de análise e relatórios
+      // Manter apenas turmas em vigor de cursos Expeditos, Carreira, Especial e Exterior no filtro
       let availableTurmas = (turmasData || []).filter((t: any) => {
-        if (t.internacional === true || t.internacional === 'true' || t.internacional === 1) return false;
-        const linkedCurso = (cursosData || []).find((c: any) => c.id === t.curso_id);
-        if (linkedCurso && (linkedCurso.internacional === true || linkedCurso.internacional === 'true' || linkedCurso.internacional === 1)) return false;
-
-        const statusLower = String(t.status || 'ativa').toLowerCase().trim();
-        const isArquivada =
-          Boolean(t.arquivada) === true ||
-          statusLower === 'arquivada' ||
-          statusLower === 'arquivado';
-        const isConcluidaOuCancelada =
-          statusLower === 'concluida' ||
-          statusLower === 'concluída' ||
-          statusLower === 'concluido' ||
-          statusLower === 'concluído' ||
-          statusLower === 'cancelada' ||
-          statusLower === 'cancelado' ||
-          statusLower === 'finalizada';
-        const isPreInscrito =
-          statusLower.includes('pré-inscrit') || statusLower.includes('pre-inscrit');
-
-        return !isArquivada && !isConcluidaOuCancelada && !isPreInscrito;
+        const linkedCurso = t.curso_id ? cursoById.get(t.curso_id) : undefined;
+        return isTurmaEmVigorPermitida(t, linkedCurso);
       });
 
       // Filter classes by instructor's group responsibility if logged in as an instructor
       if (profile?.role === 'instrutor' && profile?.grupo_responsavel) {
         const userGroup = profile.grupo_responsavel;
         availableTurmas = availableTurmas.filter((t: any) => {
-          const linkedCurso = (cursosData || []).find((c: any) => c.id === t.curso_id);
+          const linkedCurso = t.curso_id ? cursoById.get(t.curso_id) : undefined;
           const turmaGroup = t.grupo_responsavel || linkedCurso?.grupo_responsavel;
 
           if (userGroup === 'MAN') {
@@ -404,6 +387,10 @@ function RelatorioAvaliacaoAdminContent() {
           }
           return true;
         });
+      }
+      if (cursosData) {
+        const activeCursoIds = new Set(availableTurmas.map((t: any) => t.curso_id).filter(Boolean));
+        setCursos(cursosData.filter((c: any) => activeCursoIds.has(c.id)));
       }
       setTurmas(availableTurmas);
       if (selectedTurma !== 'ALL' && !availableTurmas.some((t: any) => t.id === selectedTurma)) {

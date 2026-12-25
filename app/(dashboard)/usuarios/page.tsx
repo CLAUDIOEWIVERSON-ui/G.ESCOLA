@@ -5,8 +5,9 @@ import { supabase } from '@/lib/supabase/client';
 import { fetchWithAuth } from '@/lib/api';
 import { useI18n } from '@/lib/i18n/LanguageContext';
 import { useUser } from '@/lib/auth/UserContext';
+import { isTurmaEmVigorPermitida } from '@/lib/turmaFilters';
 import { Plus, Search, User, Shield, ShieldAlert, Mail, Trash2, Pencil, Loader2, CheckCircle2, ChevronLeft, ChevronRight, RefreshCw, Activity, Radio } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '@/lib/utils';
 import Modal from '@/components/Modal';
 import RecentAccessHistoryCard from '@/components/RecentAccessHistoryCard';
@@ -94,16 +95,11 @@ export default function UsuariosPage() {
     try {
       const { data } = await supabase
         .from('turmas')
-        .select('id, nome, status, arquivada, curso:cursos(nome)')
+        .select('id, nome, status, arquivada, ativa, categoria, internacional, deleted_at, curso:cursos(nome, categoria, internacional)')
         .is('deleted_at', null)
         .order('nome');
       if (data) {
-        setTurmas(
-          data.filter((tu: any) => {
-            const st = (tu.status || '').toString().toLowerCase().trim();
-            return !tu.arquivada && st !== 'arquivada' && st !== 'arquivado' && st !== 'cancelada';
-          })
-        );
+        setTurmas(data.filter((tu: any) => isTurmaEmVigorPermitida(tu)));
       }
     } catch {
       // ignore
@@ -114,9 +110,20 @@ export default function UsuariosPage() {
     if (isAdmin) {
       fetchUsers();
       fetchTurmas();
-      fetchOnlineStatus();
-      const interval = setInterval(fetchOnlineStatus, 10000);
-      return () => clearInterval(interval);
+      const pollIfVisible = () => {
+        if (typeof document !== 'undefined' && document.hidden) return;
+        void fetchOnlineStatus();
+      };
+      pollIfVisible();
+      const interval = setInterval(pollIfVisible, 20000);
+      const handleVisibility = () => {
+        if (!document.hidden) void fetchOnlineStatus();
+      };
+      document.addEventListener('visibilitychange', handleVisibility);
+      return () => {
+        clearInterval(interval);
+        document.removeEventListener('visibilitychange', handleVisibility);
+      };
     }
   }, [isAdmin, fetchUsers, fetchTurmas, fetchOnlineStatus]);
 

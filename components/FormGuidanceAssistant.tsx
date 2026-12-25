@@ -452,14 +452,27 @@ export function FormGuidanceAssistant({ isOpen = false, onClose }: FormGuidanceA
       }
     };
 
-    scanForActiveForm();
+    const runIfVisible = () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      scanForActiveForm();
+    };
 
-    const interval = setInterval(scanForActiveForm, 1000);
-    const observer = new MutationObserver(scanForActiveForm);
+    runIfVisible();
+
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleScan = () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(runIfVisible, 400);
+    };
+
+    const interval = setInterval(runIfVisible, 5000);
+    const observer = new MutationObserver(scheduleScan);
     observer.observe(document.body, { childList: true, subtree: true });
 
     return () => {
       clearInterval(interval);
+      if (debounceTimer) clearTimeout(debounceTimer);
       observer.disconnect();
     };
   }, [activeInput, analyzeFormState]);

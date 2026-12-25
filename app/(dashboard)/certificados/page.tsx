@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { isTurmaEmVigorPermitida, isTurmaExterior } from '@/lib/turmaFilters';
 import {
   Award,
   Printer,
@@ -83,7 +84,10 @@ import {
 } from '@/lib/certificateLibrary';
 import dynamic from 'next/dynamic';
 import type { CertificateSheetClickContext } from '@/components/CertificateSheet';
-import { CertificateLibraryPanel } from '@/components/CertificateLibraryPanel';
+const CertificateLibraryPanel = dynamic(
+  () => import('@/components/CertificateLibraryPanel').then((m) => m.CertificateLibraryPanel),
+  { ssr: false }
+);
 
 const CertificateSheet = dynamic(
   () => import('@/components/CertificateSheet').then((m) => m.CertificateSheet),
@@ -133,9 +137,7 @@ type TurmaCategoryFilter =
   | 'all'
   | 'expedito'
   | 'especial'
-  | 'formacao'
-  | 'ead'
-  | 'exterior';
+  | 'formacao';
 
 interface CertificateWorkspaceSnapshot {
   template: CertificateTemplateConfig;
@@ -694,11 +696,11 @@ export default function CertificadosPage() {
             parsed.turmaScopeFilter === 'all' ||
             parsed.turmaScopeFilter === 'expedito' ||
             parsed.turmaScopeFilter === 'especial' ||
-            parsed.turmaScopeFilter === 'formacao' ||
-            parsed.turmaScopeFilter === 'ead' ||
-            parsed.turmaScopeFilter === 'exterior'
+            parsed.turmaScopeFilter === 'formacao'
           ) {
             setTurmaScopeFilter(parsed.turmaScopeFilter);
+          } else {
+            setTurmaScopeFilter('all');
           }
           if (typeof parsed.selectedTurmaId === 'string') {
             setSelectedTurmaId(parsed.selectedTurmaId);
@@ -874,29 +876,24 @@ export default function CertificadosPage() {
     syncTurmaDatesOnAssociate,
   ]);
 
-  const isActiveTurma = useCallback((t: any): boolean => {
-    const statusLower = String(t?.status || 'ativa').toLowerCase().trim();
-    const isArquivada =
-      Boolean(t?.arquivada) === true ||
-      statusLower === 'arquivada' ||
-      statusLower === 'arquivado';
-    const isConcluida =
-      statusLower === 'concluida' ||
-      statusLower === 'concluída' ||
-      statusLower === 'concluido' ||
-      statusLower === 'concluído' ||
-      statusLower === 'cancelada' ||
-      statusLower === 'cancelado';
-    const isPreInscrito =
-      statusLower.includes('pré-inscrit') || statusLower.includes('pre-inscrit');
-    return !isArquivada && !isConcluida && !isPreInscrito;
-  }, []);
+  const cursoById = useMemo(
+    () => new Map((cursos || []).map((c: any) => [c.id, c])),
+    [cursos]
+  );
+
+  const isActiveTurma = useCallback(
+    (t: any): boolean => {
+      const linkedCurso = t?.curso_id ? cursoById.get(t.curso_id) : undefined;
+      return isTurmaEmVigorPermitida(t, linkedCurso) && !isTurmaExterior(t, linkedCurso);
+    },
+    [cursoById]
+  );
 
   const allActiveTurmas = useMemo(() => {
     return (turmas || []).filter((t: any) => isActiveTurma(t));
   }, [turmas, isActiveTurma]);
 
-  // Filter strictly Active Turmas across all categories (Expedito, Especial, Carreira/Formação, EaD, Exterior)
+  // Filter strictly Active domestic Turmas across allowed categories (Expedito, Carreira/Formação, Especial)
   const filteredTurmas = useMemo(() => {
     if (turmaScopeFilter === 'all') {
       return allActiveTurmas;
@@ -932,27 +929,6 @@ export default function CertificadosPage() {
           cName.includes('marinheiro') ||
           cName.includes('formação') ||
           cName.includes('formacao')
-        );
-      }
-
-      if (turmaScopeFilter === 'ead') {
-        return (
-          tCat === 'ead' ||
-          cCat === 'ead' ||
-          tCat.includes('distância') ||
-          tCat.includes('distancia') ||
-          cCat.includes('distância') ||
-          cCat.includes('distancia') ||
-          cName.includes('ead')
-        );
-      }
-
-      if (turmaScopeFilter === 'exterior') {
-        return (
-          t.internacional === true ||
-          courseObj?.internacional === true ||
-          tCat === 'exterior' ||
-          cCat === 'exterior'
         );
       }
 
@@ -3468,8 +3444,6 @@ export default function CertificadosPage() {
                 <option value="expedito">Expedito</option>
                 <option value="especial">Especial</option>
                 <option value="formacao">Carreira / Formação</option>
-                <option value="ead">EaD</option>
-                <option value="exterior">Exterior</option>
               </select>
             </div>
 

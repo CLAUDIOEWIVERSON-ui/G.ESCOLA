@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { supabase } from '@/lib/supabase/client';
 import { useI18n } from '@/lib/i18n/LanguageContext';
 import { useUser } from '@/lib/auth/UserContext';
+import { isTurmaEmVigorPermitida } from '@/lib/turmaFilters';
 import { 
   Plus, 
   Search, 
@@ -32,7 +33,7 @@ import {
   FileDown,
   Loader2
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { downloadElementAsPDF, printElementIsolated } from '@/lib/printDocumentUtils';
@@ -166,7 +167,16 @@ interface TurmaOption {
   id: string;
   nome: string;
   grupo_responsavel?: string | null;
-  curso?: { nome?: string; codigo?: string } | { nome?: string; codigo?: string }[] | null;
+  categoria?: string | null;
+  internacional?: boolean | null;
+  status?: string | null;
+  arquivada?: boolean | null;
+  ativa?: boolean | null;
+  deleted_at?: string | null;
+  curso?:
+    | { nome?: string; codigo?: string; categoria?: string | null; internacional?: boolean | null }
+    | { nome?: string; codigo?: string; categoria?: string | null; internacional?: boolean | null }[]
+    | null;
 }
 
 export default function CalendarPage() {
@@ -220,7 +230,7 @@ export default function CalendarPage() {
       try {
         const { data } = await supabase
           .from('turmas')
-          .select('id, nome, grupo_responsavel, curso:cursos(nome, codigo)')
+          .select('id, nome, grupo_responsavel, categoria, internacional, status, arquivada, ativa, deleted_at, curso:cursos(nome, codigo, categoria, internacional)')
           .is('deleted_at', null)
           .order('nome', { ascending: true });
         if (data) {
@@ -1613,14 +1623,12 @@ export default function CalendarPage() {
               if (endDateZero) endDateZero.setHours(23, 59, 59, 999);
 
               const isCurrentlyActive = isPeriod && endDateZero && today >= startDateZero && today <= endDateZero;
-              const diffTime = startDateZero.getTime() - today.getTime();
-              const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-              const isUpcoming = diffDays >= 0 && diffDays <= 7;
-              const isToday = diffDays === 0;
 
-              const dateLabel = isPeriod && eventEndDate
-                ? `${eventDate.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })} até ${eventEndDate.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })}`
-                : eventDate.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
+              const periodicidadeText = periodicidadeMeta
+                ? periodicidadeMeta.label
+                : isPermanente
+                  ? 'Anual'
+                  : '—';
 
               return (
                 <div
@@ -1689,50 +1697,18 @@ export default function CalendarPage() {
                             {isPermanente ? 'Permanente' : 'Transitória'}
                           </span>
                         )}
-                        {isAdmin && periodicidadeMeta && (
-                          <span
-                            className={cn(
-                              'inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase shrink-0 border',
-                              periodicidadeMeta.badgeClass
-                            )}
-                          >
-                            <Clock size={10} />
-                            {periodicidadeMeta.label}
-                          </span>
-                        )}
                         {!checked && isPeriod && isCurrentlyActive && (
                           <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase bg-emerald-100 text-emerald-800 shrink-0">
                             <Flame size={10} />
                             Ativo
                           </span>
                         )}
-                        {!checked && !isPeriod && isUpcoming && (
-                          <span
-                            className={cn(
-                              'inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase shrink-0',
-                              isToday ? 'bg-amber-100 text-amber-700' : 'bg-blue-50 text-blue-700'
-                            )}
-                          >
-                            <Bell size={10} />
-                            {isToday ? 'Hoje' : `${diffDays}d`}
-                          </span>
-                        )}
                       </div>
 
-                      <div className="flex items-center gap-2 mt-0.5 text-xs text-slate-500">
-                        {isPeriod ? (
-                          <CalendarRange size={13} className="shrink-0 text-indigo-500" />
-                        ) : (
-                          <CalendarIcon size={13} className="shrink-0 text-slate-400" />
-                        )}
+                      <div className="flex items-center gap-1.5 mt-0.5 text-xs text-slate-500">
+                        <Clock size={13} className="shrink-0 text-slate-400" />
                         <span className={cn('font-medium truncate', checked && 'text-slate-400')}>
-                          {dateLabel}
-                          {isAdmin &&
-                            (periodicidadeMeta
-                              ? ` (${periodicidadeMeta.repeatNote})`
-                              : isPermanente
-                                ? ' (Repete todo ano)'
-                                : '')}
+                          {periodicidadeText}
                         </span>
                       </div>
                     </div>
@@ -2538,7 +2514,7 @@ export default function CalendarPage() {
                             className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 bg-white focus:ring-2 focus:ring-teal-500/20 outline-none"
                           >
                             <option value="">Todas as Turmas (Evento Geral)</option>
-                            {turmasList.map((tm) => (
+                            {turmasList.filter((tm) => isTurmaEmVigorPermitida(tm)).map((tm) => (
                               <option key={tm.id} value={tm.id}>
                                 {formatTurmaLabel(tm)}
                               </option>

@@ -10,7 +10,6 @@ import { EnergyLoadingBar } from '@/components/EnergyLoadingBar';
 import { LogIn, Mail, Lock, AlertCircle, QrCode, RefreshCw, Upload, KeyRound, Anchor } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '@/lib/utils';
-import jsQR from 'jsqr';
 
 function LoginContent() {
   const router = useRouter();
@@ -158,7 +157,7 @@ function LoginContent() {
     }
   };
 
-  const tick = () => {
+  const tick = async () => {
     if (
       videoRef.current &&
       videoRef.current.readyState === videoRef.current.HAVE_ENOUGH_DATA &&
@@ -174,7 +173,8 @@ function LoginContent() {
           ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
           const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
           
-          // Use internal jsqr library with both polarities supported
+          // Dynamically load jsqr only when camera scanner is active
+          const { default: jsQR } = await import('jsqr');
           const decoded = jsQR(imageData.data, imageData.width, imageData.height, {
             inversionAttempts: 'attemptBoth',
           });
@@ -186,7 +186,9 @@ function LoginContent() {
         }
       }
     }
-    requestRef.current = requestAnimationFrame(tick);
+    requestRef.current = requestAnimationFrame(() => {
+      void tick();
+    });
   };
 
   const handleQRImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -198,7 +200,7 @@ function LoginContent() {
     const reader = new FileReader();
     reader.onload = (ev) => {
       const img = new window.Image();
-      img.onload = () => {
+      img.onload = async () => {
         const offscreen = document.createElement('canvas');
         const maxDim = 1024;
         const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
@@ -211,6 +213,7 @@ function LoginContent() {
         }
         ctx.drawImage(img, 0, 0, offscreen.width, offscreen.height);
         const imageData = ctx.getImageData(0, 0, offscreen.width, offscreen.height);
+        const { default: jsQR } = await import('jsqr');
         const decoded = jsQR(imageData.data, imageData.width, imageData.height, {
           inversionAttempts: 'attemptBoth',
         });

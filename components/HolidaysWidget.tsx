@@ -17,7 +17,7 @@ import {
   Filter,
   Compass
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { useI18n } from '@/lib/i18n/LanguageContext';
 import { 
   Holiday, 

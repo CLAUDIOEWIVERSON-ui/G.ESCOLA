@@ -8,8 +8,9 @@ import { useTurmas, useCursos, useDisciplinas } from '@/hooks/useCachedData';
 import { useI18n } from '@/lib/i18n/LanguageContext';
 import { useUser } from '@/lib/auth/UserContext';
 import { Plus, Search, Layers as LayersIcon, Library, Calendar, Clock, MapPin, Pencil, Trash2, Loader2, CheckCircle2, RefreshCcw, Users, Mail, Phone, Building, Camera, MessageCircle, XCircle, FileText, X, GraduationCap, School, ChevronLeft, ChevronRight, Monitor, Globe, Anchor, Swords, Download, Archive, Printer, QrCode, ShieldCheck } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { cn, getCleanTurmaName, calculateStudentCoursePercentage } from '@/lib/utils';
+import { isTurmaEmVigorPermitida } from '@/lib/turmaFilters';
 import { fetchWithAuth } from '@/lib/api';
 import { downloadElementAsPDF } from '@/lib/printDocumentUtils';
 import dynamic from 'next/dynamic';
@@ -2900,7 +2901,7 @@ function TurmasContent() {
                     }}
                     className="px-2.5 py-1.5 bg-slate-900 border border-white/20 rounded-lg text-xs font-bold text-white focus:outline-none focus:border-blue-500 min-w-[200px] cursor-pointer h-[34px]"
                   >
-                    {turmas.filter((t: any) => !t.internacional && !isTurmaArchived(t)).map((t: any) => (
+                    {turmas.filter((t: any) => isTurmaEmVigorPermitida(t)).map((t: any) => (
                       <option key={t.id} value={t.id}>
                         {t.nome} {t.curso?.nome ? `(${t.curso.nome})` : ''}
                       </option>
